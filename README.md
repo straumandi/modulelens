@@ -6,6 +6,8 @@ ModuleLens is a proposed open-source local developer tool that compares how a pr
 
 > **Status: planning.** This repository currently contains the product definition and implementation plan. There is no installable application yet. Commands and output below illustrate the intended experience.
 
+**Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
+
 ## The problem
 
 An import can type-check yet fail in Node, resolve differently in a browser build, or select an unexpected package entry. The explanation is often spread across `tsconfig.json`, `package.json` exports, bundler aliases, workspace symlinks, execution flags, and tool versions.

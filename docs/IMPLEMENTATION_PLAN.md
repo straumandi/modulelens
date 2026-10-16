@@ -16,6 +16,7 @@ The first complete application consists of a CLI, a local browser interface, a l
 | --- | --- | --- |
 | Application shape | Rust + local browser UI | A Rust process serves the app and manages analysis; users open their normal browser |
 | Interface | Focused devtool | Import list, resolution comparison, and evidence panel take priority over a large graph |
+| Repository visibility | Private during incubation | The owner decides when useful functionality is ready to make public |
 
 These choices were selected explicitly during planning. The following stack details are recommendations to validate during bootstrap, rather than claims of installed dependencies.
 
@@ -259,7 +260,7 @@ Effort depends on adapter compatibility and packaging results. Milestones are or
 | M4: Full inspection UI | Search/list, comparison, evidence, all key states, themes and export | A user completes the first successful journey with mouse and keyboard; real backend data throughout |
 | M5: Project scan/watch | Literal import discovery, filters, conservative invalidation | Changed configuration invalidates relevant observations; unsupported imports are visible; stale data is labeled |
 | M6: Packaging beta | npm launcher, native archives, checksums and compatibility docs | Clean supported machines launch the bundled UI without Rust installed; no silent dependency installation |
-| M7: Public release | Examples, contributor guide, verified regression corpus | At least several real project investigations have been reproduced, explained correctly, and documented |
+| M7: Release readiness | Examples, contributor guide, verified regression corpus | At least several real project investigations have been reproduced, explained correctly, and documented; publication remains the owner's choice |
 
 M0 is the technical go/no-go gate. If native ESM importer context or Vite-version compatibility cannot be implemented accurately, narrow the declared support rather than ship an approximation labeled as observation.
 
@@ -287,6 +288,8 @@ Check packaging independently on clean environments. Keep a documented supported
 ## 12. Release criteria and later choices
 
 The first complete release requires dependable declared contexts, a usable UI, local reports, cancellation, explicit failure states, installation documentation, and a clear compatibility matrix. Graph exploration, accounts, cloud sharing, and universal framework support are not required.
+
+Keep the repository private during incubation. Reaching a milestone does not authorize a visibility change; the owner chooses when there is enough useful functionality to publish.
 
 Choices to revisit with the owner after the first working slice:
 
