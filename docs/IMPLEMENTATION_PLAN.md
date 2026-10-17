@@ -1,6 +1,6 @@
 # ModuleLens implementation plan
 
-Status: design and planning; no application code has been implemented.
+Status: the initial source preview is implemented. This document retains the broader target architecture; see [STATUS.md](STATUS.md) for implemented capabilities and remaining work.
 
 ## 1. Product contract
 
@@ -12,11 +12,11 @@ The first complete application consists of a CLI, a local browser interface, a l
 
 ## 2. Choices made with the project owner
 
-| Decision | Selected direction | Consequence |
-| --- | --- | --- |
-| Application shape | Rust + local browser UI | A Rust process serves the app and manages analysis; users open their normal browser |
-| Interface | Focused devtool | Import list, resolution comparison, and evidence panel take priority over a large graph |
-| Repository visibility | Private during incubation | The owner decides when useful functionality is ready to make public |
+| Decision              | Selected direction        | Consequence                                                                             |
+| --------------------- | ------------------------- | --------------------------------------------------------------------------------------- |
+| Application shape     | Rust + local browser UI   | A Rust process serves the app and manages analysis; users open their normal browser     |
+| Interface             | Focused devtool           | Import list, resolution comparison, and evidence panel take priority over a large graph |
+| Repository visibility | Private during incubation | The owner decides when useful functionality is ready to make public                     |
 
 These choices were selected explicitly during planning. The following stack details are recommendations to validate during bootstrap, rather than claims of installed dependencies.
 
@@ -84,19 +84,19 @@ Keep the comparison engine independent of HTTP and React. Adapters produce norma
 
 ### Proposed repository structure
 
-| Path | Responsibility |
-| --- | --- |
-| `crates/model` | Report types, identifiers, schema generation |
-| `crates/engine` | Context selection, comparison rules, report assembly |
-| `crates/worker-host` | Subprocess protocol, deadlines, cancellation, compatibility |
-| `crates/server` | Local HTTP API, progress, asset serving, session security |
-| `crates/cli` | `open`, `explain`, `scan`, report commands |
-| `packages/adapters` | Node worker host and real-tool adapter implementations |
-| `packages/contracts` | Generated schema/types and cross-language validation |
-| `apps/web` | React UI and component tests |
-| `fixtures` | Small projects with known resolution behavior |
-| `packaging` | npm launcher, native packages, release verification |
-| `docs` | Product, design, compatibility, and contributor documentation |
+| Path                 | Responsibility                                                |
+| -------------------- | ------------------------------------------------------------- |
+| `crates/model`       | Report types, identifiers, schema generation                  |
+| `crates/engine`      | Context selection, comparison rules, report assembly          |
+| `crates/worker-host` | Subprocess protocol, deadlines, cancellation, compatibility   |
+| `crates/server`      | Local HTTP API, progress, asset serving, session security     |
+| `crates/cli`         | `open`, `explain`, `scan`, report commands                    |
+| `packages/adapters`  | Node worker host and real-tool adapter implementations        |
+| `packages/contracts` | Generated schema/types and cross-language validation          |
+| `apps/web`           | React UI and component tests                                  |
+| `fixtures`           | Small projects with known resolution behavior                 |
+| `packaging`          | npm launcher, native packages, release verification           |
+| `docs`               | Product, design, compatibility, and contributor documentation |
 
 Use a pnpm workspace alongside Cargo. Pin tool versions during bootstrap; avoid extra monorepo orchestration until build times justify it.
 
@@ -117,14 +117,14 @@ Use evidence categories such as `observed`, `inferred`, and `unknown`, not inven
 
 ### Initial rule set
 
-| Rule | Required evidence | Important exception |
-| --- | --- | --- |
-| Alias available in only one relevant context | Matching mapping and actual resolution outcomes | Node may be intentionally irrelevant to browser code |
-| Missing ESM extension | Selected ESM context and native failure/path evidence | CJS and bundlers can have different rules |
-| Package subpath unavailable | Export map and actual selected-tool outcome | Custom conditions and mode can select different branches |
-| Unexpected package instance | Package identity and realpath evidence | Multiple versions can be intentional |
-| Different export branch | Recorded context and actual resolved target | Browser/node or import/require branches can be correct |
-| Missing or incompatible tool | Version discovery and explicit failure | Report as unavailable analysis, not a broken import |
+| Rule                                         | Required evidence                                     | Important exception                                      |
+| -------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------- |
+| Alias available in only one relevant context | Matching mapping and actual resolution outcomes       | Node may be intentionally irrelevant to browser code     |
+| Missing ESM extension                        | Selected ESM context and native failure/path evidence | CJS and bundlers can have different rules                |
+| Package subpath unavailable                  | Export map and actual selected-tool outcome           | Custom conditions and mode can select different branches |
+| Unexpected package instance                  | Package identity and realpath evidence                | Multiple versions can be intentional                     |
+| Different export branch                      | Recorded context and actual resolved target           | Browser/node or import/require branches can be correct   |
+| Missing or incompatible tool                 | Version discovery and explicit failure                | Report as unavailable analysis, not a broken import      |
 
 Map type/runtime results at the package and export-entry level where evidence permits. Do not compare raw target-path strings and call every difference an error.
 
@@ -142,16 +142,16 @@ Workers are separate processes for reliability, cancellation, and version isolat
 
 Proposed endpoints, subject to implementation review:
 
-| Operation | Route | Behavior |
-| --- | --- | --- |
-| Session metadata | `GET /api/session` | Selected root, available tools, capabilities, trust state |
-| Start analysis | `POST /api/analyses` | Validate input and return a task ID |
-| Task state | `GET /api/analyses/:id` | Progress summary or terminal state |
-| Progress stream | `GET /api/analyses/:id/events` | Server-sent events with bounded replay |
-| Cancel | `DELETE /api/analyses/:id` | Cancel only that task and clean up workers |
-| Report | `GET /api/reports/:id` | Return normalized evidence and findings |
-| Source excerpt | `GET /api/evidence/:id` | Return a bounded excerpt through an authorized evidence ID |
-| Project trust | `POST /api/project/trust` | Acknowledge executable tool/config access for this session |
+| Operation        | Route                          | Behavior                                                   |
+| ---------------- | ------------------------------ | ---------------------------------------------------------- |
+| Session metadata | `GET /api/session`             | Selected root, available tools, capabilities, trust state  |
+| Start analysis   | `POST /api/analyses`           | Validate input and return a task ID                        |
+| Task state       | `GET /api/analyses/:id`        | Progress summary or terminal state                         |
+| Progress stream  | `GET /api/analyses/:id/events` | Server-sent events with bounded replay                     |
+| Cancel           | `DELETE /api/analyses/:id`     | Cancel only that task and clean up workers                 |
+| Report           | `GET /api/reports/:id`         | Return normalized evidence and findings                    |
+| Source excerpt   | `GET /api/evidence/:id`        | Return a bounded excerpt through an authorized evidence ID |
+| Project trust    | `POST /api/project/trust`      | Acknowledge executable tool/config access for this session |
 
 Use fetch-based event streaming if a bearer token is required; native EventSource cannot freely set authorization headers. An alternative is a scoped session cookie with appropriate CSRF defenses. Avoid credentials in exported reports and ordinary URLs.
 
@@ -214,17 +214,17 @@ Begin with familiar components: resizable panels, a search input, a results tabl
 
 ### Required UI states
 
-| State | Required experience |
-| --- | --- |
-| No project/tools | Explain what is missing and offer the demo fixture |
-| Awaiting trust | Name the tools/configuration to be executed and allow continuing with limited inspection |
-| Running | Show current stage, completed contexts, and a working cancel action |
-| No finding | Show the observations and explain that no supported rule found an issue |
-| Expected difference | Explain why different targets may be valid |
-| Partial support | Preserve useful results and identify unsupported contexts |
-| Worker failure | Show the failed stage, bounded diagnostics, and retry guidance |
-| Stale report | Preserve it with its timestamp/configuration identity and a re-run action |
-| Export | Preview included paths/snippets and redaction before writing the report |
+| State               | Required experience                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| No project/tools    | Explain what is missing and offer the demo fixture                                       |
+| Awaiting trust      | Name the tools/configuration to be executed and allow continuing with limited inspection |
+| Running             | Show current stage, completed contexts, and a working cancel action                      |
+| No finding          | Show the observations and explain that no supported rule found an issue                  |
+| Expected difference | Explain why different targets may be valid                                               |
+| Partial support     | Preserve useful results and identify unsupported contexts                                |
+| Worker failure      | Show the failed stage, bounded diagnostics, and retry guidance                           |
+| Stale report        | Preserve it with its timestamp/configuration identity and a re-run action                |
+| Export              | Preview included paths/snippets and redaction before writing the report                  |
 
 ### Accessibility and interaction quality
 
@@ -251,16 +251,16 @@ Keep caches conservative. Include relevant tool versions, lock/config identities
 
 Effort depends on adapter compatibility and packaging results. Milestones are ordered by uncertainty; avoid committing to a release date before the resolver spike.
 
-| Milestone | Deliverable | Acceptance gate |
-| --- | --- | --- |
-| M0: Native resolver proof | Minimal fixtures and TS, Node ESM/CJS, Vite client adapters | Results match each real tool for the same importer; expected declaration/runtime differences do not become errors |
-| M1: Bootstrap | Cargo/pnpm workspaces, schemas, test commands, CI, bundled demo | A fresh checkout builds with documented prerequisites; protocol contracts validate in both languages |
-| M2: CLI vertical slice | One-import explanation, real evidence, JSON report, cancellation | A known alias mismatch is explained; irrelevant Node comparison can be excluded; no source changes |
-| M3: Local backend | API, sessions, worker lifecycle, local storage, static UI serving | Cross-origin access rejected; cancellation cleans workers; malformed requests cannot read arbitrary files |
-| M4: Full inspection UI | Search/list, comparison, evidence, all key states, themes and export | A user completes the first successful journey with mouse and keyboard; real backend data throughout |
-| M5: Project scan/watch | Literal import discovery, filters, conservative invalidation | Changed configuration invalidates relevant observations; unsupported imports are visible; stale data is labeled |
-| M6: Packaging beta | npm launcher, native archives, checksums and compatibility docs | Clean supported machines launch the bundled UI without Rust installed; no silent dependency installation |
-| M7: Release readiness | Examples, contributor guide, verified regression corpus | At least several real project investigations have been reproduced, explained correctly, and documented; publication remains the owner's choice |
+| Milestone                 | Deliverable                                                          | Acceptance gate                                                                                                                                |
+| ------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0: Native resolver proof | Minimal fixtures and TS, Node ESM/CJS, Vite client adapters          | Results match each real tool for the same importer; expected declaration/runtime differences do not become errors                              |
+| M1: Bootstrap             | Cargo/pnpm workspaces, schemas, test commands, CI, bundled demo      | A fresh checkout builds with documented prerequisites; protocol contracts validate in both languages                                           |
+| M2: CLI vertical slice    | One-import explanation, real evidence, JSON report, cancellation     | A known alias mismatch is explained; irrelevant Node comparison can be excluded; no source changes                                             |
+| M3: Local backend         | API, sessions, worker lifecycle, local storage, static UI serving    | Cross-origin access rejected; cancellation cleans workers; malformed requests cannot read arbitrary files                                      |
+| M4: Full inspection UI    | Search/list, comparison, evidence, all key states, themes and export | A user completes the first successful journey with mouse and keyboard; real backend data throughout                                            |
+| M5: Project scan/watch    | Literal import discovery, filters, conservative invalidation         | Changed configuration invalidates relevant observations; unsupported imports are visible; stale data is labeled                                |
+| M6: Packaging beta        | npm launcher, native archives, checksums and compatibility docs      | Clean supported machines launch the bundled UI without Rust installed; no silent dependency installation                                       |
+| M7: Release readiness     | Examples, contributor guide, verified regression corpus              | At least several real project investigations have been reproduced, explained correctly, and documented; publication remains the owner's choice |
 
 M0 is the technical go/no-go gate. If native ESM importer context or Vite-version compatibility cannot be implemented accurately, narrow the declared support rather than ship an approximation labeled as observation.
 

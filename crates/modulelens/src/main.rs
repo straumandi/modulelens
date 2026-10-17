@@ -1,0 +1,231 @@
+mod model;
+mod server;
+mod worker;
+use anyhow::{Context, Result, bail};
+use clap::{Parser, Subcommand};
+use serde_json::json;
+use std::{io::IsTerminal, path::PathBuf};
+
+#[derive(Parser)]
+#[command(
+    name = "modulelens",
+    version,
+    about = "Follow an import. Find the disagreement.",
+    long_about = "Compare real TypeScript, Vite client, and Node resolver outcomes.\nLocal by default. No source uploads. No automatic configuration changes.",
+    after_help = "START HERE\n  modulelens demo\n  modulelens open .\n  modulelens explain --file src/server.ts --import '@/lib/money' --trust\n\nProject tools and Vite configuration can execute code. Use --trust only for projects you trust.\nThis preview runs from a source checkout; build the web UI with pnpm build:web first."
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+#[derive(Subcommand)]
+enum Commands {
+    /// Open the local inspector for a project
+    Open {
+        #[arg(default_value = ".")]
+        project: PathBuf,
+        #[arg(long)]
+        trust: bool,
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        #[arg(long)]
+        no_browser: bool,
+    },
+    /// Explore the bundled example using its actual installed resolvers
+    Demo {
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        #[arg(long)]
+        no_browser: bool,
+    },
+    /// Explain one import without loading the application module
+    Explain {
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+        #[arg(long)]
+        file: String,
+        #[arg(long = "import")]
+        specifier: String,
+        #[arg(long, default_value = "typescript,vite,node")]
+        contexts: String,
+        #[arg(long,default_value="esm",value_parser=["esm","cjs"])]
+        mode: String,
+        #[arg(long)]
+        trust: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Discover literal imports in project source files (bounded scan)
+    Scan {
+        #[arg(default_value = ".")]
+        project: PathBuf,
+        #[arg(long)]
+        trust: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Emit the report JSON Schema for frontend and tooling contracts
+    Schema,
+}
+fn require_trust(trust: bool) -> Result<()> {
+    if !trust {
+        bail!(
+            "Project tooling has not been trusted.\n\n  Running installed TypeScript and Vite configuration can execute project code.\n  Review the project, then repeat with --trust, or use `modulelens demo`."
+        );
+    }
+    Ok(())
+}
+fn contexts(value: &str) -> Result<Vec<String>> {
+    let result: Vec<_> = value.split(',').map(str::trim).map(str::to_owned).collect();
+    if result.is_empty()
+        || result
+            .iter()
+            .any(|c| !["typescript", "vite", "node"].contains(&c.as_str()))
+    {
+        bail!("Choose contexts from typescript,vite,node.");
+    }
+    Ok(result)
+}
+fn terminal_safe(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
+        .collect()
+}
+fn render(report: &model::Report) {
+    let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    let accent = if color { "\x1b[38;5;141m" } else { "" };
+    let reset = if color { "\x1b[0m" } else { "" };
+    println!("\n  {accent}◈ ModuleLens{reset}  ·  import inspection\n");
+    println!(
+        "  {}\n  {}:{}\n",
+        terminal_safe(&report.resolution.specifier),
+        terminal_safe(&report.resolution.importer),
+        report.resolution.line
+    );
+    for o in &report.resolution.observations {
+        println!(
+            "  {:<12} {:<15} {}",
+            terminal_safe(&o.context),
+            terminal_safe(&o.status),
+            terminal_safe(o.target.as_deref().unwrap_or("No target"))
+        );
+    }
+    println!(
+        "\n  {accent}{}{reset}\n\n  {}\n\n  Next step\n  {}\n\n  Resolution only. Module loading and execution were not checked.\n",
+        report.finding.title, report.finding.description, report.finding.next_step
+    );
+}
+#[tokio::main]
+async fn main() -> std::process::ExitCode {
+    match run(Cli::parse()).await {
+        Ok(code) => std::process::ExitCode::from(code),
+        Err(error) => {
+            eprintln!(
+                "\n  ModuleLens couldn't complete this request.\n\n  {}\n",
+                terminal_safe(&format!("{error:#}"))
+            );
+            std::process::ExitCode::from(2)
+        }
+    }
+}
+async fn run(cli: Cli) -> Result<u8> {
+    match cli.command {
+        Commands::Open {
+            project,
+            trust,
+            port,
+            no_browser,
+        } => {
+            server::serve(
+                project
+                    .canonicalize()
+                    .context("Project directory not found")?,
+                trust,
+                port,
+                no_browser,
+            )
+            .await?;
+            Ok(0)
+        }
+        Commands::Demo { port, no_browser } => {
+            server::serve(
+                worker::workspace().join("fixtures/demo").canonicalize()?,
+                true,
+                port,
+                no_browser,
+            )
+            .await?;
+            Ok(0)
+        }
+        Commands::Explain {
+            project,
+            file,
+            specifier,
+            contexts: selected,
+            mode,
+            trust,
+            json: as_json,
+        } => {
+            require_trust(trust)?;
+            let root = project.canonicalize()?;
+            let result=worker::run(&root,json!({"operation":"explain","importer":file,"specifier":specifier,"contexts":contexts(&selected)?,"mode":mode})).await?;
+            let report = model::explain(serde_json::from_value(result)?);
+            let code = if report
+                .resolution
+                .observations
+                .iter()
+                .any(|o| ["unsupported", "failed"].contains(&o.status.as_str()))
+            {
+                2
+            } else if report.finding.severity == "warning" {
+                1
+            } else {
+                0
+            };
+            if as_json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&model::shareable(report))?
+                );
+            } else {
+                render(&report);
+            }
+            Ok(code)
+        }
+        Commands::Scan {
+            project,
+            trust,
+            json: as_json,
+        } => {
+            require_trust(trust)?;
+            let root = project.canonicalize()?;
+            let result = worker::run(&root, json!({"operation":"scan"})).await?;
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&result)?);
+            } else {
+                println!("\n  ModuleLens · literal imports\n");
+                for item in result["imports"]
+                    .as_array()
+                    .context("Invalid scan result")?
+                {
+                    println!(
+                        "  {}:{}  {}",
+                        terminal_safe(item["importer"].as_str().unwrap_or("")),
+                        item["line"],
+                        terminal_safe(item["specifier"].as_str().unwrap_or(""))
+                    );
+                }
+                println!("\n  Bounded discovery. Computed imports are not analyzed.\n");
+            }
+            Ok(0)
+        }
+        Commands::Schema => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&schemars::schema_for!(model::Report))?
+            );
+            Ok(0)
+        }
+    }
+}

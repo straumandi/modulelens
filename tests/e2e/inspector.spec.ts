@@ -1,0 +1,113 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+const preview = (file: string) =>
+  path.join(process.env.MODULELENS_PREVIEW_DIR || 'test-results/preview', file);
+import { startServer } from '../support/server.mjs';
+
+test('recorded results, scope changes, search, evidence, and privacy-aware export', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Node · ESM', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'The selected resolvers found a target.' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '@modulelens/example-kit', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Different files. The same package.' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Export report', exact: true }).click();
+  await expect(page.getByLabel('Include source excerpt')).not.toBeChecked();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
+  const filename = await (await download).path();
+  expect(filename).toBeTruthy();
+  const data = JSON.parse(await fs.readFile(filename!, 'utf8'));
+  expect(data.source).toEqual([]);
+  expect(
+    data.observations.every((o: { evidence: { kind: string }[] }) =>
+      o.evidence.every((e) => e.kind !== 'trace'),
+    ),
+  ).toBe(true);
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('textbox', { name: 'Search imports' })).toBeFocused();
+  await page.getByRole('textbox', { name: 'Search imports' }).fill('not-an-import');
+  await expect(page.getByText('No matching literal imports.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`${theme} theme is accessible and captured for review`, async ({ page }) => {
+    await page.addInitScript((theme) => localStorage.setItem('modulelens-theme', theme), theme);
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+    ).toBeVisible();
+    const audit = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    await page.screenshot({ path: preview(`app-${theme}.png`), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  });
+}
+
+test('mobile layout stays within the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Inspect Node · ESM evidence: Unresolved' }).click();
+  await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
+  await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
+});
+
+test('live local session gates trust and queries actual project tools', async ({ page }) => {
+  const server = await startServer();
+  try {
+    await page.goto(server.url);
+    await expect(
+      page.getByRole('heading', { name: 'Your project, your permission.' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Trust project for this session' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+    ).toBeVisible();
+    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    expect(page.url()).not.toContain('session=');
+    await page.getByRole('button', { name: 'Inspect Node · ESM evidence: Unresolved' }).click();
+    await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
+test('project site explains the tool and contains a working recorded inspector', async ({
+  page,
+}) => {
+  await page.goto('http://127.0.0.1:5174/modulelens/');
+  await expect(page.getByRole('heading', { name: 'One import. Three realities.' })).toBeVisible();
+  await page.getByRole('link', { name: 'Explore the inspector' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+  ).toBeVisible();
+  const audit = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(audit.violations).toEqual([]);
+  await page.screenshot({ path: preview('site-desktop.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
+});
