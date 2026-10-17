@@ -1,6 +1,10 @@
 export type ContextKey = 'typescript' | 'vite' | 'node';
 export type ResolverStatus =
-  'resolved' | 'unresolved' | 'unsupported' | 'not_applicable' | 'failed';
+  | 'resolved'
+  | 'unresolved'
+  | 'unsupported'
+  | 'not_applicable'
+  | 'failed';
 export interface Evidence {
   label: string;
   value: string;

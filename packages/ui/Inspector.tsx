@@ -68,18 +68,21 @@ function sessionCredential() {
   }
 }
 const credential = sessionCredential();
+const emptyImports: ImportItem[] = [];
+
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${credential}`,
-      ...options.headers,
-    },
-  });
-  const body = await response.json();
-  if (!response.ok)
-    throw new Error(body.error || 'The local service could not complete the request.');
+  const headers = new Headers(options.headers);
+  headers.set('Content-Type', 'application/json');
+  headers.set('Authorization', `Bearer ${credential}`);
+  const response = await fetch(`/api${path}`, { ...options, headers });
+  const body: unknown = await response.json();
+  if (!response.ok) {
+    const message =
+      typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
+        ? body.error
+        : 'The local service could not complete the request.';
+    throw new Error(message);
+  }
   return body as T;
 }
 function ContextIcon({ context }: { context: ContextKey }) {
@@ -151,18 +154,17 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     refetchInterval: (q) => (q.state.data?.status === 'resolving' || !q.state.data ? 350 : false),
     retry: false,
   });
-  const imports = live ? importsQuery.data?.imports || [] : examples.imports;
+  const imports = live ? importsQuery.data?.imports || emptyImports : examples.imports;
   const selected =
     imports.find((i) => i.id === selectedId) ||
     imports.find((i) => i.importer === 'src/server.ts' && i.specifier === '@/lib/money') ||
     imports[0];
-  const selectionKey = selected?.id;
-  const contextKey = selectedContexts.join(',');
+  const startAnalysis = start.mutate;
   useEffect(() => {
     if (live && selected && session.data?.trusted) {
-      start.mutate(selected);
+      startAnalysis(selected);
     }
-  }, [live, selectionKey, contextKey, session.data?.trusted]);
+  }, [live, selected, selectedContexts, session.data?.trusted, startAnalysis]);
   useEffect(() => {
     if (task.data?.report) setLastReport(task.data.report);
   }, [task.data?.report]);
@@ -411,8 +413,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                     <Button
                       size="small"
                       onClick={() => {
-                        session.refetch();
-                        importsQuery.refetch();
+                        void session.refetch();
+                        void importsQuery.refetch();
                       }}
                     >
                       Retry connection
@@ -477,9 +479,17 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       <Button
                         size="small"
                         variant="ghost"
-                        onClick={async () => {
-                          if (taskId) await api(`/analyses/${taskId}`, { method: 'DELETE' });
-                          await task.refetch();
+                        onClick={() => {
+                          void (async () => {
+                            if (taskId) await api(`/analyses/${taskId}`, { method: 'DELETE' });
+                            await task.refetch();
+                          })().catch((error: unknown) => {
+                            setToast(
+                              error instanceof Error
+                                ? error.message
+                                : 'Cancellation failed. Retry the request.',
+                            );
+                          });
                         }}
                       >
                         Cancel
@@ -682,7 +692,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         title="A report you can review."
         description="Export the selected observations and explanation as JSON. Review paths and diagnostics before sharing it."
       >
-        <div className="command-example" tabIndex={0}>
+        <div role="region" aria-label="Command example" className="command-example" tabIndex={0}>
           {report?.importer}
           <br />
           {report?.specifier}
@@ -725,7 +735,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         title="Bring your own import."
         description="This source preview runs locally. Build the checkout, then open a project. The inspector will ask before running its installed tools."
       >
-        <div className="command-example" tabIndex={0}>
+        <div role="region" aria-label="Command example" className="command-example" tabIndex={0}>
           pnpm install
           <br />
           pnpm build:web

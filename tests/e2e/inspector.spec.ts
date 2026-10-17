@@ -29,12 +29,25 @@ test('recorded results, scope changes, search, evidence, and privacy-aware expor
   await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
   const filename = await (await download).path();
   expect(filename).toBeTruthy();
-  const data = JSON.parse(await fs.readFile(filename!, 'utf8'));
+  const data: unknown = JSON.parse(await fs.readFile(filename!, 'utf8'));
+  if (
+    typeof data !== 'object' ||
+    data === null ||
+    !('source' in data) ||
+    !('observations' in data) ||
+    !Array.isArray(data.observations)
+  ) {
+    throw new Error('Export must contain source and observations.');
+  }
   expect(data.source).toEqual([]);
   expect(
-    data.observations.every((o: { evidence: { kind: string }[] }) =>
-      o.evidence.every((e) => e.kind !== 'trace'),
-    ),
+    data.observations.every((o: unknown) => {
+      if (typeof o !== 'object' || o === null || !('evidence' in o) || !Array.isArray(o.evidence))
+        return false;
+      return o.evidence.every(
+        (e: unknown) => typeof e === 'object' && e !== null && 'kind' in e && e.kind !== 'trace',
+      );
+    }),
   ).toBe(true);
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('textbox', { name: 'Search imports' })).toBeFocused();
