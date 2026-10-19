@@ -1,1 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="430" viewBox="0 0 1440 430" role="img" aria-labelledby="title desc"><title id="title">ModuleLens — Follow the import.</title><desc id="desc">A local module resolution inspector. One import, three resolver contexts, inspectable evidence.</desc><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#111528"/><stop offset="1" stop-color="#191731"/></linearGradient><radialGradient id="light"><stop stop-color="#8a66ee" stop-opacity=".15"/><stop offset="1" stop-color="#8a66ee" stop-opacity="0"/></radialGradient></defs><rect width="1440" height="430" rx="18" fill="url(#bg)"/><ellipse cx="1090" cy="150" rx="420" ry="360" fill="url(#light)"/><g fill="none" stroke="#393450"><path d="M760 45v340M45 365h1350"/></g><g transform="translate(55 48)"><path d="M17 0 32 9v18l-15 9L2 27V9Z" fill="none" stroke="#b69cff" stroke-width="2"/><path d="m17 0 8 13-8 6-8-6Z" fill="#b69cff"/><path d="m2 27 15-8 15 8-15 9Z" fill="#71d5e7" opacity=".8"/><text x="48" y="26" font-family="Arial,sans-serif" font-size="27" font-weight="700" fill="#f0efff">ModuleLens</text></g><text x="55" y="130" font-family="Arial,sans-serif" font-size="12" letter-spacing="3" fill="#b69cff">LOCAL MODULE RESOLUTION INSPECTOR</text><text x="52" y="212" font-family="Arial,sans-serif" font-size="65" font-weight="700" letter-spacing="-3" fill="#f0efff">Follow the import.</text><text x="55" y="254" font-family="Arial,sans-serif" font-size="22" fill="#a7afcd">Find the disagreement. Keep the evidence.</text><text x="55" y="324" font-family="Arial,sans-serif" font-size="13" fill="#a7afcd">Rust core · Real resolver APIs · Local browser UI</text><g transform="translate(810 72)"><rect width="565" height="248" rx="12" fill="#121629" stroke="#393450"/><text x="27" y="46" font-family="monospace" font-size="23" fill="#c7b5ff">@/lib/money</text><path d="M25 67h515" stroke="#303550"/><g font-family="Arial,sans-serif" font-size="16"><text x="27" y="108" fill="#e4e5f6">TypeScript</text><text x="205" y="108" font-family="monospace" font-size="14" fill="#71d5e7">src/lib/money.ts</text><text x="27" y="156" fill="#e4e5f6">Vite · client</text><text x="205" y="156" font-family="monospace" font-size="14" fill="#71d5e7">src/lib/money.ts</text><text x="27" y="204" fill="#e4e5f6">Node · ESM</text><text x="205" y="204" font-family="monospace" font-size="14" fill="#fa8da7">No target found</text></g></g><text x="55" y="397" font-family="Arial,sans-serif" font-size="12" fill="#7d87a8">SOURCE PREVIEW / 0.1</text><text x="1375" y="397" text-anchor="end" font-family="Arial,sans-serif" font-size="12" fill="#7d87a8">Example observation · Resolution only</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="520" viewBox="0 0 1280 520" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">ModuleLens — One import. Three realities.</title>
+  <desc id="desc">Compare actual TypeScript, Vite and Node resolution. A recorded alias resolves in TypeScript and Vite but is unresolved in direct Node ESM.</desc>
+  <defs>
+    <linearGradient id="compiler" x1="7" y1="11" x2="35" y2="53" gradientUnits="userSpaceOnUse"><stop stop-color="#426cf2"/><stop offset="1" stop-color="#668bff"/></linearGradient>
+    <linearGradient id="runtime" x1="32" y1="45" x2="57" y2="11" gradientUnits="userSpaceOnUse"><stop stop-color="#8052df"/><stop offset="1" stop-color="#b29aff"/></linearGradient>
+  </defs>
+  <rect width="1280" height="520" rx="20" fill="#0d1120"/>
+  <rect x=".5" y=".5" width="1279" height="519" rx="19.5" stroke="#34405b"/>
+  <g transform="translate(48 35) scale(.68)"><path d="M7 53V11h13l12 15v19L21 32v21H7Z" fill="url(#compiler)"/><path d="M57 53V11H44L32 26v19l11-13v21h14Z" fill="url(#runtime)"/></g>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <text x="105" y="68" fill="#eef0ff" font-size="27" font-weight="700">Module<tspan fill="#b8a2ff">Lens</tspan></text>
+    <rect x="298" y="44" width="75" height="29" rx="5" fill="#1b223a" stroke="#34405b"/>
+    <text x="335" y="63" text-anchor="middle" fill="#b0bad6" font-size="13">preview</text>
+    <text x="53" y="158" fill="#b8a2ff" font-size="13" letter-spacing="1.6">FOLLOW THE IMPORT. FIND THE DISAGREEMENT.</text>
+    <text x="48" y="234" fill="#eef0ff" font-size="64" font-weight="700" letter-spacing="-3">One import.</text>
+    <text x="48" y="307" fill="#b8a2ff" font-size="64" font-weight="700" letter-spacing="-3">Three realities.</text>
+    <text x="52" y="357" fill="#b0bad6" font-size="18">Compare what your tools actually resolve,</text>
+    <text x="52" y="387" fill="#b0bad6" font-size="18">with the evidence beside the answer.</text>
+    <rect x="52" y="434" width="111" height="33" rx="5" fill="#26213e" stroke="#6a588f"/>
+    <text x="107" y="456" text-anchor="middle" fill="#d3c2ff" font-size="13">Rust + React</text>
+    <text x="181" y="455" fill="#a0acc8" font-size="14">Local inspection · no account</text>
+    <rect x="665" y="40" width="563" height="440" rx="12" fill="#13182b" stroke="#34405b"/>
+    <path d="M665 90H1228" stroke="#34405b"/>
+    <circle cx="687" cy="66" r="3" fill="#b8a2ff"/><circle cx="700" cy="66" r="3" fill="#71809f"/><circle cx="713" cy="66" r="3" fill="#71809f"/>
+    <text x="1205" y="70" text-anchor="end" fill="#a0acc8" font-size="12">RECORDED FIXTURE</text>
+    <text x="690" y="121" fill="#b0bad6" font-size="12" letter-spacing="1.4">ONE IMPORT · INDEPENDENT CONTEXTS</text>
+    <rect x="688" y="139" width="516" height="55" rx="6" fill="#26213e" stroke="#6a588f"/>
+    <text x="706" y="173" fill="#d3c2ff" font-family="Consolas,monospace" font-size="20">@/lib/money</text>
+    <text x="1186" y="172" text-anchor="end" fill="#b0bad6" font-size="12">src/server.ts:1</text>
+    <path d="M706 194V362M706 233H724M706 297H724M706 361H724" stroke="#586683"/>
+    <rect x="724" y="208" width="480" height="50" rx="6" fill="#1b223a" stroke="#34405b"/>
+    <rect x="724" y="272" width="480" height="50" rx="6" fill="#1b223a" stroke="#34405b"/>
+    <rect x="724" y="336" width="480" height="50" rx="6" fill="#342431" stroke="#614452"/>
+    <g font-size="14" font-weight="600" fill="#eef0ff"><text x="741" y="229">TypeScript</text><text x="741" y="293">Vite · client</text><text x="741" y="357">Node · ESM</text></g>
+    <g font-family="Consolas,monospace" font-size="12" fill="#b0bad6"><text x="741" y="247">src/lib/money.ts</text><text x="741" y="311">src/lib/money.ts</text><text x="741" y="375">No target found</text></g>
+    <g font-size="12" text-anchor="end"><text x="1186" y="238" fill="#8cd9ed">Resolved</text><text x="1186" y="302" fill="#8cd9ed">Resolved</text><text x="1186" y="366" fill="#f6a0b5">Unresolved</text></g>
+    <path d="M688 407H1204" stroke="#34405b" stroke-dasharray="3 4"/>
+    <text x="690" y="435" fill="#d3c2ff" font-size="16" font-weight="600">The alias stops before the runtime.</text>
+    <text x="690" y="458" fill="#b0bad6" font-size="12">A compiler path mapping does not configure Node.</text>
+  </g>
+</svg>
