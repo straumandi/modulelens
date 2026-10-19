@@ -148,3 +148,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the fixture strategy, [design](docs/D
 ## License
 
 [MIT](LICENSE). Copyright © 2026 Andreas Armanious.
+
+## Contributing and engineering
+
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
+
+---
+
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>

@@ -1,3 +1,4 @@
+import { CreatorCredit } from '../../../packages/ui/CreatorCredit';
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,19 +17,20 @@ import {
 } from 'lucide-react';
 import { Inspector } from '../../../packages/ui/Inspector';
 import { Button, Mark } from '../../../packages/ui/primitives';
-import { ThemeButton } from '../../../packages/ui/theme';
+import { ThemeButton, initTheme } from '../../../packages/ui/theme';
 import '../../../packages/ui/styles.css';
 import './site.css';
+initTheme();
 const repo = 'https://github.com/straumandi/modulelens';
 function Site() {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="site">
+    <div id="top" className="site">
       <a className="skip-link" href="#product">
         Skip to product
       </a>
       <header className="site-header">
-        <a className="brand" href="#">
+        <a className="brand" href="#top">
           <Mark />
           <span>ModuleLens</span>
         </a>
@@ -267,7 +269,7 @@ function Site() {
                 {copied ? <Check size={14} /> : <Copy size={14} />}
               </Button>
             </div>
-            <pre tabIndex={0} aria-label="Setup commands">
+            <pre role="region" tabIndex={0} aria-label="Setup commands">
               <span className="comment"># Install and build the browser UI</span>
               {'\n'}pnpm install{'\n'}pnpm build:web{'\n\n'}
               <span className="comment"># Explore the real example locally</span>
@@ -319,11 +321,11 @@ function Site() {
         </section>
       </main>
       <footer className="site-footer">
-        <a className="brand" href="#">
+        <a className="brand" href="#top">
           <Mark small />
           <span>ModuleLens</span>
         </a>
-        <span>Follow the import. Find the disagreement.</span>
+        <CreatorCredit />
         <a href={repo}>
           Built in the open, when ready <ArrowUpRight size={12} />
         </a>

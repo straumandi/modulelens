@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire, isBuiltin } from 'node:module';
@@ -112,9 +113,8 @@ async function nodeResolve(root, importer, specifier, mode) {
         });
         child.once('close', (code) => {
           clearTimeout(timer);
-          code === 0
-            ? resolve(out)
-            : reject(new Error(err.replace(/\x1b\[[0-9;]*m/g, '').slice(0, 1500)));
+          if (code === 0) resolve(out);
+          else reject(new Error(stripVTControlCharacters(err).slice(0, 1500)));
         });
       });
       if (target.startsWith('file:')) target = fileURLToPath(target);
