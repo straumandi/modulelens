@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Report",
+  "type": "object",
+  "properties": {
+    "finding": {
+      "$ref": "#/$defs/Finding"
+    },
+    "id": {
+      "type": "string"
+    },
+    "importer": {
+      "type": "string"
+    },
+    "line": {
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Observation"
+      }
+    },
+    "projectName": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "source": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SourceLine"
+      }
+    },
+    "specifier": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "projectName",
+    "importer",
+    "specifier",
+    "line",
+    "source",
+    "observations",
+    "finding"
+  ],
+  "$defs": {
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value",
+        "kind"
+      ]
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "confidence": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "nextStep": {
+          "type": "string"
+        },
+        "ruleId": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ruleId",
+        "severity",
+        "title",
+        "description",
+        "nextStep",
+        "confidence"
+      ]
+    },
+    "Observation": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "packageName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "context",
+        "version",
+        "status",
+        "evidence"
+      ]
+    },
+    "SourceLine": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "text"
+      ]
+    }
+  }
+}

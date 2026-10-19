@@ -1,142 +1,158 @@
-# ModuleLens
+![ModuleLens — Follow the import. Find the disagreement.](assets/banner.svg)
 
-**Explain why an import works in your editor but fails when you run it.**
+<p align="center"><strong>Explain why an import works in your editor but fails when you run it.</strong><br/>A Rust CLI and local inspector for real TypeScript, Vite, and Node resolver outcomes.</p>
 
-ModuleLens is a proposed open-source local developer tool that compares how a project's TypeScript configuration, bundler, and runtime resolve the same import. It shows the actual outcomes, the relevant configuration, and the evidence behind an explanation.
+<p align="center"><a href="#getting-started">Get started</a> · <a href="#what-works-today">Current capabilities</a> · <a href="docs/DESIGN.md">Design</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-> **Status: planning.** This repository currently contains the product definition and implementation plan. There is no installable application yet. Commands and output below illustrate the intended experience.
+> **Source preview, not a packaged release.** The CLI, local API, browser inspector, and project site are implemented. Run from a checkout; there is no published npm package or downloadable release yet. The repository remains private during incubation. The owner chooses when to publish the repository and site.
 
-**Publication plan:** incubate in a private repository. The owner will decide when useful functionality is ready for a public open-source release.
+## One import. Three contexts.
 
-## The problem
-
-An import can type-check yet fail in Node, resolve differently in a browser build, or select an unexpected package entry. The explanation is often spread across `tsconfig.json`, `package.json` exports, bundler aliases, workspace symlinks, execution flags, and tool versions.
-
-ModuleLens should answer one question clearly: **“What does each relevant tool resolve this import to, and what explains the difference?”**
-
-## Intended experience
-
-```sh
-# Proposed interface — not implemented
-modulelens explain --file src/server.ts --import '@/utils'
-modulelens open .
-modulelens scan . --format json
+```ts
+import { formatMoney } from '@/lib/money';
 ```
 
-The CLI uses the current repository as the project boundary. `open` starts a local service and opens the bundled browser UI. No hosted account, project upload, or desktop application is required.
+| Context         | Actual fixture outcome                             |
+| --------------- | -------------------------------------------------- |
+| TypeScript      | `src/lib/money.ts` through a path mapping          |
+| Vite client     | `src/lib/money.ts` through its alias configuration |
+| Direct Node ESM | Unresolved                                         |
 
-Illustrative result:
+**The alias stops before the runtime.** A compiler path mapping does not automatically configure Node. ModuleLens preserves the observations and their evidence, then explains the supported disagreement.
 
-| Context | Observed outcome | Explanation |
-| --- | --- | --- |
-| TypeScript project | Resolves to `src/utils.ts` | A configured path mapping matched |
-| Vite client | Resolves to `src/utils.ts` | Its alias configuration matched |
-| Node ESM, selected importer | Cannot resolve `@/utils` | That execution context has no equivalent mapping |
+Different targets are not automatically defects: declarations and runtime JavaScript from the same package are an expected case. Exclude Node when investigating browser-only code. Resolution does not prove successful loading or application execution.
 
-The Node comparison is relevant only when that import is expected to run directly in Node. Browser-only imports must not be reported as broken simply because Node cannot load them.
+## Getting started
 
-## Product decisions
+Requires **Rust stable**, **Node 22.16+**, and **pnpm**. The current integration fixture is tested with Node 24.19, TypeScript 5.9, and Vite 7 on Linux x64. Other platform/version combinations need validation.
 
-- **Application shape:** Rust CLI/local backend with a React browser UI.
-- **Visual direction:** focused developer tool with an import list, comparison view, and evidence panel; light and dark themes.
-- **Adapter approach:** use the project's installed TypeScript, Vite, and selected Node runtime where supported. Record exact versions and invocation context.
-- **Persistence:** local JSON report bundles first. No hosted backend or database required for the initial release.
-- **Distribution:** target an npm launcher with platform-specific Rust binaries and prebuilt UI; validate packaging before promising an `npx` install path.
+```sh
+# From a checkout of this repository
+pnpm install
+pnpm build:web
 
-See [the full implementation plan](docs/IMPLEMENTATION_PLAN.md) for architecture, technology decisions, UI/UX, interfaces, milestones, acceptance criteria, and open choices.
+# Open the bundled example with actual project tools
+cargo run -- demo
 
-## Initial scope
+# Open your own project; review the trust screen before running tools
+cargo run -- open /path/to/your/project
+```
 
-Support a documented version matrix for TypeScript projects, Vite client development resolution, and Node ESM/CommonJS resolution. Handle npm and pnpm layouts through actual installed tools. Begin with an importer and literal specifier; add project-wide scanning once individual results are dependable.
+The local service opens a session link in your browser. Use `--no-browser` to print the link without opening it. The service binds to `127.0.0.1`; its session credential is not part of exported reports.
 
-Planned findings include:
+Your project's installed TypeScript and Vite are used where applicable. ModuleLens does not automatically install missing dependencies. AST discovery currently requires installed TypeScript; a single-import Node-only CLI query can be used without it.
 
-- Path mappings that exist in one execution context only.
-- Different package export branches or resolution conditions.
-- Missing ESM extensions and non-exported package subpaths.
-- Workspace/symlink differences and unexpected duplicate package instances.
-- Missing configuration, unsupported tool versions, and incomplete evidence.
+## Interface preview
 
-Type declarations and runtime JavaScript normally resolve to different files. A `.d.ts` path versus a `.js` path is not itself a bug. Rules must distinguish expected type/runtime correspondence from an actionable mismatch.
+Actual browser captures from the working application:
 
-## Proposed architecture
+![Dark violet local inspector](assets/app-dark.png)
+
+[Light cobalt theme](assets/app-light.png) · [Mobile layout](assets/app-mobile.png) · [Project site](assets/site-desktop.png)
+
+## The terminal experience
+
+```sh
+cargo run -- explain \
+  --project /path/to/project \
+  --file src/server.ts \
+  --import '@/lib/money' \
+  --trust
+
+# Compare only contexts that matter
+cargo run -- explain --project fixtures/demo \
+  --file src/server.ts --import '@/lib/money' \
+  --contexts typescript,vite --trust
+
+# Structured output; source excerpts and full compiler traces are omitted
+cargo run -- explain --project fixtures/demo \
+  --file src/server.ts --import '@modulelens/example-kit' --trust --json
+
+# Literal import discovery, or CommonJS resolution
+cargo run -- scan fixtures/demo --trust
+cargo run -- explain --project fixtures/demo --file src/server.ts \
+  --import '@modulelens/example-kit' --contexts node --mode cjs --trust
+```
+
+The CLI respects `NO_COLOR`, omits ANSI styling when piped, and separates JSON output from human diagnostics. Exit codes: **0** completed without an actionable warning; **1** a supported rule found a warning; **2** invalid input, incomplete tool availability, or operational failure. Node resolution uses the CLI's selected Node executable from `PATH`, without inherited `NODE_OPTIONS`; custom loader/condition support is not implemented.
+
+## What works today
+
+- **Actual resolver APIs:** TypeScript compiler resolution, Vite 7 client environment, and native Node ESM/CommonJS resolution from the selected importer.
+- **Evidence-based explanations:** alias/runtime gaps, unresolved relevant contexts, expected declaration/runtime pairing, and partial analysis.
+- **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, and reviewed JSON export.
+- **Two coordinated themes:** dark violet and light cobalt; no green accent direction.
+- **Trust and lifecycle:** explicit project trust, authenticated loopback API, strict Host/Origin checks, bounded worker output/deadlines, and analysis cancellation.
+- **Recorded explorer:** 42 fixture reports generated through the Rust engine and real resolvers, covering all nonempty context selections. Recorded examples are visibly labeled and do not inspect visitor files.
+- **Project site:** a matching static landing page and interactive recorded inspector, ready to build for GitHub Pages.
+
+Project configuration/plugins can execute code. Worker processes support isolation of failures and cancellation; they are not a security sandbox. ModuleLens does not intentionally load application entrypoints to discover resolution targets, and it does not upload source or make automatic configuration changes.
+
+## Browser and site development
+
+```sh
+pnpm dev          # Inspector with recorded fixture data
+pnpm dev:site     # Project site at /modulelens/
+pnpm build       # Build both static frontends
+```
+
+The standalone web preview is a recorded example. Run `cargo run -- open ...` for the live backend. To regenerate examples after a resolver/rule change:
+
+```sh
+cargo build
+pnpm demo:record
+pnpm build
+```
+
+The site build is `apps/site/dist`. Its default base is `/modulelens/`; set `PAGES_BASE` when hosting elsewhere. The manual Pages workflow requires an explicit publication choice. A private repository can still produce a publicly accessible Pages site, and private-repository Pages availability depends on the GitHub plan. See [publishing](docs/PUBLISHING.md) before enabling it.
+
+## Architecture
 
 ```mermaid
 flowchart TD
-  CLI["Rust CLI"] --> Core["Rust orchestration + comparison engine"]
-  UI["React browser UI"] --> API["Local Axum API"]
-  API --> Core
-  Core --> Workers["Node adapter workers via versioned JSON messages"]
-  Workers --> TS["Project TypeScript resolver"]
-  Workers --> Vite["Project Vite environment"]
-  Workers --> Node["Selected Node ESM / CJS resolver"]
-  Core --> Reports["Local versioned report bundles"]
+  CLI["Rust CLI"] --> Engine["Rust explanation engine"]
+  Browser["React local inspector"] --> API["Authenticated Axum API"]
+  API --> Engine
+  Engine --> Worker["Supervised Node adapter"]
+  Worker --> TS["Project TypeScript"]
+  Worker --> Vite["Project Vite client"]
+  Worker --> Node["Native Node ESM / CJS"]
+  Engine --> Report["Evidence + explanation + JSON report"]
 ```
 
-Rust supervises processes, enforces timeouts, normalizes evidence, generates reports, and serves the local application. Node workers call JavaScript tooling directly. Reimplementing TypeScript and Vite resolution in Rust would create another resolver whose behavior could diverge from the tools being diagnosed.
+The first slice uses one Rust crate with separate model, worker, server, and CLI modules. Split crates when that separation becomes useful. The frontend shares owned shadcn-style primitives, design tokens, and the same report model across the app and project site. Rust generates the JSON Schema in `packages/contracts/report.schema.json`.
 
-The TypeScript view describes resolution under the recorded project/compiler configuration. It does not claim to observe a running editor's language server. A future editor extension can add that separate context.
+## Deliberate limits
 
-## Technology direction
+Build/SSR/test-runner resolution, custom Node loaders/conditions, editor-observed state, computed dynamic imports, comprehensive duplicate-package diagnosis, automatic fixes, watch mode, persistent history, and native release packaging are not implemented. Vite configuration executes after trust; arbitrary plugins may have side effects. Only the declared fixture/version matrix has been verified.
 
-| Layer | Proposed technology | Reason |
-| --- | --- | --- |
-| CLI | Rust + `clap` | Clear commands, portable core, structured exit codes |
-| Local service | Rust + Tokio + Axum | Process supervision, typed handlers, cancellation and progress streaming |
-| Evidence model | `serde` + versioned JSON Schema | Stable contract across Rust, Node, UI, and exported reports |
-| Resolver adapters | TypeScript on Node | Invoke the actual compiler, bundler, and runtime APIs |
-| Frontend | React + TypeScript + Vite | Good fit for a local, interactive inspection application |
-| Components | Tailwind CSS + shadcn/ui | Accessible primitives with full control of the evidence-heavy layout |
-| Data and interaction | TanStack Query + small local React state | Remote task state, cancellation, invalidation, and simple selection state |
-| Tests | Rust tests + Node fixture tests + Playwright | Verify explanations against actual resolver outcomes and test complete user journeys |
+There are existing tools in this area: [AreTheTypesWrong](https://github.com/arethetypeswrong/arethetypeswrong.github.io), TypeScript resolution traces, Node APIs, and Vite inspection. ModuleLens focuses on comparing the developer's application contexts with a short explanation and inspectable evidence.
 
-Exact versions will be pinned during bootstrap after verifying compatibility. SSR, authentication, a cloud API, billing, and a hosted database are outside the initial product.
+## Development checks
 
-## Trust and correctness
+```sh
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build
+pnpm typecheck
+pnpm test:adapters
+pnpm test:api
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
 
-Resolving an import is different from executing or successfully loading the target module. Label these outcomes separately. Never import application modules merely to discover their path.
-
-Vite configuration and plugins execute JavaScript. The tool must explain this and require an explicit project-trust action before loading them. A worker process enables cancellation and isolation of failures; it is not a security sandbox. File inspection and exported-report viewing should remain available when executable configuration is not trusted.
-
-The local service is bound to loopback and scoped to the selected project. Use a session token, strict Host/Origin validation, path containment checks, bounded messages, and escaped logs. Export previews must let the user review paths and source snippets before sharing. No telemetry or automatic upload by default.
-
-## Roadmap
-
-1. **Resolver feasibility:** use fixture projects to prove native TypeScript, Node ESM/CJS, and Vite client resolution. Verify importer context and distinguish expected type/runtime differences.
-2. **CLI vertical slice:** explain one import, capture evidence, classify one actionable mismatch, and export JSON.
-3. **Complete local UI:** import search/list, side-by-side outcomes, explanation and evidence tabs, accessible navigation, cancellation, and useful failure states.
-4. **Project scanning and watch mode:** parse literal imports, cache by relevant configuration/tool identity, invalidate changed results, and filter findings by severity and applicability.
-5. **Release hardening:** package native binaries and UI, verify clean-machine installation, test supported platforms, and publish a precise compatibility matrix.
-6. **Later integrations:** Vite build/SSR, Vitest, editor-observed resolution, webpack, additional runtimes, and CI policies only after the initial contexts are accurate.
-
-Each stage has acceptance criteria and dependencies in [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). A complete first application should be focused and reliable across its declared contexts, rather than claim universal support.
-
-## Existing tools and differentiation
-
-[AreTheTypesWrong](https://github.com/arethetypeswrong/arethetypeswrong.github.io) checks npm package typing and module interoperability. TypeScript tracing, Node resolution APIs, and Vite inspection already expose useful evidence. ModuleLens's intended value is combining actual application-context outcomes into a short explanation and navigable report.
-
-Relevant primary references:
-
-- [TypeScript module reference](https://www.typescriptlang.org/docs/handbook/modules/reference.html)
-- [TypeScript Compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API)
-- [Node ESM resolution](https://nodejs.org/api/esm.html)
-- [Node CommonJS resolution](https://nodejs.org/api/modules.html)
-- [Vite JavaScript API](https://vite.dev/guide/api-javascript.html)
-- [Vite environments](https://vite.dev/guide/api-environment-instances)
-
-## Non-goals for the first release
-
-- A replacement compiler, bundler, package manager, or editor.
-- Automatically rewriting configurations to make every context agree.
-- Treating every path difference as a defect.
-- Resolving arbitrary computed dynamic imports without runtime evidence.
-- Loading untrusted project code in a guaranteed secure sandbox.
-- Requiring AI, a hosted account, or source uploads.
-
-## Contributing
-
-Start with a minimal fixture that demonstrates a confusing import and its expected behavior. Record tool versions, importer, mode, package-manager layout, and the actual command that succeeds or fails. Remove credentials and proprietary source before sharing reports.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the fixture strategy, [design](docs/DESIGN.md) for the interface decisions, and [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the broader roadmap. Feature coverage and test coverage are separate; browser checks are only claimed after an actual browser run.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE). Copyright © 2026 Andreas Armanious.
+
+## Contributing and engineering
+
+Start with [AGENTS.md](AGENTS.md), the [shared engineering standard](docs/engineering/STANDARD.md), and [tooling decisions](docs/engineering/TOOLING.md). Run `pnpm check`, `pnpm check:ui`, and `pnpm check:security` for the documented PR baseline. Agents submit draft PRs; Andi merges.
+
+---
+
+<p align="center">Made with ♥ by <a href="https://github.com/straumandi"><strong>Andreas Armanious</strong></a><br/><sub>Independent developer tools. Built with care.</sub></p>

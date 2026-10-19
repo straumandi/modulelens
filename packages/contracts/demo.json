@@ -1,0 +1,3472 @@
+{
+  "provenance": "Recorded from the bundled fixture using actual installed resolver APIs and the Rust explanation engine. No application modules were loaded.",
+  "recordedAt": "2026-10-17T00:55:56.199Z",
+  "imports": [
+    {
+      "id": "src/client.ts:1:@/lib/money",
+      "importer": "src/client.ts",
+      "specifier": "@/lib/money",
+      "line": 1
+    },
+    {
+      "id": "src/client.ts:2:./styles.css",
+      "importer": "src/client.ts",
+      "specifier": "./styles.css",
+      "line": 2
+    },
+    {
+      "id": "src/server.ts:1:@/lib/money",
+      "importer": "src/server.ts",
+      "specifier": "@/lib/money",
+      "line": 1
+    },
+    {
+      "id": "src/server.ts:2:./lib/amount",
+      "importer": "src/server.ts",
+      "specifier": "./lib/amount",
+      "line": 2
+    },
+    {
+      "id": "src/server.ts:3:@modulelens/example-kit",
+      "importer": "src/server.ts",
+      "specifier": "@modulelens/example-kit",
+      "line": 3
+    },
+    {
+      "id": "src/server.ts:4:node:path",
+      "importer": "src/server.ts",
+      "specifier": "node:path",
+      "line": 4
+    }
+  ],
+  "reports": [
+    {
+      "schemaVersion": 1,
+      "id": "recorded-0-1",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            },
+            {
+              "label": "Path mapping",
+              "value": "@/* → src/*",
+              "kind": "mapping"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-0-2",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-0-3",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            },
+            {
+              "label": "Path mapping",
+              "value": "@/* → src/*",
+              "kind": "mapping"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-0-4",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        }
+      ],
+      "observations": [
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Resolver response",
+              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "unresolved-context",
+        "severity": "warning",
+        "title": "A selected resolver found no target.",
+        "description": "The recorded configuration did not resolve this import in every relevant context. The resolver evidence is the starting point for investigation.",
+        "nextStep": "Inspect the unresolved context and verify the importing file, configuration, and installed dependency.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-0-5",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            },
+            {
+              "label": "Path mapping",
+              "value": "@/* → src/*",
+              "kind": "mapping"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Resolver response",
+              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "alias-runtime-gap",
+        "severity": "warning",
+        "title": "The alias stops before the runtime.",
+        "description": "TypeScript found a path mapping. Direct Node resolution could not find this import in the selected runtime mode. A compiler path mapping alone does not configure Node.",
+        "nextStep": "If this code runs directly in Node, use a runtime-supported mapping or a valid emitted import path. If it is browser-only, exclude Node from this comparison.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-0-6",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Resolver response",
+              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "runtime-unresolved",
+        "severity": "warning",
+        "title": "This import has no Node target.",
+        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
+        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-0-7",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            },
+            {
+              "label": "Path mapping",
+              "value": "@/* → src/*",
+              "kind": "mapping"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Resolver response",
+              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "alias-runtime-gap",
+        "severity": "warning",
+        "title": "The alias stops before the runtime.",
+        "description": "TypeScript found a path mapping. Direct Node resolution could not find this import in the selected runtime mode. A compiler path mapping alone does not configure Node.",
+        "nextStep": "If this code runs directly in Node, use a runtime-supported mapping or a valid emitted import path. If it is browser-only, exclude Node from this comparison.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-1-1",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "./styles.css",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "not_applicable",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Scope",
+              "value": "Bundler assets and their ambient type declarations are not validated by this adapter.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-1-2",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "./styles.css",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/styles.css",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-1-3",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "./styles.css",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "not_applicable",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Scope",
+              "value": "Bundler assets and their ambient type declarations are not validated by this adapter.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/styles.css",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-1-4",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "./styles.css",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "src/styles.css",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/client.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-1-5",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "./styles.css",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "not_applicable",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Scope",
+              "value": "Bundler assets and their ambient type declarations are not validated by this adapter.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "src/styles.css",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/client.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-1-6",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "./styles.css",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/styles.css",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "src/styles.css",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/client.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-1-7",
+      "projectName": "@modulelens/demo",
+      "importer": "src/client.ts",
+      "specifier": "./styles.css",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import './styles.css';"
+        },
+        {
+          "line": 3,
+          "text": ""
+        },
+        {
+          "line": 4,
+          "text": "export const price = formatMoney(42);"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "not_applicable",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Scope",
+              "value": "Bundler assets and their ambient type declarations are not validated by this adapter.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/styles.css",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "src/styles.css",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/client.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-2-1",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            },
+            {
+              "label": "Path mapping",
+              "value": "@/* → src/*",
+              "kind": "mapping"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-2-2",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-2-3",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            },
+            {
+              "label": "Path mapping",
+              "value": "@/* → src/*",
+              "kind": "mapping"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-2-4",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        }
+      ],
+      "observations": [
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Resolver response",
+              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "unresolved-context",
+        "severity": "warning",
+        "title": "A selected resolver found no target.",
+        "description": "The recorded configuration did not resolve this import in every relevant context. The resolver evidence is the starting point for investigation.",
+        "nextStep": "Inspect the unresolved context and verify the importing file, configuration, and installed dependency.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-2-5",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            },
+            {
+              "label": "Path mapping",
+              "value": "@/* → src/*",
+              "kind": "mapping"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Resolver response",
+              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "alias-runtime-gap",
+        "severity": "warning",
+        "title": "The alias stops before the runtime.",
+        "description": "TypeScript found a path mapping. Direct Node resolution could not find this import in the selected runtime mode. A compiler path mapping alone does not configure Node.",
+        "nextStep": "If this code runs directly in Node, use a runtime-supported mapping or a valid emitted import path. If it is browser-only, exclude Node from this comparison.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-2-6",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Resolver response",
+              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "runtime-unresolved",
+        "severity": "warning",
+        "title": "This import has no Node target.",
+        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
+        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-2-7",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@/lib/money",
+      "line": 1,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            },
+            {
+              "label": "Path mapping",
+              "value": "@/* → src/*",
+              "kind": "mapping"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/money.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Resolver response",
+              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "alias-runtime-gap",
+        "severity": "warning",
+        "title": "The alias stops before the runtime.",
+        "description": "TypeScript found a path mapping. Direct Node resolution could not find this import in the selected runtime mode. A compiler path mapping alone does not configure Node.",
+        "nextStep": "If this code runs directly in Node, use a runtime-supported mapping or a valid emitted import path. If it is browser-only, exclude Node from this comparison.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-3-1",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "./lib/amount",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/amount.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-3-2",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "./lib/amount",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/amount.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-3-3",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "./lib/amount",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/amount.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/amount.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-3-4",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "./lib/amount",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "File existence",
+              "value": "Missing: src/lib/amount",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "unresolved-context",
+        "severity": "warning",
+        "title": "A selected resolver found no target.",
+        "description": "The recorded configuration did not resolve this import in every relevant context. The resolver evidence is the starting point for investigation.",
+        "nextStep": "Inspect the unresolved context and verify the importing file, configuration, and installed dependency.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-3-5",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "./lib/amount",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/amount.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "File existence",
+              "value": "Missing: src/lib/amount",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "runtime-unresolved",
+        "severity": "warning",
+        "title": "This import has no Node target.",
+        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
+        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-3-6",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "./lib/amount",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/amount.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "File existence",
+              "value": "Missing: src/lib/amount",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "runtime-unresolved",
+        "severity": "warning",
+        "title": "This import has no Node target.",
+        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
+        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-3-7",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "./lib/amount",
+      "line": 2,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "src/lib/amount.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "src/lib/amount.ts",
+          "packageName": "@modulelens/demo",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "unresolved",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "File existence",
+              "value": "Missing: src/lib/amount",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "runtime-unresolved",
+        "severity": "warning",
+        "title": "This import has no Node target.",
+        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
+        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-4-1",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@modulelens/example-kit",
+      "line": 3,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "../example-kit/index.d.ts",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-4-2",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@modulelens/example-kit",
+      "line": 3,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "../example-kit/index.mjs",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-4-3",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@modulelens/example-kit",
+      "line": 3,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "../example-kit/index.d.ts",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "../example-kit/index.mjs",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "expected-type-runtime-pair",
+        "severity": "success",
+        "title": "Different files. The same package.",
+        "description": "TypeScript selected declarations while the runtime selected JavaScript from the same package. That difference is expected and is not itself an import error.",
+        "nextStep": "Resolution succeeded. Loading, exported values, and application execution have not been checked.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-4-4",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@modulelens/example-kit",
+      "line": 3,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        }
+      ],
+      "observations": [
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "../example-kit/index.mjs",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-4-5",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@modulelens/example-kit",
+      "line": 3,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "../example-kit/index.d.ts",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "../example-kit/index.mjs",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "expected-type-runtime-pair",
+        "severity": "success",
+        "title": "Different files. The same package.",
+        "description": "TypeScript selected declarations while the runtime selected JavaScript from the same package. That difference is expected and is not itself an import error.",
+        "nextStep": "Resolution succeeded. Loading, exported values, and application execution have not been checked.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-4-6",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@modulelens/example-kit",
+      "line": 3,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "../example-kit/index.mjs",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "../example-kit/index.mjs",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-4-7",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "@modulelens/example-kit",
+      "line": 3,
+      "source": [
+        {
+          "line": 1,
+          "text": "import { formatMoney } from '@/lib/money';"
+        },
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "resolved",
+          "target": "../example-kit/index.d.ts",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Configuration",
+              "value": "tsconfig.json",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution mode",
+              "value": "import",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "../example-kit/index.mjs",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "../example-kit/index.mjs",
+          "packageName": "@modulelens/example-kit",
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "expected-type-runtime-pair",
+        "severity": "success",
+        "title": "Different files. The same package.",
+        "description": "TypeScript selected declarations while the runtime selected JavaScript from the same package. That difference is expected and is not itself an import error.",
+        "nextStep": "Resolution succeeded. Loading, exported values, and application execution have not been checked.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-5-1",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "node:path",
+      "line": 4,
+      "source": [
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        },
+        {
+          "line": 7,
+          "text": "export const receipt = label(formatMoney(parseAmount('42.00')));"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "not_applicable",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Scope",
+              "value": "Node built-in ambient declarations are not validated by this adapter.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-5-2",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "node:path",
+      "line": 4,
+      "source": [
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        },
+        {
+          "line": 7,
+          "text": "export const receipt = label(formatMoney(parseAmount('42.00')));"
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "__vite-browser-external:node:path",
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-5-3",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "node:path",
+      "line": 4,
+      "source": [
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        },
+        {
+          "line": 7,
+          "text": "export const receipt = label(formatMoney(parseAmount('42.00')));"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "not_applicable",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Scope",
+              "value": "Node built-in ambient declarations are not validated by this adapter.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "__vite-browser-external:node:path",
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-5-4",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "node:path",
+      "line": 4,
+      "source": [
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        },
+        {
+          "line": 7,
+          "text": "export const receipt = label(formatMoney(parseAmount('42.00')));"
+        }
+      ],
+      "observations": [
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "node:path",
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-5-5",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "node:path",
+      "line": 4,
+      "source": [
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        },
+        {
+          "line": 7,
+          "text": "export const receipt = label(formatMoney(parseAmount('42.00')));"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "not_applicable",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Scope",
+              "value": "Node built-in ambient declarations are not validated by this adapter.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "node:path",
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-5-6",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "node:path",
+      "line": 4,
+      "source": [
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        },
+        {
+          "line": 7,
+          "text": "export const receipt = label(formatMoney(parseAmount('42.00')));"
+        }
+      ],
+      "observations": [
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "__vite-browser-external:node:path",
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "node:path",
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "recorded-5-7",
+      "projectName": "@modulelens/demo",
+      "importer": "src/server.ts",
+      "specifier": "node:path",
+      "line": 4,
+      "source": [
+        {
+          "line": 2,
+          "text": "import { parseAmount } from './lib/amount';"
+        },
+        {
+          "line": 3,
+          "text": "import { label } from '@modulelens/example-kit';"
+        },
+        {
+          "line": 4,
+          "text": "import { join } from 'node:path';"
+        },
+        {
+          "line": 5,
+          "text": ""
+        },
+        {
+          "line": 6,
+          "text": "// TypeScript knows this alias. Direct Node execution does not."
+        },
+        {
+          "line": 7,
+          "text": "export const receipt = label(formatMoney(parseAmount('42.00')));"
+        }
+      ],
+      "observations": [
+        {
+          "context": "typescript",
+          "version": "5.9.3",
+          "status": "not_applicable",
+          "target": null,
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Scope",
+              "value": "Node built-in ambient declarations are not validated by this adapter.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "vite",
+          "version": "7.3.7",
+          "status": "resolved",
+          "target": "__vite-browser-external:node:path",
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Environment",
+              "value": "Vite client development",
+              "kind": "observation"
+            },
+            {
+              "label": "API",
+              "value": "client.pluginContainer.resolveId(specifier, importer)",
+              "kind": "observation"
+            },
+            {
+              "label": "Configuration",
+              "value": "vite.config.mjs",
+              "kind": "observation"
+            },
+            {
+              "label": "Scope",
+              "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            }
+          ]
+        },
+        {
+          "context": "node",
+          "version": "v24.19.0",
+          "status": "resolved",
+          "target": "node:path",
+          "packageName": null,
+          "evidence": [
+            {
+              "label": "Native API",
+              "value": "import.meta.resolve(specifier, importerURL)",
+              "kind": "observation"
+            },
+            {
+              "label": "Importer",
+              "value": "src/server.ts",
+              "kind": "observation"
+            },
+            {
+              "label": "Runtime mode",
+              "value": "ES modules",
+              "kind": "observation"
+            },
+            {
+              "label": "Execution",
+              "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            }
+          ]
+        }
+      ],
+      "finding": {
+        "ruleId": "resolved-contexts",
+        "severity": "success",
+        "title": "The selected resolvers found a target.",
+        "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+        "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+        "confidence": "observed"
+      }
+    }
+  ]
+}
