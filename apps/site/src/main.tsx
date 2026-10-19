@@ -16,9 +16,10 @@ import {
 } from 'lucide-react';
 import { Inspector } from '../../../packages/ui/Inspector';
 import { Button, Mark } from '../../../packages/ui/primitives';
-import { ThemeButton } from '../../../packages/ui/theme';
+import { ThemeButton, initTheme } from '../../../packages/ui/theme';
 import '../../../packages/ui/styles.css';
 import './site.css';
+initTheme();
 const repo = 'https://github.com/straumandi/modulelens';
 function Site() {
   const [copied, setCopied] = useState(false);

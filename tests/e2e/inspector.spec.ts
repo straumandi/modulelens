@@ -124,3 +124,60 @@ test('project site explains the tool and contains a working recorded inspector',
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
 });
+
+async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    let min = Infinity;
+    for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+      const hasText = [...el.childNodes].some(
+        (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+      );
+      if (!hasText || el.getClientRects().length === 0) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || el.closest('.sr-only,[aria-hidden="true"]')) continue;
+      min = Math.min(min, parseFloat(style.fontSize));
+    }
+    return min;
+  });
+}
+
+test('accessibility baseline: text floor and keyboard tabs', async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+  ).toBeVisible();
+  expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+  const first = page.getByRole('tab', { name: 'Configuration' });
+  const last = page.getByRole('tab', { name: 'Trace' });
+  await expect(last).toHaveAttribute('tabindex', '-1');
+  await first.focus();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(last).toBeFocused();
+});
+
+test('theme follows the system and survives blocked storage', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  });
+  await page.goto('http://127.0.0.1:5174/modulelens/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Switch to dark theme' }).first().click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('site keeps one heading outline and the text floor', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/modulelens/');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 3, name: 'Follow the import.' })).toBeVisible();
+  expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+});

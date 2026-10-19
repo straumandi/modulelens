@@ -23,3 +23,5 @@ Status is conveyed with text and icons, not color alone. Tool versions stay visi
 Use semantic controls, visible focus, a skip link, keyboard-operable tabs, command/control K for import search, reduced-motion behavior, and explicit empty/error/busy/cancelled states. Dialogs use Radix focus management. JSON export previews options and excludes source excerpts/full trace by default.
 
 The CLI starts with the selected import and contexts, then explains the observation and next step. Piped output and NO_COLOR remain plain; JSON is machine-readable. The README gives a working source-checkout path before the roadmap. The site leads with a recognizable import failure and a working recorded explorer, without fictional download counts or an unpublished npm command.
+
+Text never goes below 12px. Use the rem type tokens in `packages/ui/styles.css` instead of pixel sizes (also in inline styles), and keep interactive targets at least 24×24 px. Without a stored choice, the theme follows the system preference.
