@@ -1,185 +1,244 @@
-import { CreatorCredit } from '../../../packages/ui/CreatorCredit';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
-  Braces,
   Check,
+  CircleAlert,
   Code2,
   Copy,
   FileSearch,
   GitBranch,
+  LockKeyhole,
+  ScanLine,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
+import { CreatorCredit } from '../../../packages/ui/CreatorCredit';
 import { Inspector } from '../../../packages/ui/Inspector';
 import { Button, Mark } from '../../../packages/ui/primitives';
+import { contextNames, contextSymbols } from '../../../packages/ui/contexts';
 import { ThemeButton, initTheme } from '../../../packages/ui/theme';
+import type { RecordedExamples } from '../../../packages/contracts';
+import rawExamples from '../../../packages/contracts/demo.json';
 import '../../../packages/ui/styles.css';
 import './site.css';
+
 initTheme();
 const repo = 'https://github.com/straumandi/modulelens';
-function Site() {
-  const [copied, setCopied] = useState(false);
+const setup = 'pnpm install\npnpm build:web\ncargo run -- demo';
+const examples = rawExamples as RecordedExamples;
+const recordedStory = examples.reports.find(
+  (r) =>
+    r.importer === 'src/server.ts' && r.specifier === '@/lib/money' && r.observations.length === 3,
+);
+if (!recordedStory)
+  throw new Error('Recorded alias comparison is missing. Regenerate the demo fixtures.');
+const story = recordedStory;
+
+function ResolutionStory() {
   return (
-    <div id="top" className="site">
+    <figure
+      className="hero-example"
+      aria-label="Recorded result: TypeScript and Vite resolve the alias, while direct Node ESM does not"
+    >
+      <div className="story-chrome">
+        <span className="window-dots">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>modulelens / resolution</span>
+        <ScanLine size={15} />
+      </div>
+      <div className="story-body">
+        <div className="example-caption">
+          <span>ONE IMPORT · THREE INDEPENDENT CONTEXTS</span>
+          <Code2 size={16} />
+        </div>
+        <div className="story-import">
+          <span>IMPORT SPECIFIER</span>
+          <code>{story.specifier}</code>
+          <small>
+            from{' '}
+            <code>
+              {story.importer}:{story.line}
+            </code>
+          </small>
+        </div>
+        <div className="hero-routes">
+          {story.observations.map((o) => (
+            <div
+              className={
+                'hero-route ' + (o.status === 'resolved' ? 'route-resolved' : 'route-unresolved')
+              }
+              key={o.context}
+            >
+              <span className={'route-tool ' + o.context}>{contextSymbols[o.context]}</span>
+              <div>
+                <strong>{contextNames[o.context]}</strong>
+                <code>{o.target || 'No target found'}</code>
+              </div>
+              <span className="route-result">
+                {o.status === 'resolved' ? <Check size={13} /> : <CircleAlert size={13} />}
+                {o.status === 'resolved' ? 'Resolved' : 'Unresolved'}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="story-finding">
+          <span>
+            <GitBranch size={17} />
+          </span>
+          <div>
+            <strong>{story.finding.title}</strong>
+            <p>A compiler path mapping does not automatically configure Node.</p>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <span className="dot" /> Real recorded fixture
+        <span>Resolution only · no modules loaded</span>
+      </figcaption>
+    </figure>
+  );
+}
+function Site() {
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'unavailable'>('idle');
+  useEffect(() => {
+    if (copyState !== 'copied') return;
+    const timer = setTimeout(() => setCopyState('idle'), 2500);
+    return () => clearTimeout(timer);
+  }, [copyState]);
+  return (
+    <div className="site" id="top">
       <a className="skip-link" href="#product">
         Skip to product
       </a>
       <header className="site-header">
         <a className="brand" href="#top">
           <Mark />
-          <span>ModuleLens</span>
+          <span>
+            Module<span className="brand-lens">Lens</span>
+          </span>
+          <span className="site-preview">preview</span>
         </a>
         <nav aria-label="Main navigation">
           <a href="#product">Product</a>
           <a href="#how">How it works</a>
           <a href={`${repo}#readme`}>
-            Docs <ArrowUpRight size={11} />
+            Docs <ArrowUpRight size={12} />
           </a>
         </nav>
         <div className="site-header-actions">
           <ThemeButton />
           <Button asChild size="small">
             <a href={repo}>
-              <GitBranch size={14} />
-              GitHub <ArrowUpRight size={11} />
+              GitHub <ArrowUpRight size={13} />
             </a>
           </Button>
         </div>
       </header>
       <main>
         <section className="hero">
-          <div className="hero-grid-lines" aria-hidden="true" />
-          <div className="hero-eyebrow">
-            <span className="dot" />A local developer tool · v0.1 preview
-          </div>
           <div className="hero-columns">
             <div>
+              <div className="hero-eyebrow">
+                <span className="dot" /> FOLLOW AN IMPORT. FIND THE DISAGREEMENT.
+              </div>
               <h1>
                 One import.
                 <br />
                 <span>Three realities.</span>
               </h1>
               <p className="hero-copy">
-                It works in your editor. It fails when you run it.
-                <br />
-                Follow the import through TypeScript, Vite, and Node.
-                <br />
-                Find the disagreement—with the evidence attached.
+                It works in your editor. It fails when you run it. Compare what TypeScript, Vite,
+                and Node actually resolve, with the evidence beside the answer.
               </p>
               <div className="hero-actions">
                 <Button asChild variant="primary">
                   <a href="#product">
-                    Explore the inspector <ArrowRight size={15} />
+                    Explore the inspector <ArrowRight size={16} />
                   </a>
                 </Button>
                 <Button asChild>
                   <a href="#start">
-                    <Terminal size={15} />
-                    Run locally
+                    <Terminal size={16} /> Run locally
                   </a>
                 </Button>
               </div>
               <div className="hero-footnotes">
                 <span>
-                  <ShieldCheck size={13} />
-                  No source uploads
+                  <LockKeyhole size={14} /> Local by design
                 </span>
                 <span>
-                  <Code2 size={13} />
-                  Real resolver APIs
+                  <Code2 size={14} /> Real resolver APIs
                 </span>
-                <span>MIT licensed</span>
+                <span>No account needed</span>
               </div>
             </div>
-            <div className="hero-example" aria-label="Example resolution disagreement">
-              <div className="example-caption">
-                <span className="eyebrow">Same import. Different answers.</span>
-                <Braces size={18} />
-              </div>
-              <code className="hero-import">@/lib/money</code>
-              <div className="hero-route">
-                <span className="route-tool">TS</span>
-                <div>
-                  <strong>TypeScript</strong>
-                  <code>src/lib/money.ts</code>
-                </div>
-                <span className="route-result">
-                  Resolved <Check size={12} />
-                </span>
-              </div>
-              <div className="hero-route">
-                <span className="route-tool">V</span>
-                <div>
-                  <strong>Vite · client</strong>
-                  <code>src/lib/money.ts</code>
-                </div>
-                <span className="route-result">
-                  Resolved <Check size={12} />
-                </span>
-              </div>
-              <div className="hero-route route-unresolved">
-                <span className="route-tool">N</span>
-                <div>
-                  <strong>Node · ESM</strong>
-                  <code>No target found</code>
-                </div>
-                <span className="route-result">Unresolved</span>
-              </div>
-              <p>
-                Example from the bundled fixture.
-                <br />
-                Compiler aliases don’t automatically configure Node.
-              </p>
-            </div>
+            <ResolutionStory />
           </div>
           <a href="#product" className="scroll-cue">
-            <ArrowDown size={13} />
-            Less guessing. More evidence.
+            <ArrowDown size={14} /> A shorter path from symptom to evidence.
           </a>
         </section>
+        <div className="context-strip">
+          <span>ASK THE TOOLS YOUR PROJECT ACTUALLY USES</span>
+          {story.observations.map((o) => (
+            <div key={o.context}>
+              <span className={'context-icon ' + (o.context === 'typescript' ? 'ts' : '')}>
+                {contextSymbols[o.context]}
+              </span>
+              <strong>{contextNames[o.context]}</strong>
+              <code>{o.version}</code>
+            </div>
+          ))}
+          <small>Versions from the recorded fixture. See the supported scope below.</small>
+        </div>
         <section className="product-section" id="product">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">01 / The inspector</span>
+              <span className="eyebrow">THE IMPORT INSPECTION WORKSPACE</span>
               <h2>
                 The disagreement,
                 <br />
-                in plain sight.
+                in context.
               </h2>
             </div>
             <p>
-              Pick an import. Compare the relevant contexts.
+              Choose an import. Compare the relevant contexts.
               <br />
-              Go from a symptom to something you can inspect.
+              Follow a finding to the observation behind it.
             </p>
           </div>
           <div className="product-frame">
             <div className="frame-bar">
-              <div className="frame-dots">
-                <i />
-                <i />
-                <i />
-              </div>
-              <span>modulelens / recorded example</span>
-              <span className="mono">interactive ↓</span>
+              <span>
+                <span className="frame-dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                modulelens / recorded example
+              </span>
+              <span>
+                <span className="dot" /> Interactive explorer
+              </span>
             </div>
             <Inspector embedded />
           </div>
           <p className="product-disclosure">
-            <ShieldCheck size={13} />
-            The explorer uses real recorded fixture results. Your files stay on your machine; live
-            analysis runs in the local app.
+            <ShieldCheck size={14} /> Real recorded fixture results. Live inspection runs in the
+            local app; this site cannot access your repository.
           </p>
         </section>
         <section className="how-section" id="how">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">02 / A shorter investigation</span>
+              <span className="eyebrow">LESS CONFIG GUESSWORK</span>
               <h2>
                 Follow the facts.
                 <br />
@@ -187,147 +246,172 @@ function Site() {
               </h2>
             </div>
             <p>
-              A focused tool for one frustrating question.
+              A focused investigation, from the import you already have
               <br />
-              No dashboard setup. No account. No automatic fixes.
+              to an explanation you can inspect.
             </p>
           </div>
           <div className="feature-grid">
-            <article>
-              <span className="feature-number">01</span>
-              <Code2 />
-              <h3>Ask the actual tools.</h3>
-              <p>
-                Query the project’s compiler, Vite client environment, and native Node resolver.
-                Keep the version and context with the answer.
-              </p>
-            </article>
-            <article>
-              <span className="feature-number">02</span>
-              <FileSearch />
-              <h3>Show the evidence.</h3>
-              <p>
-                Follow a result to its mapping, configuration, or native diagnostic. An explanation
-                should have something behind it.
-              </p>
-            </article>
-            <article>
-              <span className="feature-number">03</span>
-              <ShieldCheck />
-              <h3>Know the boundary.</h3>
-              <p>
-                A declaration file and a JavaScript file can both be right. An irrelevant runtime
-                can be excluded. Unknown stays unknown.
-              </p>
-            </article>
+            {[
+              {
+                n: '01',
+                Icon: Code2,
+                title: 'Ask the actual tools.',
+                body: 'Query the installed compiler, Vite client environment, and native Node resolver. Keep each version and context beside its answer.',
+              },
+              {
+                n: '02',
+                Icon: FileSearch,
+                title: 'Keep the evidence attached.',
+                body: 'Open the mapping, configuration, or native diagnostic behind a result. Copy a useful summary or export a report you can review.',
+              },
+              {
+                n: '03',
+                Icon: ShieldCheck,
+                title: 'Keep the context honest.',
+                body: 'Declarations and runtime JavaScript can both be right. Exclude irrelevant contexts, and keep unsupported or unavailable results explicit.',
+              },
+            ].map(({ n, Icon, title, body }) => (
+              <article key={n}>
+                <div className="feature-top">
+                  <Icon size={22} />
+                  <span>{n}</span>
+                </div>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </article>
+            ))}
           </div>
         </section>
         <section className="start-section" id="start">
           <div>
-            <span className="eyebrow">03 / Source preview</span>
+            <span className="eyebrow">YOUR MACHINE. YOUR PROJECT.</span>
             <h2>
-              Your next import mystery
+              Bring your next
               <br />
-              has a starting point.
+              <em>import mystery.</em>
             </h2>
             <p>
-              Build the checkout and try the bundled example,
-              <br />
-              or point ModuleLens at a project you trust.
+              Build the checkout and try the bundled example, or open a project you trust. Installed
+              tooling and Vite configuration run only after project trust.
             </p>
             <div className="prerequisites">
               <span>Rust stable</span>
               <span>Node 22.16+</span>
               <span>pnpm</span>
             </div>
+            <p className="source-preview-note">
+              Early source preview. No published npm package or binary release yet. The repository
+              is private during incubation.
+            </p>
             <a className="text-link" href={`${repo}#getting-started`}>
-              Read the full setup guide <ArrowUpRight size={13} />
+              Read the setup guide <ArrowUpRight size={14} />
             </a>
           </div>
           <div className="install-card">
             <div className="install-header">
               <span>
-                <Terminal size={14} />
-                From a source checkout
+                <Terminal size={15} /> source checkout
               </span>
               <Button
-                size="icon"
+                size="small"
                 variant="ghost"
                 aria-label="Copy setup commands"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(
-                      'pnpm install\npnpm build:web\ncargo run -- demo',
-                    );
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2500);
+                    await navigator.clipboard.writeText(setup);
+                    setCopyState('copied');
                   } catch {
-                    setCopied(false);
+                    setCopyState('unavailable');
                   }
                 }}
               >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
+                {copyState === 'copied' ? <Check size={14} /> : <Copy size={14} />}
+                {copyState === 'copied' ? 'Copied' : 'Copy commands'}
               </Button>
             </div>
             <pre role="region" tabIndex={0} aria-label="Setup commands">
-              <span className="comment"># Install and build the browser UI</span>
-              {'\n'}pnpm install{'\n'}pnpm build:web{'\n\n'}
-              <span className="comment"># Explore the real example locally</span>
-              {'\n'}cargo run -- demo{'\n\n'}
-              <span className="comment"># Or inspect your own project</span>
-              {'\n'}cargo run -- open /path/to/project
+              <span className="comment"># Open the real recorded fixture</span>
+              {'\n'}
+              <span>$ </span>pnpm install{'\n'}
+              <span>$ </span>pnpm build:web{'\n'}
+              <span>$ </span>cargo run -- demo{'\n\n'}
+              <span className="comment"># Or inspect a project you trust</span>
+              {'\n'}
+              <span>$ </span>cargo run -- open /path/to/project
             </pre>
-            <p>No npm release yet. This is an early source preview.</p>
+            <p role="status">
+              {copyState === 'unavailable'
+                ? 'Clipboard unavailable. Select the visible commands to copy.'
+                : 'Source and full compiler traces stay out of exports by default.'}
+            </p>
           </div>
         </section>
         <section className="faq-section">
           <div>
-            <span className="eyebrow">A few clear boundaries</span>
-            <h2>Useful starts with honest.</h2>
+            <span className="eyebrow">BEFORE YOU DIVE IN</span>
+            <h2>
+              Clear about
+              <br />
+              the boundaries.
+            </h2>
           </div>
           <div className="faq-list">
-            <details>
-              <summary>Does ModuleLens run my application?</summary>
-              <p>
-                It does not load application modules to discover their resolution target. It does
-                run installed tooling and Vite configuration, which can execute project/plugin code.
-                The local UI asks you to trust the project first.
-              </p>
-            </details>
-            <details>
-              <summary>What is supported in this preview?</summary>
-              <p>
-                The fixture is tested with TypeScript 5.9, Vite 7 client development resolution, and
-                native Node ESM/CommonJS resolution. Build, SSR, custom runtime loaders, and
-                editor-observed state are not covered yet.
-              </p>
-            </details>
-            <details>
-              <summary>Is every different target a problem?</summary>
-              <p>
-                No. Type declarations and runtime JavaScript commonly resolve to different files.
-                ModuleLens preserves the observed targets and distinguishes the supported expected
-                cases from unresolved relevant contexts.
-              </p>
-            </details>
-            <details>
-              <summary>Can this website inspect my repository?</summary>
-              <p>
-                No. This website contains recorded examples only. Local inspection requires the Rust
-                application, a supported Node runtime, and your project’s installed tools.
-              </p>
-            </details>
+            {[
+              [
+                'Does ModuleLens run my application?',
+                'It does not load application modules to discover resolution targets. It does run installed tooling and Vite configuration, which can execute project/plugin code. The local UI asks you to trust the project first.',
+              ],
+              [
+                'What is supported in this preview?',
+                'The fixture is tested with TypeScript 5.9, Vite 7 client development resolution, and native Node ESM/CommonJS resolution. Build, SSR, custom runtime loaders, and editor-observed state are not covered yet.',
+              ],
+              [
+                'Is every different target a problem?',
+                'No. Type declarations and runtime JavaScript commonly resolve to different files. ModuleLens preserves the observed targets and distinguishes supported expected cases from unresolved relevant contexts.',
+              ],
+              [
+                'Can this website inspect my repository?',
+                'No. This website contains recorded examples only. Local inspection requires the Rust application, a supported Node runtime, and your project’s installed tools.',
+              ],
+            ].map(([q, a]) => (
+              <details key={q}>
+                <summary>
+                  {q}
+                  <span aria-hidden="true">+</span>
+                </summary>
+                <p>{a}</p>
+              </details>
+            ))}
           </div>
+        </section>
+        <section className="closing-section">
+          <span className="closing-mark">
+            <ScanLine size={27} />
+          </span>
+          <h2>
+            Your import has a story.
+            <br />
+            Follow it.
+          </h2>
+          <Button asChild variant="primary">
+            <a href="#product">
+              Start with one import <ArrowRight size={16} />
+            </a>
+          </Button>
+          <span className="eyebrow">ACTUAL TOOLS. INSPECTABLE ANSWERS.</span>
         </section>
       </main>
       <footer className="site-footer">
         <a className="brand" href="#top">
           <Mark small />
-          <span>ModuleLens</span>
+          <span>
+            Module<span className="brand-lens">Lens</span>
+          </span>
         </a>
         <CreatorCredit />
         <a href={repo}>
-          Built in the open, when ready <ArrowUpRight size={12} />
+          Source on GitHub <ArrowUpRight size={14} />
         </a>
       </footer>
     </div>

@@ -218,3 +218,86 @@ test('creator attribution is accessible on app and site with reduced motion', as
     }
   }
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`design matrix: ${theme} app and site remain readable across screen sizes`, async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    await page.addInitScript((theme) => localStorage.setItem('modulelens-theme', theme), theme);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    for (const surface of ['app', 'site']) {
+      for (const width of [360, 768, 1280]) {
+        await page.setViewportSize({ width, height: 960 });
+        await page.goto(surface === 'app' ? '/' : 'http://127.0.0.1:5174/modulelens/');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(
+          page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+        ).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+        expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
+        const logo = page.locator('img.brand-mark').first();
+        await expect(logo).toBeVisible();
+        expect(await logo.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(
+          0,
+        );
+        await page.getByRole('button', { name: 'Inspect Node · ESM evidence: Unresolved' }).click();
+        await expect(
+          page.getByRole('button', { name: 'Inspect Node · ESM evidence: Unresolved' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
+        const response = page.getByRole('region', { name: 'Resolver response value' });
+        await expect(response).toBeVisible();
+        expect(await response.evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(320);
+        await response.focus();
+        await expect(response).toBeFocused();
+        await page.keyboard.press('End');
+        await expect.poll(() => response.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+        await page.getByRole('button', { name: 'Inspect the evidence', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Evidence', exact: true })).toBeFocused();
+        const audit = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(audit.violations, `${surface}, ${theme}, ${width}px`).toEqual([]);
+        await page.goto(surface === 'app' ? '/' : 'http://127.0.0.1:5174/modulelens/');
+        await page.screenshot({
+          path: preview(`${surface}-${theme}-${width}.png`),
+          fullPage: true,
+        });
+        if (surface === 'app' && width === 1280) {
+          await page.setViewportSize({ width: 1536, height: 1024 });
+          await page.screenshot({ path: preview(`inspector-${theme}.png`), fullPage: true });
+        }
+        if (surface === 'site' && width === 1280) {
+          const hero = await page.locator('.hero').boundingBox();
+          if (!hero) throw new Error('Expected the resolution story hero.');
+          await page.screenshot({
+            path: preview(`hero-${theme}.png`),
+            fullPage: true,
+            clip: { x: 0, y: 0, width, height: Math.ceil(hero.y + hero.height) },
+          });
+        }
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('setup reports clipboard failure and leaves the commands available', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
+    });
+  });
+  await page.goto('http://127.0.0.1:5174/modulelens/');
+  await page.getByRole('button', { name: 'Copy setup commands' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Clipboard unavailable.' }),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
+    'cargo run -- demo',
+  );
+});

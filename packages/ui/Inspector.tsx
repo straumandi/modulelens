@@ -34,15 +34,10 @@ import type {
 import rawExamples from '../contracts/demo.json';
 import { Button, Heading, Mark, Modal, cn } from './primitives';
 import { ThemeButton } from './theme';
+import { contextNames as names, contextSymbols as symbols } from './contexts';
 
 const examples = rawExamples as RecordedExamples;
 const contexts: ContextKey[] = ['typescript', 'vite', 'node'];
-const names: Record<ContextKey, string> = {
-  typescript: 'TypeScript',
-  vite: 'Vite · client',
-  node: 'Node · ESM',
-};
-const symbols: Record<ContextKey, string> = { typescript: 'TS', vite: 'V', node: 'N' };
 const statuses: Record<string, string> = {
   resolved: 'Resolved',
   unresolved: 'Unresolved',
@@ -280,7 +275,9 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         <div className="header-left">
           <a className="brand" href="#inspection" aria-label="ModuleLens inspector">
             <Mark />
-            <span>ModuleLens</span>
+            <span>
+              Module<span className="brand-lens">Lens</span>
+            </span>
           </a>
           <span className="version-label">0.1 / preview</span>
           <span className="project-label">
@@ -320,6 +317,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       )}
       <div className="app-layout">
         <aside className="import-sidebar" aria-label="Project imports">
+          <span className="panel-kicker">01 / Choose an import</span>
           <div className="search-box">
             <Search size={15} />
             <input
@@ -376,7 +374,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         </aside>
         <WorkspaceTag className="workspace" id="inspection">
           <div className="workspace-intro">
-            <span className="eyebrow">Import inspector</span>
+            <span className="eyebrow">02 / Compare contexts</span>
             <Heading level={level(1)}>Follow the import.</Heading>
             <p>
               See where your tools agree, where they don’t,
@@ -534,7 +532,11 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       ))}
                     </div>
                   </section>
-                  <section className="explanation" aria-label="Explanation">
+                  <section
+                    className="explanation"
+                    data-severity={report.finding.severity}
+                    aria-label="Explanation"
+                  >
                     <span className="finding-icon">
                       {report.finding.severity === 'success' ? (
                         <CheckCheck size={18} />
@@ -543,6 +545,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       )}
                     </span>
                     <div>
+                      <span className="finding-label">WHAT THE OBSERVATIONS SHOW</span>
                       <Heading level={level(2)}>{report.finding.title}</Heading>
                       <p>{report.finding.description}</p>
                       <button className="text-link" onClick={inspectEvidence}>
@@ -599,6 +602,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           </footer>
         </WorkspaceTag>
         <aside className="evidence-panel" aria-label="Resolution evidence">
+          <span className="panel-kicker">03 / Inspect the evidence</span>
           <div className="evidence-heading">
             <Heading level={level(2)} tabIndex={-1} ref={evidenceRef}>
               Evidence
@@ -659,7 +663,16 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   .map((entry, index) => (
                     <div className="evidence-item" key={index}>
                       <dt>{entry.label}</dt>
-                      <dd>{entry.value}</dd>
+                      <dd>
+                        <div
+                          className="evidence-value"
+                          tabIndex={0}
+                          role="region"
+                          aria-label={`${entry.label} value`}
+                        >
+                          {entry.value}
+                        </div>
+                      </dd>
                     </div>
                   ))}
               </dl>
@@ -798,6 +811,7 @@ function ResolverCard({
     <button
       className="resolver-card"
       data-selected={selected}
+      aria-pressed={selected}
       onClick={onSelect}
       aria-label={`Inspect ${names[o.context]} evidence: ${statuses[o.status]}`}
     >

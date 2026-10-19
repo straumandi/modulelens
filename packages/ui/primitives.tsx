@@ -1,3 +1,4 @@
+import logo from '../../assets/logo.svg';
 import React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -57,24 +58,13 @@ export function Modal({
 }
 export function Mark({ small = false }: { small?: boolean }) {
   return (
-    <svg
+    <img
+      src={logo}
+      alt=""
+      width={36}
+      height={36}
       className={small ? 'brand-mark small' : 'brand-mark'}
-      width="34"
-      height="34"
-      viewBox="0 0 34 34"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M17 2 29.99 9.5V24.5L17 32 4.01 24.5V9.5L17 2Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <path d="m17 2 7 10-7 5-7-5 7-10Z" fill="currentColor" opacity=".9" />
-      <path d="m29.99 9.5-6 2.5-7 5 4.5 8.5 8.5-1V9.5Z" fill="currentColor" opacity=".55" />
-      <path d="m4.01 24.5 8.49 1L17 17l-7-5-5.99-2.5v15Z" fill="currentColor" opacity=".35" />
-      <path d="m12.5 25.5 4.5-8.5 4.5 8.5L17 32l-4.5-6.5Z" fill="var(--cyan)" />
-    </svg>
+    />
   );
 }
 /** Correct singular/plural for visible counts, e.g. "1 import". */

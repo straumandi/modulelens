@@ -44,11 +44,13 @@ Your project's installed TypeScript and Vite are used where applicable. ModuleLe
 
 ## Interface preview
 
+Choose an import, compare resolver results, and inspect the evidence in one workspace. Selected observations stay tied to their tool versions and configuration. Both themes share the same keyboard-accessible workflow.
+
 Actual browser captures from the working application:
 
-![Dark violet local inspector](assets/app-dark.png)
+![Dark violet local inspector with import selection, resolver comparison and evidence](assets/inspector-preview.webp)
 
-[Light cobalt theme](assets/app-light.png) · [Mobile layout](assets/app-mobile.png) · [Project site](assets/site-desktop.png)
+[Light cobalt theme](assets/inspector-light.webp) · [Mobile layout](assets/inspector-mobile.webp) · [Project site](assets/site-preview.webp)
 
 ## The terminal experience
 
@@ -81,7 +83,7 @@ The CLI respects `NO_COLOR`, omits ANSI styling when piped, and separates JSON o
 - **Actual resolver APIs:** TypeScript compiler resolution, Vite 7 client environment, and native Node ESM/CommonJS resolution from the selected importer.
 - **Evidence-based explanations:** alias/runtime gaps, unresolved relevant contexts, expected declaration/runtime pairing, and partial analysis.
 - **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, and reviewed JSON export.
-- **Two coordinated themes:** dark violet and light cobalt; no green accent direction.
+- **Two coordinated themes:** dark violet and light cobalt, an original split-prism identity, and layouts designed for phones, tablets, and desktops.
 - **Trust and lifecycle:** explicit project trust, authenticated loopback API, strict Host/Origin checks, bounded worker output/deadlines, and analysis cancellation.
 - **Recorded explorer:** 42 fixture reports generated through the Rust engine and real resolvers, covering all nonempty context selections. Recorded examples are visibly labeled and do not inspect visitor files.
 - **Project site:** a matching static landing page and interactive recorded inspector, ready to build for GitHub Pages.
