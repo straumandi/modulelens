@@ -1,3 +1,4 @@
+import { CreatorCredit } from './CreatorCredit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -31,7 +32,7 @@ import type {
   Session,
 } from '../contracts';
 import rawExamples from '../contracts/demo.json';
-import { Button, Mark, Modal, cn } from './primitives';
+import { Button, Heading, Mark, Modal, cn } from './primitives';
 import { ThemeButton } from './theme';
 
 const examples = rawExamples as RecordedExamples;
@@ -103,6 +104,8 @@ function StatusIcon({ status, size = 13 }: { status: string; size?: number }) {
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const live = !!credential && !embedded;
   const WorkspaceTag = embedded ? 'section' : 'main';
+  // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
+  const level = (n: number) => (embedded ? n + 2 : n);
   const [selectedId, setSelectedId] = useState('');
   const [selectedContexts, setSelectedContexts] = useState<ContextKey[]>(contexts);
   const [query, setQuery] = useState('');
@@ -359,7 +362,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               ))}
             </nav>
             {!groups.length && (
-              <p className="muted" style={{ fontSize: 11, padding: '0 10px' }}>
+              <p className="muted" style={{ fontSize: 'var(--text-meta)', padding: '0 10px' }}>
                 {query ? 'No matching literal imports.' : 'Your imports will appear here.'}
               </p>
             )}
@@ -374,7 +377,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         <WorkspaceTag className="workspace" id="inspection">
           <div className="workspace-intro">
             <span className="eyebrow">Import inspector</span>
-            <h1>Follow the import.</h1>
+            <Heading level={level(1)}>Follow the import.</Heading>
             <p>
               See where your tools agree, where they don’t,
               <br className="desktop-break" /> and the evidence behind each result.
@@ -383,7 +386,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           {live && !session.data?.trusted && !error ? (
             <div className="empty-state trust-state">
               <LockKeyhole size={34} />
-              <h2>Your project, your permission.</h2>
+              <Heading level={level(2)}>Your project, your permission.</Heading>
               <p>
                 ModuleLens needs to run the installed compiler and Vite configuration to ask them
                 how an import resolves.
@@ -540,7 +543,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       )}
                     </span>
                     <div>
-                      <h2>{report.finding.title}</h2>
+                      <Heading level={level(2)}>{report.finding.title}</Heading>
                       <p>{report.finding.description}</p>
                       <button className="text-link" onClick={inspectEvidence}>
                         Inspect the evidence <ArrowRight size={13} />
@@ -560,11 +563,11 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               {!report && !busy && !error && (
                 <div className="empty-state">
                   <Search size={28} />
-                  <h2>
+                  <Heading level={level(2)}>
                     {importsQuery.isPending && live
                       ? 'Discovering imports…'
                       : 'Choose an import to inspect.'}
-                  </h2>
+                  </Heading>
                   <p>
                     Start with an import in the sidebar. The comparison shows only the contexts you
                     select.
@@ -572,7 +575,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                 </div>
               )}
               {task.data?.status === 'cancelled' && (
-                <p className="muted" role="status" style={{ fontSize: 12 }}>
+                <p className="muted" role="status" style={{ fontSize: 'var(--text-meta)' }}>
                   Analysis cancelled. You can re-run when ready.
                 </p>
               )}
@@ -597,9 +600,9 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         </WorkspaceTag>
         <aside className="evidence-panel" aria-label="Resolution evidence">
           <div className="evidence-heading">
-            <h2 tabIndex={-1} ref={evidenceRef}>
+            <Heading level={level(2)} tabIndex={-1} ref={evidenceRef}>
               Evidence
-            </h2>
+            </Heading>
             <span className="badge">Read only</span>
           </div>
           <div className="tabs" role="tablist" aria-label="Evidence view">
@@ -613,13 +616,22 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                 aria-controls={`panel-${tab}`}
                 tabIndex={evidenceTab === tab ? 0 : -1}
                 onKeyDown={(e) => {
-                  if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
-                    e.preventDefault();
-                    setEvidenceTab(tab === 'configuration' ? 'trace' : 'configuration');
-                    document
-                      .getElementById(`tab-${tab === 'configuration' ? 'trace' : 'configuration'}`)
-                      ?.focus();
-                  }
+                  const tabs = ['configuration', 'trace'] as const;
+                  const i = tabs.indexOf(tab);
+                  const next =
+                    e.key === 'ArrowRight'
+                      ? tabs[(i + 1) % tabs.length]
+                      : e.key === 'ArrowLeft'
+                        ? tabs[(i - 1 + tabs.length) % tabs.length]
+                        : e.key === 'Home'
+                          ? tabs[0]
+                          : e.key === 'End'
+                            ? tabs[tabs.length - 1]
+                            : null;
+                  if (!next) return;
+                  e.preventDefault();
+                  setEvidenceTab(next);
+                  document.getElementById(`tab-${next}`)?.focus();
                 }}
                 onClick={() => setEvidenceTab(tab)}
               >
@@ -632,7 +644,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               <div className="evidence-context">
                 <ContextIcon context={activeObservation.context} />
                 {names[activeObservation.context]}
-                <span className="faint mono" style={{ marginLeft: 'auto', fontSize: 9 }}>
+                <span
+                  className="faint mono"
+                  style={{ marginLeft: 'auto', fontSize: 'var(--text-caption)' }}
+                >
                   {activeObservation.version}
                 </span>
               </div>
@@ -650,16 +665,16 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               </dl>
               {evidenceTab === 'trace' &&
                 !activeObservation.evidence.some((e) => e.kind === 'trace') && (
-                  <p className="muted" style={{ fontSize: 11, lineHeight: 1.9 }}>
+                  <p className="muted" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.9 }}>
                     No compiler trace was included for this context. The configuration view
                     preserves its recorded response.
                   </p>
                 )}
               {report && report.source.length > 0 && (
                 <div className="source-block">
-                  <h3>
+                  <Heading level={level(3)}>
                     Source · <span className="mono">{report.importer}</span>
-                  </h3>
+                  </Heading>
                   <div
                     className="code-block"
                     tabIndex={0}
@@ -680,12 +695,18 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               )}
             </div>
           ) : (
-            <p className="muted" style={{ fontSize: 12, lineHeight: 1.9 }}>
+            <p className="muted" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.9 }}>
               Select a resolver result to follow its evidence.
             </p>
           )}
         </aside>
       </div>
+      {!embedded && (
+        <footer className="creator-strip" aria-label="Creator">
+          <span className="creator-strip-note">Independent tooling. Built with care.</span>
+          <CreatorCredit />
+        </footer>
+      )}
       <Modal
         open={exportOpen}
         onOpenChange={setExportOpen}
@@ -742,7 +763,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           <br />
           cargo run -- open /path/to/project
         </div>
-        <p className="muted" style={{ fontSize: 11 }}>
+        <p className="muted" style={{ fontSize: 'var(--text-meta)' }}>
           TypeScript 5.9, Vite 7 client resolution, and the selected Node ESM/CommonJS mode are the
           initial tested contexts. No installable npm release exists yet.
         </p>
