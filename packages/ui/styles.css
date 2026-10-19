@@ -1219,3 +1219,19 @@ summary {
 :root[data-theme-switching] *::after {
   transition: none !important;
 }
+
+/* Keep the complete header usable with wider fallback fonts on narrow screens. */
+@media (max-width: 420px) {
+  .app-shell:not(.embedded-inspector) .app-header {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 68px;
+    row-gap: 8px;
+    padding-block: 12px;
+  }
+  .app-shell:not(.embedded-inspector) .header-right {
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

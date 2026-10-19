@@ -1,3 +1,4 @@
+import { CreatorCredit } from './CreatorCredit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -700,6 +701,12 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           )}
         </aside>
       </div>
+      {!embedded && (
+        <footer className="creator-strip" aria-label="Creator">
+          <span className="creator-strip-note">Independent tooling. Built with care.</span>
+          <CreatorCredit />
+        </footer>
+      )}
       <Modal
         open={exportOpen}
         onOpenChange={setExportOpen}

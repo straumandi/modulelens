@@ -1,3 +1,4 @@
+import { CreatorCredit } from '../../../packages/ui/CreatorCredit';
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -324,7 +325,7 @@ function Site() {
           <Mark small />
           <span>ModuleLens</span>
         </a>
-        <span>Follow the import. Find the disagreement.</span>
+        <CreatorCredit />
         <a href={repo}>
           Built in the open, when ready <ArrowUpRight size={12} />
         </a>
