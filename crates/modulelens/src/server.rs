@@ -1,12 +1,12 @@
 use crate::{
     api::{AnalysisTask, ApiError, ImportList, SessionInfo, TrustGranted},
-    model::{Resolution, explain},
+    model::{self, Context as ResolverContext, Mode, NAME_MAX, Resolution, explain},
     worker,
 };
 use anyhow::{Context, Result};
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, Path, Request, State},
+    extract::{DefaultBodyLimit, Path, Request, State, rejection::JsonRejection},
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::Response,
@@ -42,17 +42,18 @@ struct Job {
     cancel: CancellationToken,
 }
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AnalysisRequest {
     importer: String,
     specifier: String,
-    contexts: Vec<String>,
-    #[serde(default = "default_mode")]
-    mode: String,
+    contexts: Vec<ResolverContext>,
+    #[serde(default)]
+    mode: Mode,
 }
-fn default_mode() -> String {
-    "esm".into()
-}
+/// Request bodies above this size are rejected before parsing.
+const BODY_LIMIT: usize = 16 * 1024;
+/// Retained analyses per session; finished ones are evicted first.
+const JOBS_MAX: usize = 64;
 type Rejection = (StatusCode, Json<ApiError>);
 type ApiResult<T> = std::result::Result<Json<T>, Rejection>;
 fn error(code: StatusCode, message: impl ToString) -> Rejection {
@@ -87,7 +88,7 @@ pub async fn serve(root: PathBuf, trusted: bool, port: u16, no_browser: bool) ->
         .route("/imports", get(imports))
         .route("/analyses", post(start))
         .route("/analyses/{id}", get(task).delete(cancel))
-        .layer(DefaultBodyLimit::max(16 * 1024))
+        .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .route_layer(middleware::from_fn_with_state(state.clone(), authorize));
     let app = Router::new()
         .nest("/api", api)
@@ -147,7 +148,24 @@ async fn security_headers(request: Request, next: Next) -> Response {
         HeaderValue::from_static("no-referrer"),
     );
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    headers.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("same-origin"),
+    );
     response
+}
+/// Compares credentials without exiting at the first differing byte.
+fn same_secret(given: &[u8], expected: &[u8]) -> bool {
+    given.len() == expected.len()
+        && given
+            .iter()
+            .zip(expected)
+            .fold(0u8, |diff, (a, b)| diff | (a ^ b))
+            == 0
 }
 async fn authorize(
     State(state): State<AppState>,
@@ -161,21 +179,27 @@ async fn authorize(
     if host != Some(state.0.host.as_str()) {
         return Err(error(StatusCode::FORBIDDEN, "Invalid session host."));
     }
-    if let Some(origin) = request.headers().get(header::ORIGIN)
-        && origin.to_str().ok() != Some(format!("http://{}", state.0.host).as_str())
-    {
+    let cross_origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .is_some_and(|origin| origin.as_bytes() != format!("http://{}", state.0.host).as_bytes());
+    // Fetch Metadata: browsers label requests started by another site, even when Origin is absent.
+    let cross_site = request
+        .headers()
+        .get("sec-fetch-site")
+        .is_some_and(|site| site != "same-origin" && site != "none");
+    if cross_origin || cross_site {
         return Err(error(
             StatusCode::FORBIDDEN,
             "Cross-origin requests are not permitted.",
         ));
     }
     let expected = format!("Bearer {}", state.0.token);
-    if request
+    let given = request
         .headers()
         .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        != Some(expected.as_str())
-    {
+        .map_or(&[][..], |v| v.as_bytes());
+    if !same_secret(given, expected.as_bytes()) {
         return Err(error(
             StatusCode::UNAUTHORIZED,
             "Open the session link printed by the CLI.",
@@ -184,7 +208,7 @@ async fn authorize(
     Ok(next.run(request).await)
 }
 async fn session(State(state): State<AppState>) -> Json<SessionInfo> {
-    let name = std::fs::read_to_string(state.0.root.join("package.json"))
+    let mut name = std::fs::read_to_string(state.0.root.join("package.json"))
         .ok()
         .and_then(|s| serde_json::from_str::<Value>(&s).ok())
         .and_then(|v| v["name"].as_str().map(str::to_owned))
@@ -197,8 +221,9 @@ async fn session(State(state): State<AppState>) -> Json<SessionInfo> {
                 .to_string_lossy()
                 .to_string()
         });
+    model::truncate(&mut name, NAME_MAX);
     Json(SessionInfo {
-        project_name: name,
+        project_name: crate::privacy::terminal_safe(&name),
         trusted: state.0.trusted.load(Ordering::Relaxed),
         version: env!("CARGO_PKG_VERSION").into(),
         preview: true,
@@ -231,33 +256,38 @@ async fn imports(State(state): State<AppState>) -> ApiResult<ImportList> {
         .map(Json)
         .map_err(|e| error(StatusCode::UNPROCESSABLE_ENTITY, e))
 }
+/// Maps body rejections to the API error contract instead of axum's plain-text bodies.
+fn rejected(rejection: JsonRejection) -> Rejection {
+    let status = rejection.status();
+    let message = match status {
+        StatusCode::PAYLOAD_TOO_LARGE => format!(
+            "The request body exceeds the {} KiB limit.",
+            BODY_LIMIT / 1024
+        ),
+        StatusCode::UNSUPPORTED_MEDIA_TYPE => "Send the request as application/json.".to_owned(),
+        _ => {
+            let mut detail = crate::privacy::terminal_safe(&rejection.body_text());
+            model::truncate(&mut detail, 512);
+            format!("The analysis request is malformed. {detail}")
+        }
+    };
+    error(status, message)
+}
 async fn start(
     State(state): State<AppState>,
-    Json(request): Json<AnalysisRequest>,
+    request: std::result::Result<Json<AnalysisRequest>, JsonRejection>,
 ) -> ApiResult<AnalysisTask> {
+    let Json(request) = request.map_err(rejected)?;
     trusted(&state)?;
-    if request.contexts.is_empty()
-        || request.contexts.len() > 3
-        || request
-            .contexts
-            .iter()
-            .any(|c| !["typescript", "vite", "node"].contains(&c.as_str()))
-        || !["esm", "cjs"].contains(&request.mode.as_str())
-        || request.specifier.len() > 2048
-        || request.importer.len() > 4096
-    {
-        return Err(error(
-            StatusCode::BAD_REQUEST,
-            "Choose supported contexts, a runtime mode, and a valid import.",
-        ));
-    }
+    model::check_request(&request.importer, &request.specifier, &request.contexts)
+        .map_err(|message| error(StatusCode::BAD_REQUEST, message))?;
     let id = uuid::Uuid::new_v4().to_string();
     let token = CancellationToken::new();
     let mut jobs = state.0.jobs.lock().await;
-    if jobs.len() >= 64 {
+    if jobs.len() >= JOBS_MAX {
         jobs.retain(|_, j| matches!(j.task, AnalysisTask::Resolving { .. }));
     }
-    if jobs.len() >= 64 {
+    if jobs.len() >= JOBS_MAX {
         return Err(error(
             StatusCode::TOO_MANY_REQUESTS,
             "Too many active analyses.",
@@ -317,6 +347,13 @@ async fn cancel(State(state): State<AppState>, Path(id): Path<String>) -> ApiRes
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn credentials_compare_whole_values() {
+        assert!(same_secret(b"Bearer abc", b"Bearer abc"));
+        assert!(!same_secret(b"Bearer abd", b"Bearer abc"));
+        assert!(!same_secret(b"Bearer ab", b"Bearer abc"));
+        assert!(!same_secret(b"", b"Bearer abc"));
+    }
     #[test]
     fn export_omits_source_and_trace() {
         let report = explain(Resolution {

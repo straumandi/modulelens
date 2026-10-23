@@ -48,6 +48,34 @@ test('source traversal is rejected before reading outside the project', async ()
     /inside the selected project/,
   );
 });
+test('a symlinked importer that leaves the project is rejected', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-link-'));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-outside-'));
+  try {
+    fs.writeFileSync(path.join(outside, 'secret.ts'), "import 'x';");
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+    fs.symlinkSync(path.join(outside, 'secret.ts'), path.join(dir, 'link.ts'));
+    await assert.rejects(
+      () => handle({ root: dir, importer: 'link.ts', specifier: 'x', contexts: ['node'] }),
+      /inside the selected project/,
+    );
+    await assert.rejects(
+      () => handle({ root: dir, importer: 'a\0.ts', specifier: 'x', contexts: ['node'] }),
+      /inside the selected project/,
+    );
+    fs.symlinkSync(outside, path.join(dir, 'linked-dir'));
+    fs.mkdirSync(path.join(dir, 'node_modules'));
+    fs.symlinkSync(
+      fs.realpathSync(path.join(root, 'node_modules/typescript')),
+      path.join(dir, 'node_modules/typescript'),
+    );
+    const scan = await handle({ root: dir, operation: 'scan' });
+    assert.deepEqual(scan.imports, [], 'scan must not follow symlinks out of the project');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
 test('AST discovery includes literal imports and reports a bounded scan', async () => {
   const r = await handle({ root, operation: 'scan' });
   assert.equal(r.imports.length, 6);

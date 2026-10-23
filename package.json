@@ -13,7 +13,7 @@
     "test:adapters": "node --test tests/adapters.test.mjs",
     "test:e2e": "playwright test",
     "demo:record": "node scripts/record-demo.mjs",
-    "test:api": "node --test tests/api.test.mjs",
+    "test:api": "node --test tests/api.test.mjs tests/trust.test.mjs",
     "test:contracts": "node --test tests/contracts.test.mjs",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",

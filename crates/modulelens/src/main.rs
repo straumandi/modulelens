@@ -1,9 +1,11 @@
 mod api;
 mod model;
+mod privacy;
 mod server;
 mod worker;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
+use privacy::terminal_safe;
 use serde_json::json;
 use std::{io::IsTerminal, path::PathBuf};
 
@@ -80,21 +82,15 @@ fn require_trust(trust: bool) -> Result<()> {
     }
     Ok(())
 }
-fn contexts(value: &str) -> Result<Vec<String>> {
-    let result: Vec<_> = value.split(',').map(str::trim).map(str::to_owned).collect();
-    if result.is_empty()
-        || result
-            .iter()
-            .any(|c| !["typescript", "vite", "node"].contains(&c.as_str()))
-    {
-        bail!("Choose contexts from typescript,vite,node.");
-    }
-    Ok(result)
-}
-fn terminal_safe(value: &str) -> String {
+fn contexts(value: &str) -> Result<Vec<model::Context>> {
     value
-        .chars()
-        .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
+        .split(',')
+        .map(|c| match c.trim() {
+            "typescript" => Ok(model::Context::Typescript),
+            "vite" => Ok(model::Context::Vite),
+            "node" => Ok(model::Context::Node),
+            _ => bail!("Choose contexts from typescript,vite,node."),
+        })
         .collect()
 }
 fn render(report: &model::Report) {
@@ -118,7 +114,9 @@ fn render(report: &model::Report) {
     }
     println!(
         "\n  {accent}{}{reset}\n\n  {}\n\n  Next step\n  {}\n\n  Resolution only. Module loading and execution were not checked.\n",
-        report.finding.title, report.finding.description, report.finding.next_step
+        terminal_safe(&report.finding.title),
+        terminal_safe(&report.finding.description),
+        terminal_safe(&report.finding.next_step)
     );
 }
 #[tokio::main]
@@ -172,9 +170,11 @@ async fn run(cli: Cli) -> Result<u8> {
             trust,
             json: as_json,
         } => {
+            let selected = contexts(&selected)?;
+            model::check_request(&file, &specifier, &selected).map_err(anyhow::Error::msg)?;
             require_trust(trust)?;
             let root = project.canonicalize()?;
-            let resolution: model::Resolution=worker::request(&root,json!({"operation":"explain","importer":file,"specifier":specifier,"contexts":contexts(&selected)?,"mode":mode})).await?;
+            let resolution: model::Resolution=worker::request(&root,json!({"operation":"explain","importer":file,"specifier":specifier,"contexts":selected,"mode":mode})).await?;
             let report = model::explain(resolution);
             let code = if report.observations.iter().any(|o| o.status.unavailable()) {
                 2

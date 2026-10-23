@@ -24,6 +24,6 @@ schemars → json-schema-to-typescript (types) + Ajv standalone (validators). Se
 
 ## Risks and limits
 
-- Contract bounds are now enforced in the browser only. A resolver that produces, for example, a 20 000-character evidence value yields a visible contract error instead of a rendered report. Bounds are generous. Rust-side bound enforcement is follow-up work with #5.
+- Contract bounds were enforced in the browser only. Rust now enforces them on worker data as well (#5, see TRUST_HARDENING.md): diagnostics are truncated visibly and over-long identifying fields are rejected.
 - `unicode: false` uses an Ajv option marked deprecated; the generator prints Ajv's deprecation notice.
 - json-schema-to-typescript marks `Option` fields as optional (`target?: string | null`). Rust always serializes them.

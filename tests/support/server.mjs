@@ -1,15 +1,16 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-export async function startServer(trusted = false) {
-  const root = fileURLToPath(new URL('../..', import.meta.url));
-  const binary =
-    process.env.MODULELENS_BINARY ||
-    path.join(root, 'target/debug/modulelens' + (process.platform === 'win32' ? '.exe' : ''));
+export const workspace = fileURLToPath(new URL('../..', import.meta.url));
+export const binary =
+  process.env.MODULELENS_BINARY ||
+  path.join(workspace, 'target/debug/modulelens' + (process.platform === 'win32' ? '.exe' : ''));
+export async function startServer(trusted = false, env = {}) {
+  const root = workspace;
   const child = spawn(
     binary,
     ['open', path.join(root, 'fixtures/demo'), '--no-browser', ...(trusted ? ['--trust'] : [])],
-    { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] },
+    { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } },
   );
   let output = '',
     stderr = '';

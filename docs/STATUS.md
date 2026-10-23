@@ -7,6 +7,7 @@ The first source-checkout preview is implemented on `feat/local-inspector-previe
 - Rust CLI, explanation rules, JSON reports/schema, and an authenticated loopback Axum service.
 - Real project TypeScript, Vite 7 client, and native Node ESM/CommonJS resolver adapters. Target modules are not executed to find their paths.
 - Trust-gated import discovery and analysis, worker deadlines/output limits, cancellation, Host/Origin validation, and session authorization.
+- [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract bounds, redaction of secret environment values and home paths, terminal sanitizing, and an export preview of the exact JSON shared.
 - React/TypeScript inspector with searchable imports, selected contexts, resolver evidence, source excerpts, keyboard navigation, and reviewed export with source/trace excluded by default.
 - Light cobalt and dark violet themes, responsive layouts, shared components, and a matching static project site with a visibly recorded explorer.
 - Six example imports and 42 recorded scope combinations generated through the real adapters and Rust engine.

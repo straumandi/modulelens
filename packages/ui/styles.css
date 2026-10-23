@@ -1101,6 +1101,17 @@ button svg {
   line-height: 1.9;
   margin: 20px 0;
 }
+.export-summary {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.export-preview {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 12px 0 4px;
+  line-height: 1.6;
+}
 @media (max-width: 1280px) {
   .app-layout {
     grid-template-columns: 220px minmax(0, 1fr);

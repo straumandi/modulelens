@@ -108,12 +108,25 @@ pub enum RuleId {
     ResolvedContexts,
 }
 
+/// Contract bounds, measured in UTF-16 code units like the browser validators.
+/// Rust enforces them on worker data before a report exists (`Resolution::bounded`).
+pub const LABEL_MAX: usize = 256;
+pub const TEXT_MAX: usize = 16384;
+pub const VERSION_MAX: usize = 256;
+pub const PATH_MAX: usize = 4096;
+pub const SPECIFIER_MAX: usize = 2048;
+pub const NAME_MAX: usize = 1024;
+pub const EVIDENCE_MAX: usize = 128;
+pub const SOURCE_LINES_MAX: usize = 64;
+pub const OBSERVATIONS_MAX: usize = 3;
+const TRUNCATED: &str = "… [truncated]";
+
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Evidence {
-    #[schemars(length(max = 256))]
+    #[schemars(length(max = LABEL_MAX))]
     pub label: String,
-    #[schemars(length(max = 16384))]
+    #[schemars(length(max = TEXT_MAX))]
     pub value: String,
     pub kind: EvidenceKind,
 }
@@ -121,14 +134,14 @@ pub struct Evidence {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Observation {
     pub context: Context,
-    #[schemars(length(max = 256))]
+    #[schemars(length(max = VERSION_MAX))]
     pub version: String,
     pub status: ResolverStatus,
-    #[schemars(length(max = 4096))]
+    #[schemars(length(max = PATH_MAX))]
     pub target: Option<String>,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = NAME_MAX))]
     pub package_name: Option<String>,
-    #[schemars(length(max = 128))]
+    #[schemars(length(max = EVIDENCE_MAX))]
     pub evidence: Vec<Evidence>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -136,7 +149,7 @@ pub struct Observation {
 pub struct SourceLine {
     #[schemars(range(max = u32::MAX))]
     pub line: u32,
-    #[schemars(length(max = 16384))]
+    #[schemars(length(max = TEXT_MAX))]
     pub text: String,
 }
 /// Worker output for one import before the explanation engine runs.
@@ -150,6 +163,114 @@ pub struct Resolution {
     pub source: Vec<SourceLine>,
     pub observations: Vec<Observation>,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    #[default]
+    Esm,
+    Cjs,
+}
+/// Validates one analysis request identically for the CLI and the local API.
+pub fn check_request(
+    importer: &str,
+    specifier: &str,
+    contexts: &[Context],
+) -> Result<(), &'static str> {
+    if contexts.is_empty()
+        || contexts.len() > OBSERVATIONS_MAX
+        || contexts
+            .iter()
+            .enumerate()
+            .any(|(i, c)| contexts[..i].contains(c))
+    {
+        return Err("Choose one to three different contexts from typescript, vite and node.");
+    }
+    if importer.is_empty()
+        || utf16_len(importer) > PATH_MAX
+        || crate::privacy::has_control(importer)
+    {
+        return Err("Choose an importing file path inside the project without control characters.");
+    }
+    if specifier.is_empty()
+        || utf16_len(specifier) > SPECIFIER_MAX
+        || crate::privacy::has_control(specifier)
+    {
+        return Err(
+            "Choose an import specifier of at most 2048 characters without control characters.",
+        );
+    }
+    Ok(())
+}
+
+/// UTF-16 length, the unit the generated browser validators measure.
+pub fn utf16_len(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+/// Shortens diagnostic text to `max` UTF-16 units and marks the cut.
+pub fn truncate(text: &mut String, max: usize) {
+    if utf16_len(text) <= max {
+        return;
+    }
+    let budget = max - utf16_len(TRUNCATED);
+    let mut used = 0;
+    let end = text
+        .char_indices()
+        .find(|(_, c)| {
+            used += c.len_utf16();
+            used > budget
+        })
+        .map_or(text.len(), |(i, _)| i);
+    text.truncate(end);
+    text.push_str(TRUNCATED);
+}
+fn within(field: &str, value: &str, max: usize) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        utf16_len(value) <= max,
+        "The resolver returned a {field} longer than {max} characters; it was not shortened because it identifies the result."
+    );
+    Ok(())
+}
+impl Resolution {
+    /// Applies the report contract bounds at the worker boundary. Diagnostic text is
+    /// truncated visibly; identifying fields (paths, specifier, package) are rejected instead.
+    pub fn bounded(mut self) -> anyhow::Result<Self> {
+        within("importer path", &self.importer, PATH_MAX)?;
+        within("import specifier", &self.specifier, SPECIFIER_MAX)?;
+        anyhow::ensure!(
+            self.observations.len() <= OBSERVATIONS_MAX,
+            "The resolver returned more observations than selected contexts."
+        );
+        truncate(&mut self.project_name, NAME_MAX);
+        self.source.truncate(SOURCE_LINES_MAX);
+        for line in &mut self.source {
+            truncate(&mut line.text, TEXT_MAX);
+        }
+        for o in &mut self.observations {
+            if let Some(target) = &o.target {
+                within("target path", target, PATH_MAX)?;
+            }
+            if let Some(name) = &o.package_name {
+                within("package name", name, NAME_MAX)?;
+            }
+            truncate(&mut o.version, VERSION_MAX);
+            if o.evidence.len() > EVIDENCE_MAX {
+                let omitted = o.evidence.len() - (EVIDENCE_MAX - 1);
+                o.evidence.truncate(EVIDENCE_MAX - 1);
+                o.evidence.push(Evidence {
+                    label: "Evidence limit".into(),
+                    value: format!("{omitted} further evidence items were omitted."),
+                    kind: EvidenceKind::Observation,
+                });
+            }
+            for e in &mut o.evidence {
+                truncate(&mut e.label, LABEL_MAX);
+                truncate(&mut e.value, TEXT_MAX);
+            }
+        }
+        Ok(self)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Finding {
@@ -166,17 +287,17 @@ pub struct Report {
     pub schema_version: ReportVersion,
     #[schemars(length(max = 128))]
     pub id: String,
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = NAME_MAX))]
     pub project_name: String,
-    #[schemars(length(max = 4096))]
+    #[schemars(length(max = PATH_MAX))]
     pub importer: String,
-    #[schemars(length(max = 2048))]
+    #[schemars(length(max = SPECIFIER_MAX))]
     pub specifier: String,
     #[schemars(range(max = u32::MAX))]
     pub line: u32,
-    #[schemars(length(max = 64))]
+    #[schemars(length(max = SOURCE_LINES_MAX))]
     pub source: Vec<SourceLine>,
-    #[schemars(length(max = 3))]
+    #[schemars(length(max = OBSERVATIONS_MAX))]
     pub observations: Vec<Observation>,
     pub finding: Finding,
 }
@@ -352,5 +473,98 @@ mod tests {
         let mut missing = report_json();
         missing["finding"].as_object_mut().unwrap().remove("ruleId");
         assert!(serde_json::from_value::<Report>(missing).is_err());
+    }
+    fn evidence(value: String) -> Evidence {
+        Evidence {
+            label: "Compiler trace".into(),
+            value,
+            kind: EvidenceKind::Trace,
+        }
+    }
+    fn assert_within_contract(r: &Resolution) {
+        assert!(utf16_len(&r.project_name) <= NAME_MAX);
+        assert!(r.source.len() <= SOURCE_LINES_MAX);
+        assert!(r.source.iter().all(|l| utf16_len(&l.text) <= TEXT_MAX));
+        for o in &r.observations {
+            assert!(utf16_len(&o.version) <= VERSION_MAX);
+            assert!(o.evidence.len() <= EVIDENCE_MAX);
+            assert!(
+                o.evidence
+                    .iter()
+                    .all(|e| utf16_len(&e.label) <= LABEL_MAX && utf16_len(&e.value) <= TEXT_MAX)
+            );
+        }
+    }
+    #[test]
+    fn oversized_diagnostics_are_truncated_visibly() {
+        let mut o = obs(Context::Typescript, ResolverStatus::Resolved, "a.ts", "a");
+        o.evidence = (0..300).map(|i| evidence(format!("{i}"))).collect();
+        o.evidence[0] = evidence("𝒳".repeat(TEXT_MAX));
+        let mut r = res(vec![o]);
+        r.source = (0..100)
+            .map(|line| SourceLine {
+                line,
+                text: "x".repeat(TEXT_MAX + 1),
+            })
+            .collect();
+        let r = r.bounded().unwrap();
+        assert_within_contract(&r);
+        let evidence = &r.observations[0].evidence;
+        assert!(evidence[0].value.ends_with(TRUNCATED));
+        assert_eq!(evidence.last().unwrap().label, "Evidence limit");
+        assert!(evidence.last().unwrap().value.starts_with("173 further"));
+    }
+    #[test]
+    fn oversized_identifying_fields_are_rejected() {
+        let long = obs(
+            Context::Node,
+            ResolverStatus::Resolved,
+            &"a".repeat(PATH_MAX + 1),
+            "a",
+        );
+        let error = res(vec![long]).bounded().unwrap_err().to_string();
+        assert!(error.contains("target path longer than 4096"), "{error}");
+        let mut specifier = res(vec![]);
+        specifier.specifier = "x".repeat(SPECIFIER_MAX + 1);
+        assert!(specifier.bounded().is_err());
+        let four = (0..4)
+            .map(|_| obs(Context::Node, ResolverStatus::Resolved, "a", "a"))
+            .collect();
+        assert!(res(four).bounded().is_err());
+    }
+    #[test]
+    fn schema_uses_the_enforced_bounds() {
+        let schema = serde_json::to_value(schemars::schema_for!(Report)).unwrap();
+        let evidence = &schema["$defs"]["Evidence"]["properties"];
+        assert_eq!(evidence["value"]["maxLength"], TEXT_MAX);
+        assert_eq!(evidence["label"]["maxLength"], LABEL_MAX);
+        assert_eq!(schema["properties"]["source"]["maxItems"], SOURCE_LINES_MAX);
+    }
+    proptest::proptest! {
+        #[test]
+        fn bounded_output_always_fits_the_contract(
+            texts in proptest::collection::vec(".{0,40}", 0..200),
+            repeat in 0usize..1200,
+        ) {
+            let mut o = obs(Context::Vite, ResolverStatus::Resolved, "a.ts", "a");
+            o.version = texts.concat().repeat(repeat.min(20));
+            o.evidence = texts.iter().map(|t| evidence(t.repeat(repeat))).collect();
+            let mut r = res(vec![o]);
+            r.project_name = texts.concat();
+            let r = r.bounded().unwrap();
+            assert_within_contract(&r);
+        }
+    }
+    #[test]
+    fn requests_are_validated_once_for_cli_and_api() {
+        use Context::*;
+        assert!(check_request("src/a.ts", "@/x", &[Typescript, Vite, Node]).is_ok());
+        assert!(check_request("src/a.ts", "@/x", &[]).is_err());
+        assert!(check_request("src/a.ts", "@/x", &[Node, Node]).is_err());
+        assert!(check_request("", "@/x", &[Node]).is_err());
+        assert!(check_request("src/a.ts", "", &[Node]).is_err());
+        assert!(check_request("src/a.ts", "x\u{0}y", &[Node]).is_err());
+        assert!(check_request("src/\u{202E}a.ts", "x", &[Node]).is_err());
+        assert!(check_request("src/a.ts", &"x".repeat(SPECIFIER_MAX + 1), &[Node]).is_err());
     }
 }
