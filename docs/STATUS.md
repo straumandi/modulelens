@@ -12,6 +12,7 @@ The first source-checkout preview is implemented on `feat/local-inspector-previe
 - Light cobalt and dark violet themes, responsive layouts, shared components, and a matching static project site with a visibly recorded explorer.
 - Six example imports and 42 recorded scope combinations generated through the real adapters and Rust engine.
 - Source setup documentation, contribution guidance, CI checks, and a manual-only Pages workflow.
+- Release archives for macOS arm64 and Linux x64 (binary, UI, adapter, demo with installed tools, CycloneDX inventory, checksums), a packaged smoke test in CI, and an owner-triggered draft-release workflow. See [releasing](RELEASING.md).
 
 ## Verified locally
 
@@ -25,7 +26,7 @@ The first source-checkout preview is implemented on `feat/local-inspector-previe
 1. Review the actual UI and select the default theme. Both nongreen themes remain available until that choice is settled.
 2. Validate additional real projects, platform/version combinations, package manager layouts, and resolver edge cases.
 3. Improve request lifecycle behavior under rapid scope/import changes and broaden failure/cancellation coverage.
-4. Add portable release packaging and asset discovery before offering one-command installation.
+4. Reserve the package names and decide on npm launcher distribution before offering one-command installation.
 5. Add watch mode, persistent history, and additional adapters only after the initial investigation flow is reliable.
 6. Publish the repository and project site when the owner decides the preview is ready.
 

@@ -82,6 +82,33 @@ test('AST discovery includes literal imports and reports a bounded scan', async 
   assert.ok(r.imports.some((i) => i.specifier === 'node:path' && i.line === 4));
   assert.equal(r.limited, false);
 });
+test('a read-only project loads its Vite config natively and says so', async (t) => {
+  if (process.getuid?.() === 0) return t.skip('root ignores file permissions');
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-readonly-')));
+  try {
+    fs.cpSync(root, dir, { recursive: true, filter: (src) => !src.includes('node_modules') });
+    fs.mkdirSync(path.join(dir, 'node_modules/@modulelens'), { recursive: true });
+    for (const name of ['typescript', 'vite', '@modulelens/example-kit'])
+      fs.symlinkSync(
+        fs.realpathSync(path.join(root, 'node_modules', name)),
+        path.join(dir, 'node_modules', name),
+      );
+    for (const writable of ['node_modules', '.']) fs.chmodSync(path.join(dir, writable), 0o555);
+    const r = await handle({
+      root: dir,
+      importer: 'src/server.ts',
+      specifier: '@/lib/money',
+      contexts: ['vite'],
+    });
+    assert.equal(r.observations[0].status, 'resolved', JSON.stringify(r.observations[0]));
+    assert.equal(r.observations[0].target, 'src/lib/money.ts');
+    assert.ok(r.observations[0].evidence.some((e) => e.label === 'Configuration loader'));
+    assert.equal(fs.existsSync(path.join(dir, 'node_modules/.vite-temp')), false);
+  } finally {
+    for (const writable of ['.', 'node_modules']) fs.chmodSync(path.join(dir, writable), 0o755);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 test('resolving a package never executes its application entrypoint', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-test-'));
   try {

@@ -1,4 +1,5 @@
 mod api;
+mod assets;
 mod model;
 mod privacy;
 mod server;
@@ -15,7 +16,7 @@ use std::{io::IsTerminal, path::PathBuf};
     version,
     about = "Follow an import. Find the disagreement.",
     long_about = "Compare real TypeScript, Vite client, and Node resolver outcomes.\nLocal by default. No source uploads. No automatic configuration changes.",
-    after_help = "START HERE\n  modulelens demo\n  modulelens open .\n  modulelens explain --file src/server.ts --import '@/lib/money' --trust\n\nProject tools and Vite configuration can execute code. Use --trust only for projects you trust.\nThis preview runs from a source checkout; build the web UI with pnpm build:web first."
+    after_help = "START HERE\n  modulelens demo\n  modulelens open .\n  modulelens explain --file src/server.ts --import '@/lib/money' --trust\n\nProject tools and Vite configuration can execute code. Use --trust only for projects you trust.\nRequires Node.js 22.16 or later on PATH to run the installed resolvers."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -153,7 +154,9 @@ async fn run(cli: Cli) -> Result<u8> {
         }
         Commands::Demo { port, no_browser } => {
             server::serve(
-                worker::workspace().join("fixtures/demo").canonicalize()?,
+                assets::Assets::locate()?.demo.canonicalize().context(
+                    "The bundled demo project is missing; reinstall the release archive.",
+                )?,
                 true,
                 port,
                 no_browser,
