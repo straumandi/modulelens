@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from './package.mjs';
+import { fileDigests } from './release-helpers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const name = 'modulelens';
@@ -46,6 +47,7 @@ try {
   const bin = path.join(install, 'bin', name);
   const listing = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).sort();
   const before = listing(install);
+  const originalFiles = fileDigests(install);
   for (const file of [
     'LICENSE',
     'README.md',
@@ -206,6 +208,11 @@ try {
       'Vite left temporary files.',
     );
   assert.deepEqual(after, before, 'Running the tool changed the installation.');
+  assert.deepEqual(
+    fileDigests(install),
+    originalFiles,
+    'Running the tool rewrote an installed file.',
+  );
   step('read-only installation works and is left unchanged');
 
   fs.rmSync(install, { recursive: true, force: true });
