@@ -1,5 +1,9 @@
 import type { ChildProcess } from 'node:child_process';
-export function startServer(trusted?: boolean): Promise<{
+export function startServer(
+  trusted?: boolean,
+  env?: NodeJS.ProcessEnv,
+  project?: string,
+): Promise<{
   url: string;
   origin: string;
   token: string;

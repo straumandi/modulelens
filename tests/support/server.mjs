@@ -5,13 +5,17 @@ export const workspace = fileURLToPath(new URL('../..', import.meta.url));
 export const binary =
   process.env.MODULELENS_BINARY ||
   path.join(workspace, 'target/debug/modulelens' + (process.platform === 'win32' ? '.exe' : ''));
-export async function startServer(trusted = false, env = {}) {
+export async function startServer(
+  trusted = false,
+  env = {},
+  project = path.join(workspace, 'fixtures/demo'),
+) {
   const root = workspace;
-  const child = spawn(
-    binary,
-    ['open', path.join(root, 'fixtures/demo'), '--no-browser', ...(trusted ? ['--trust'] : [])],
-    { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } },
-  );
+  const child = spawn(binary, ['open', project, '--no-browser', ...(trusted ? ['--trust'] : [])], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, ...env },
+  });
   let output = '',
     stderr = '';
   child.stderr.on('data', (c) => {

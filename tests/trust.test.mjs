@@ -285,3 +285,27 @@ test('terminal output strips control sequences and bidirectional overrides', () 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('untrusted session metadata rejects oversized and non-file package manifests', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-metadata-'));
+  try {
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'untrusted', padding: 'x'.repeat(65536) }),
+    );
+    const server = await startServer(false, {}, dir);
+    try {
+      const response = await client(server)('/session');
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).projectName, path.basename(dir));
+      fs.unlinkSync(path.join(dir, 'package.json'));
+      fs.symlinkSync('/dev/zero', path.join(dir, 'package.json'));
+      const bounded = await client(server)('/session', { signal: AbortSignal.timeout(3000) });
+      assert.equal((await bounded.json()).projectName, path.basename(dir));
+    } finally {
+      server.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

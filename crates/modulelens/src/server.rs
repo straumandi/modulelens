@@ -207,23 +207,42 @@ async fn authorize(
     }
     Ok(next.run(request).await)
 }
-async fn session(State(state): State<AppState>) -> Json<SessionInfo> {
-    let mut name = std::fs::read_to_string(state.0.root.join("package.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-        .and_then(|v| v["name"].as_str().map(str::to_owned))
-        .unwrap_or_else(|| {
-            state
-                .0
-                .root
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_string()
-        });
+// Session metadata is read before trust, so even package.json must have a byte budget.
+const PACKAGE_METADATA_MAX: usize = 64 * 1024;
+async fn project_name(root: &std::path::Path) -> String {
+    use tokio::io::AsyncReadExt;
+    let name = async {
+        let path = root.join("package.json");
+        if !tokio::fs::metadata(&path).await.ok()?.is_file() {
+            return None;
+        }
+        let file = tokio::fs::File::open(path).await.ok()?;
+        let mut bytes = Vec::new();
+        file.take((PACKAGE_METADATA_MAX + 1) as u64)
+            .read_to_end(&mut bytes)
+            .await
+            .ok()?;
+        if bytes.len() > PACKAGE_METADATA_MAX {
+            return None;
+        }
+        serde_json::from_slice::<Value>(&bytes).ok()?["name"]
+            .as_str()
+            .map(str::to_owned)
+    }
+    .await;
+    let mut name = name.unwrap_or_else(|| {
+        root.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    });
     model::truncate(&mut name, NAME_MAX);
+    crate::privacy::terminal_safe(&name)
+}
+async fn session(State(state): State<AppState>) -> Json<SessionInfo> {
+    let name = project_name(&state.0.root).await;
     Json(SessionInfo {
-        project_name: crate::privacy::terminal_safe(&name),
+        project_name: name,
         trusted: state.0.trusted.load(Ordering::Relaxed),
         version: env!("CARGO_PKG_VERSION").into(),
         preview: true,
