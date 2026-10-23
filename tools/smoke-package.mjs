@@ -4,7 +4,7 @@
 //
 // Checks the published checksum before running anything, extracts into a directory whose path
 // contains spaces and non-ASCII characters, runs from an unrelated working directory with a PATH
-// that has Node but no Rust, pnpm or checkout, and removes the installation afterwards.
+// holding only Node (no Rust, pnpm or checkout), and removes the installation afterwards.
 import { spawn, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -77,14 +77,15 @@ try {
   fs.mkdirSync(nodeOnly);
   fs.symlinkSync(process.execPath, path.join(nodeOnly, 'node'));
   const env = {
-    PATH: [nodeOnly, '/usr/bin', '/bin'].join(path.delimiter),
+    // Only Node: system directories can hold pnpm, cargo or other tools on some hosts.
+    PATH: nodeOnly,
     HOME: home,
     NO_COLOR: '1',
     LANG: process.env.LANG ?? 'C.UTF-8',
   };
   const cli = (args, timeout = 60_000) =>
     spawnSync(bin, args, { cwd, env, encoding: 'utf8', timeout });
-  for (const tool of ['cargo', 'pnpm'])
+  for (const tool of ['cargo', 'pnpm', 'npm', 'docker'])
     assert.notEqual(spawnSync(tool, ['--version'], { env }).status, 0, `${tool} is reachable`);
 
   const versionOut = cli(['--version']);
