@@ -18,6 +18,9 @@ const within = (root, file) => {
   return !rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel);
 };
 function checkedFile(root, file) {
+  if (typeof file !== 'string' || !file || file.includes('\0'))
+    throw new Error('Choose an importing file inside the selected project.');
+  // realpath follows symlinks, so a link that points outside the project is rejected too.
   const absolute = fs.realpathSync(path.resolve(root, file));
   if (!within(root, absolute)) throw new Error('The importer must be inside the selected project.');
   if (!fs.statSync(absolute).isFile() || fs.statSync(absolute).size > 256 * 1024)

@@ -1,14 +1,14 @@
 //! Payloads that cross the local HTTP API, the worker protocol and the recorded example.
 //! Their JSON Schema (`modulelens schema --contract api`) is the source for the browser
 //! types and runtime validators in packages/contracts.
-use crate::model::Report;
+use crate::model::{NAME_MAX, PATH_MAX, Report, SPECIFIER_MAX, utf16_len};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SessionInfo {
-    #[schemars(length(max = 1024))]
+    #[schemars(length(max = NAME_MAX))]
     pub project_name: String,
     pub trusted: bool,
     #[schemars(length(max = 64))]
@@ -23,11 +23,11 @@ pub struct TrustGranted {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImportItem {
-    #[schemars(length(max = 8192))]
+    #[schemars(length(max = IMPORT_ID_MAX))]
     pub id: String,
-    #[schemars(length(max = 4096))]
+    #[schemars(length(max = PATH_MAX))]
     pub importer: String,
-    #[schemars(length(max = 2048))]
+    #[schemars(length(max = SPECIFIER_MAX))]
     pub specifier: String,
     #[schemars(range(max = u32::MAX))]
     pub line: u32,
@@ -36,9 +36,26 @@ pub struct ImportItem {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImportList {
-    #[schemars(length(max = 1000))]
+    #[schemars(length(max = IMPORTS_MAX))]
     pub imports: Vec<ImportItem>,
     pub limited: bool,
+}
+pub const IMPORT_ID_MAX: usize = 8192;
+pub const IMPORTS_MAX: usize = 1000;
+impl ImportList {
+    /// Drops imports the contract cannot carry (for example a 10 000-character literal)
+    /// and reports the list as limited instead of failing the whole scan.
+    pub fn bounded(mut self) -> Self {
+        let before = self.imports.len();
+        self.imports.retain(|i| {
+            utf16_len(&i.id) <= IMPORT_ID_MAX
+                && utf16_len(&i.importer) <= PATH_MAX
+                && utf16_len(&i.specifier) <= SPECIFIER_MAX
+        });
+        self.imports.truncate(IMPORTS_MAX);
+        self.limited |= self.imports.len() != before;
+        self
+    }
 }
 /// One analysis in this session. Every state the browser can branch on is a distinct variant.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -114,5 +131,28 @@ mod tests {
         assert!(serde_json::from_value::<ImportList>(ok).is_ok());
         let extra = serde_json::json!({"imports":[],"limited":false,"files":3});
         assert!(serde_json::from_value::<ImportList>(extra).is_err());
+    }
+    #[test]
+    fn oversized_imports_are_dropped_and_marked_limited() {
+        let item = |specifier: String| ImportItem {
+            id: format!("a.ts:1:{specifier}"),
+            importer: "a.ts".into(),
+            specifier,
+            line: 1,
+        };
+        let list = ImportList {
+            imports: vec![item("ok".into()), item("x".repeat(SPECIFIER_MAX + 1))],
+            limited: false,
+        }
+        .bounded();
+        assert_eq!(list.imports.len(), 1);
+        assert!(list.limited);
+        let full = ImportList {
+            imports: (0..IMPORTS_MAX + 5).map(|i| item(i.to_string())).collect(),
+            limited: false,
+        }
+        .bounded();
+        assert_eq!(full.imports.len(), IMPORTS_MAX);
+        assert!(full.limited);
     }
 }

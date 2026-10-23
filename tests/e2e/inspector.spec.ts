@@ -25,11 +25,23 @@ test('recorded results, scope changes, search, evidence, and privacy-aware expor
   ).toBeVisible();
   await page.getByRole('button', { name: 'Export report', exact: true }).click();
   await expect(page.getByLabel('Include source excerpt')).not.toBeChecked();
+  const exportPreview = page.getByRole('region', { name: 'Export preview' });
+  await expect(page.getByText(/Source excerpt excluded; compiler trace excluded\./)).toBeVisible();
+  await expect(exportPreview).not.toContainText('"text"');
+  await page.getByLabel('Include source excerpt').check();
+  await expect(exportPreview).toContainText('"text"');
+  await expect(page.getByText(/Source excerpt included;/)).toBeVisible();
+  await page.getByLabel('Include source excerpt').uncheck();
+  const previewed = await exportPreview.textContent();
+  await exportPreview.focus();
+  await expect(exportPreview).toBeFocused();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
   const filename = await (await download).path();
   expect(filename).toBeTruthy();
-  const data: unknown = JSON.parse(await fs.readFile(filename!, 'utf8'));
+  const exportedText = await fs.readFile(filename!, 'utf8');
+  expect(exportedText).toBe(previewed);
+  const data: unknown = JSON.parse(exportedText);
   if (
     typeof data !== 'object' ||
     data === null ||
@@ -68,6 +80,15 @@ for (const theme of ['dark', 'light'] as const) {
       .analyze();
     expect(audit.violations).toEqual([]);
     await page.screenshot({ path: preview(`app-${theme}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'Export report', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Export preview' })).toBeVisible();
+    const dialogAudit = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(dialogAudit.violations).toEqual([]);
+    await page.screenshot({ path: preview(`export-${theme}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('region', { name: 'Export preview' })).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

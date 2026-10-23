@@ -261,19 +261,26 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     });
     evidenceRef.current?.focus({ preventScroll: true });
   };
-  const download = () => {
-    if (!report) return;
-    const data = {
-      ...report,
-      source: includeSource ? report.source : [],
-      observations: report.observations.map((o) => ({
-        ...o,
-        evidence: includeTrace ? o.evidence : o.evidence.filter((e) => e.kind !== 'trace'),
-      })),
+  // The preview and the download are the same text, so the user reviews exactly what is shared.
+  const exported = useMemo(() => {
+    if (!report) return null;
+    const observations = report.observations.map((o) => ({
+      ...o,
+      evidence: includeTrace ? o.evidence : o.evidence.filter((e) => e.kind !== 'trace'),
+    }));
+    const evidenceCount = observations.reduce((n, o) => n + o.evidence.length, 0);
+    return {
+      text: JSON.stringify(
+        { ...report, source: includeSource ? report.source : [], observations },
+        null,
+        2,
+      ),
+      summary: `${evidenceCount} evidence items from ${observations.length} ${observations.length === 1 ? 'context' : 'contexts'}. Source excerpt ${includeSource ? 'included' : 'excluded'}; compiler trace ${includeTrace ? 'included' : 'excluded'}.`,
     };
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-    );
+  }, [report, includeSource, includeTrace]);
+  const download = () => {
+    if (!exported) return;
+    const url = URL.createObjectURL(new Blob([exported.text], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'modulelens-report.json';
@@ -751,11 +758,15 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         title="A report you can review."
         description="Export the selected observations and explanation as JSON. Review paths and diagnostics before sharing it."
       >
-        <div role="region" aria-label="Command example" className="command-example" tabIndex={0}>
-          {report?.importer}
-          <br />
-          {report?.specifier}
-        </div>
+        <p className="export-summary">{exported?.summary}</p>
+        <pre
+          role="region"
+          aria-label="Export preview"
+          className="command-example export-preview"
+          tabIndex={0}
+        >
+          {exported?.text}
+        </pre>
         <label className="dialog-row">
           <input
             type="checkbox"

@@ -1,3 +1,4 @@
+use crate::{api::ImportList, model::Resolution, privacy::Redactor};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -35,11 +36,28 @@ enum Envelope {
     },
 }
 
-/// Runs one worker operation and validates its data against the expected Rust type.
-pub async fn request<T: DeserializeOwned>(root: &Path, request: Value) -> Result<T> {
-    serde_json::from_value(run(root, request).await?).context(
-        "The resolver returned data outside the worker protocol. Update ModuleLens so the worker and CLI match.",
-    )
+/// Worker data that is brought within the contract bounds before anything else uses it.
+pub trait Bounded: Sized {
+    fn bounded(self) -> Result<Self>;
+}
+impl Bounded for Resolution {
+    fn bounded(self) -> Result<Self> {
+        Resolution::bounded(self)
+    }
+}
+impl Bounded for ImportList {
+    fn bounded(self) -> Result<Self> {
+        Ok(ImportList::bounded(self))
+    }
+}
+
+/// Runs one worker operation, redacts its output and validates it against the expected Rust type.
+pub async fn request<T: DeserializeOwned + Bounded>(root: &Path, request: Value) -> Result<T> {
+    serde_json::from_value::<T>(run(root, request).await?)
+        .context(
+            "The resolver returned data outside the worker protocol. Update ModuleLens so the worker and CLI match.",
+        )?
+        .bounded()
 }
 
 async fn run(root: &Path, mut request: Value) -> Result<Value> {
@@ -96,18 +114,9 @@ async fn run(root: &Path, mut request: Value) -> Result<Value> {
     if version != 1 {
         bail!("Unsupported resolver protocol version {version}.");
     }
-    let mut data = result.map_err(|error| {
-        anyhow::anyhow!(error.replace(&root.to_string_lossy().to_string(), "."))
-    })?;
-    fn scrub(v: &mut Value, root: &str) {
-        match v {
-            Value::String(s) => *s = s.replace(root, "."),
-            Value::Array(a) => a.iter_mut().for_each(|v| scrub(v, root)),
-            Value::Object(m) => m.values_mut().for_each(|v| scrub(v, root)),
-            _ => {}
-        }
-    }
-    scrub(&mut data, &root.to_string_lossy());
+    let redactor = Redactor::for_project(root);
+    let mut data = result.map_err(|error| anyhow::anyhow!(redactor.redact(&error)))?;
+    redactor.redact_value(&mut data);
     Ok(data)
 }
 
