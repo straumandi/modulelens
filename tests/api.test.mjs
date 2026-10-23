@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { startServer } from './support/server.mjs';
+import {
+  validateAnalysisTask,
+  validateApiError,
+  validateImportList,
+  validateSessionInfo,
+  validateTrustGranted,
+} from '../packages/contracts/generated/validators.js';
+// Every real response must satisfy the generated browser contract before the UI may use it.
+const valid = (validator, body) => {
+  assert.ok(validator(body), JSON.stringify(validator.errors) + ' ' + JSON.stringify(body));
+  return body;
+};
 test('local API requires credentials, validates origin, gates trust, and resolves real imports', async () => {
   const server = await startServer();
   const request = (url, options = {}) =>
@@ -14,7 +26,10 @@ test('local API requires credentials, validates origin, gates trust, and resolve
       },
     });
   try {
-    assert.equal((await fetch(server.origin + '/api/session')).status, 401);
+    const unauthorized = await fetch(server.origin + '/api/session');
+    assert.equal(unauthorized.status, 401);
+    valid(validateApiError, await unauthorized.json());
+    valid(validateSessionInfo, await (await request('/session')).json());
     assert.equal(
       (await request('/session', { headers: { Origin: 'https://other.example' } })).status,
       403,
@@ -32,9 +47,13 @@ test('local API requires credentials, validates origin, gates trust, and resolve
       req.end();
     });
     assert.equal(badHost, 403);
-    assert.equal((await request('/imports')).status, 403);
-    assert.equal((await request('/trust', { method: 'POST', body: '{}' })).status, 200);
-    const imports = await (await request('/imports')).json();
+    const untrusted = await request('/imports');
+    assert.equal(untrusted.status, 403);
+    valid(validateApiError, await untrusted.json());
+    const trust = await request('/trust', { method: 'POST', body: '{}' });
+    assert.equal(trust.status, 200);
+    valid(validateTrustGranted, await trust.json());
+    const imports = valid(validateImportList, await (await request('/imports')).json());
     assert.equal(imports.imports.length, 6);
     const start = await request('/analyses', {
       method: 'POST',
@@ -45,10 +64,10 @@ test('local API requires credentials, validates origin, gates trust, and resolve
         mode: 'esm',
       }),
     });
-    const { id } = await start.json();
+    const { id } = valid(validateAnalysisTask, await start.json());
     let result;
     for (let i = 0; i < 60; i++) {
-      result = await (await request('/analyses/' + id)).json();
+      result = valid(validateAnalysisTask, await (await request('/analyses/' + id)).json());
       if (result.status !== 'resolving') break;
       await new Promise((r) => setTimeout(r, 100));
     }
@@ -68,11 +87,32 @@ test('local API requires credentials, validates origin, gates trust, and resolve
     ).json();
     let invalid;
     for (let i = 0; i < 50; i++) {
-      invalid = await (await request('/analyses/' + traversal.id)).json();
+      invalid = valid(
+        validateAnalysisTask,
+        await (await request('/analyses/' + traversal.id)).json(),
+      );
       if (invalid.status !== 'resolving') break;
       await new Promise((r) => setTimeout(r, 50));
     }
     assert.equal(invalid.status, 'failed');
+    const pending = valid(
+      validateAnalysisTask,
+      await (
+        await request('/analyses', {
+          method: 'POST',
+          body: JSON.stringify({
+            importer: 'src/server.ts',
+            specifier: 'node:path',
+            contexts: ['node'],
+          }),
+        })
+      ).json(),
+    );
+    const stopped = valid(
+      validateAnalysisTask,
+      await (await request('/analyses/' + pending.id, { method: 'DELETE' })).json(),
+    );
+    assert.ok(['cancelled', 'completed', 'failed'].includes(stopped.status), stopped.status);
     assert.match(invalid.error, /inside the selected project/);
     const security = await fetch(server.origin);
     assert.match(security.headers.get('content-security-policy'), /frame-ancestors 'none'/);

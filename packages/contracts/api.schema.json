@@ -1,0 +1,485 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApiContract",
+  "description": "Schema root that names every API payload so generators emit each one.",
+  "type": "object",
+  "properties": {
+    "analysis": {
+      "$ref": "#/$defs/AnalysisTask"
+    },
+    "error": {
+      "$ref": "#/$defs/ApiError"
+    },
+    "imports": {
+      "$ref": "#/$defs/ImportList"
+    },
+    "recordedExamples": {
+      "$ref": "#/$defs/RecordedExamples"
+    },
+    "session": {
+      "$ref": "#/$defs/SessionInfo"
+    },
+    "trust": {
+      "$ref": "#/$defs/TrustGranted"
+    }
+  },
+  "required": [
+    "session",
+    "trust",
+    "imports",
+    "analysis",
+    "error",
+    "recordedExamples"
+  ],
+  "$defs": {
+    "AnalysisTask": {
+      "description": "One analysis in this session. Every state the browser can branch on is a distinct variant.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "status": {
+              "type": "string",
+              "const": "resolving"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "report": {
+              "$ref": "#/$defs/Report"
+            },
+            "status": {
+              "type": "string",
+              "const": "completed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "id",
+            "report"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "status": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "id",
+            "error"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "status": {
+              "type": "string",
+              "const": "cancelled"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "id"
+          ]
+        }
+      ]
+    },
+    "ApiError": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "error"
+      ]
+    },
+    "Confidence": {
+      "type": "string",
+      "enum": [
+        "observed"
+      ]
+    },
+    "Context": {
+      "type": "string",
+      "enum": [
+        "typescript",
+        "vite",
+        "node"
+      ]
+    },
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/EvidenceKind"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 16384
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value",
+        "kind"
+      ]
+    },
+    "EvidenceKind": {
+      "type": "string",
+      "enum": [
+        "observation",
+        "mapping",
+        "trace"
+      ]
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "description": {
+          "type": "string"
+        },
+        "nextStep": {
+          "type": "string"
+        },
+        "ruleId": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "ruleId",
+        "severity",
+        "title",
+        "description",
+        "nextStep",
+        "confidence"
+      ]
+    },
+    "ImportItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 8192
+        },
+        "importer": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "specifier": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "importer",
+        "specifier",
+        "line"
+      ]
+    },
+    "ImportList": {
+      "description": "Bounded literal-import discovery. `limited` means the scan stopped at its file budget.",
+      "type": "object",
+      "properties": {
+        "imports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImportItem"
+          },
+          "maxItems": 1000
+        },
+        "limited": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "imports",
+        "limited"
+      ]
+    },
+    "Observation": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "maxItems": 128
+        },
+        "packageName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024
+        },
+        "status": {
+          "$ref": "#/$defs/ResolverStatus"
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4096
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "context",
+        "version",
+        "status",
+        "evidence"
+      ]
+    },
+    "RecordedExamples": {
+      "description": "Results recorded from the bundled fixture for the site and the offline inspector.",
+      "type": "object",
+      "properties": {
+        "imports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImportItem"
+          },
+          "maxItems": 1000
+        },
+        "provenance": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "recordedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Report"
+          },
+          "maxItems": 1000
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provenance",
+        "recordedAt",
+        "imports",
+        "reports"
+      ]
+    },
+    "Report": {
+      "type": "object",
+      "properties": {
+        "finding": {
+          "$ref": "#/$defs/Finding"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "importer": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Observation"
+          },
+          "maxItems": 3
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceLine"
+          },
+          "maxItems": 64
+        },
+        "specifier": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "id",
+        "projectName",
+        "importer",
+        "specifier",
+        "line",
+        "source",
+        "observations",
+        "finding"
+      ]
+    },
+    "ResolverStatus": {
+      "description": "Resolver outcome. Unsupported (tool missing or out of scope) and failed (adapter error)\nare distinct from unresolved (the tool ran and found no target).",
+      "type": "string",
+      "enum": [
+        "resolved",
+        "unresolved",
+        "unsupported",
+        "not_applicable",
+        "failed"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "enum": [
+        "alias-runtime-gap",
+        "runtime-unresolved",
+        "partial-analysis",
+        "unresolved-context",
+        "expected-type-runtime-pair",
+        "resolved-contexts"
+      ]
+    },
+    "SessionInfo": {
+      "type": "object",
+      "properties": {
+        "preview": {
+          "type": "boolean"
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "trusted": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "projectName",
+        "trusted",
+        "version",
+        "preview"
+      ]
+    },
+    "Severity": {
+      "type": "string",
+      "enum": [
+        "success",
+        "warning",
+        "info"
+      ]
+    },
+    "SourceLine": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 16384
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "text"
+      ]
+    },
+    "TrustGranted": {
+      "type": "object",
+      "properties": {
+        "trusted": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "trusted"
+      ]
+    }
+  }
+}

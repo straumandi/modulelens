@@ -1,4 +1,5 @@
 use anyhow::{Context, Result, bail};
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
@@ -18,7 +19,23 @@ pub fn workspace() -> PathBuf {
         .expect("ModuleLens assets directory must exist")
 }
 
-pub async fn run(root: &Path, mut request: Value) -> Result<Value> {
+/// Worker protocol envelope. Exactly one of `data` or `error` is present.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Envelope {
+    protocol_version: u32,
+    data: Option<Value>,
+    error: Option<String>,
+}
+
+/// Runs one worker operation and validates its data against the expected Rust type.
+pub async fn request<T: DeserializeOwned>(root: &Path, request: Value) -> Result<T> {
+    serde_json::from_value(run(root, request).await?).context(
+        "The resolver returned data outside the worker protocol. Update ModuleLens so the worker and CLI match.",
+    )
+}
+
+async fn run(root: &Path, mut request: Value) -> Result<Value> {
     request["root"] = json!(root);
     let mut command = Command::new("node");
     command
@@ -57,21 +74,21 @@ pub async fn run(root: &Path, mut request: Value) -> Result<Value> {
     let _status = tokio::time::timeout(Duration::from_secs(3), child.wait())
         .await
         .context("Resolver did not exit cleanly.")??;
-    let envelope: Value = serde_json::from_slice(&out)
+    let envelope: Envelope = serde_json::from_slice(&out)
         .context("Invalid resolver protocol output. Project tooling may have written to stdout.")?;
-    if envelope["protocolVersion"] != 1 {
-        bail!("Unsupported resolver protocol version.");
+    if envelope.protocol_version != 1 {
+        bail!(
+            "Unsupported resolver protocol version {}.",
+            envelope.protocol_version
+        );
     }
-    if let Some(error) = envelope["error"].as_str() {
+    if let Some(error) = envelope.error {
         bail!(
             "{}",
             error.replace(&root.to_string_lossy().to_string(), ".")
         );
     }
-    let mut data = envelope
-        .get("data")
-        .context("Resolver returned no observations")?
-        .clone();
+    let mut data = envelope.data.context("Resolver returned no observations")?;
     fn scrub(v: &mut Value, root: &str) {
         match v {
             Value::String(s) => *s = s.replace(root, "."),

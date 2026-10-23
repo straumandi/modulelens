@@ -122,7 +122,7 @@ flowchart TD
   Engine --> Report["Evidence + explanation + JSON report"]
 ```
 
-The first slice uses one Rust crate with separate model, worker, server, and CLI modules. Split crates when that separation becomes useful. The frontend shares owned shadcn-style primitives, design tokens, and the same report model across the app and project site. Rust generates the JSON Schema in `packages/contracts/report.schema.json`.
+The first slice uses one Rust crate with separate model, worker, server, and CLI modules. Split crates when that separation becomes useful. The frontend shares owned shadcn-style primitives, design tokens, and the same report model across the app and project site. Rust generates the JSON Schemas in `packages/contracts`; the browser uses TypeScript types and validators generated from them.
 
 ## Deliberate limits
 

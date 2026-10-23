@@ -21,7 +21,7 @@ import { Inspector } from '../../../packages/ui/Inspector';
 import { Button, Mark } from '../../../packages/ui/primitives';
 import { contextNames, contextSymbols } from '../../../packages/ui/contexts';
 import { ThemeButton, initTheme } from '../../../packages/ui/theme';
-import type { RecordedExamples } from '../../../packages/contracts';
+import { parseRecordedExamples } from '../../../packages/contracts';
 import rawExamples from '../../../packages/contracts/demo.json';
 import '../../../packages/ui/styles.css';
 import './site.css';
@@ -29,7 +29,7 @@ import './site.css';
 initTheme();
 const repo = 'https://github.com/straumandi/modulelens';
 const setup = 'pnpm install\npnpm build:web\ncargo run -- demo';
-const examples = rawExamples as RecordedExamples;
+const examples = parseRecordedExamples(rawExamples);
 const recordedStory = examples.reports.find(
   (r) =>
     r.importer === 'src/server.ts' && r.specifier === '@/lib/money' && r.observations.length === 3,

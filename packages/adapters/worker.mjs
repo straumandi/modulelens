@@ -52,7 +52,7 @@ function packageIdentity(target) {
   }
   return null;
 }
-function result(context, version, target, root, entries, more = {}) {
+function result(context, version, target, root, entries) {
   return {
     context,
     version,
@@ -60,7 +60,6 @@ function result(context, version, target, root, entries, more = {}) {
     target: relative(root, target),
     packageName: packageIdentity(target),
     evidence: entries,
-    ...more,
   };
 }
 function failure(context, error, version = 'unavailable', status = 'unresolved') {
@@ -146,10 +145,9 @@ async function nodeResolve(root, importer, specifier, mode) {
       builtin && !target.startsWith('node:') ? 'node:' + target : target,
       root,
       entries,
-      { mode },
     );
   } catch (e) {
-    return { ...failure('node', e, version), mode };
+    return failure('node', e, version);
   }
 }
 async function typeScriptResolve(root, importer, specifier, req, mode) {
@@ -241,14 +239,10 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
         ),
         evidence: [...entries, ...trace],
       };
-    return result(
-      'typescript',
-      ts.version,
-      resolved.resolvedFileName,
-      root,
-      [...entries, ...trace],
-      { config: config ? relative(root, config) : null },
-    );
+    return result('typescript', ts.version, resolved.resolvedFileName, root, [
+      ...entries,
+      ...trace,
+    ]);
   } catch (e) {
     return failure('typescript', e, tool.pkg.version, 'failed');
   }
@@ -299,9 +293,7 @@ async function viteResolve(root, importer, specifier, req) {
         ),
         evidence: entries,
       };
-    return result('vite', tool.pkg.version, resolved.id, root, entries, {
-      external: !!resolved.external,
-    });
+    return result('vite', tool.pkg.version, resolved.id, root, entries);
   } catch (e) {
     return failure('vite', e, tool.pkg.version, 'failed');
   } finally {

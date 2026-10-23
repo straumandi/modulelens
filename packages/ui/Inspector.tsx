@@ -23,29 +23,47 @@ import {
   Terminal,
   ExternalLink,
 } from 'lucide-react';
-import type {
-  ContextKey,
-  ImportItem,
-  Observation,
-  RecordedExamples,
-  Report,
-  Session,
+import {
+  ContractError,
+  apiErrorMessage,
+  parseAnalysisTask,
+  parseImportList,
+  parseRecordedExamples,
+  parseSessionInfo,
+  parseTrustGranted,
+  type Context,
+  type ImportItem,
+  type Observation,
+  type RecordedExamples,
+  type Report,
+  type ResolverStatus,
 } from '../contracts';
 import rawExamples from '../contracts/demo.json';
 import { Button, Heading, Mark, Modal, cn } from './primitives';
 import { ThemeButton } from './theme';
 import { contextNames as names, contextSymbols as symbols } from './contexts';
 
-const examples = rawExamples as RecordedExamples;
-const contexts: ContextKey[] = ['typescript', 'vite', 'node'];
-const statuses: Record<string, string> = {
+// The bundled example is validated like any other boundary input before it is rendered.
+const recorded: { examples: RecordedExamples; error: Error | null } = (() => {
+  try {
+    return { examples: parseRecordedExamples(rawExamples), error: null };
+  } catch (error) {
+    return {
+      examples: { provenance: '', recordedAt: '', imports: [], reports: [] },
+      error: error instanceof Error ? error : new Error(String(error)),
+    };
+  }
+})();
+const examples = recorded.examples;
+const contexts: Context[] = ['typescript', 'vite', 'node'];
+const statuses: Record<ResolverStatus, string> = {
   resolved: 'Resolved',
   unresolved: 'Unresolved',
   unsupported: 'Unavailable',
   not_applicable: 'Outside scope',
   failed: 'Adapter failed',
 };
-const sameContexts = (report: Report, selected: ContextKey[]) =>
+const sameContexts = (report: Report, selected: Context[]) =>
   report.observations
     .map((o) => o.context)
     .sort()
@@ -66,27 +84,42 @@ function sessionCredential() {
 const credential = sessionCredential();
 const emptyImports: ImportItem[] = [];
 
-async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+// Larger than any valid response (1000 imports or one report with bounded evidence).
+const responseLimit = 4 * 1024 * 1024;
+async function api<T>(
+  path: string,
+  parse: (body: unknown) => T,
+  options: RequestInit = {},
+): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Content-Type', 'application/json');
   headers.set('Authorization', `Bearer ${credential}`);
   const response = await fetch(`/api${path}`, { ...options, headers });
-  const body: unknown = await response.json();
-  if (!response.ok) {
-    const message =
-      typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
-        ? body.error
-        : 'The local service could not complete the request.';
-    throw new Error(message);
+  const text = await response.text();
+  if (text.length > responseLimit) {
+    throw new ContractError('The local service response exceeded its size limit.');
   }
-  return body as T;
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new ContractError(
+      response.ok
+        ? 'The local service returned a response that is not JSON. Restart the ModuleLens session.'
+        : 'The local service could not complete the request.',
+    );
+  }
+  if (!response.ok) {
+    throw new Error(apiErrorMessage(body) ?? 'The local service could not complete the request.');
+  }
+  return parse(body);
 }
-function ContextIcon({ context }: { context: ContextKey }) {
+function ContextIcon({ context }: { context: Context }) {
   return (
     <span className={cn('context-icon', context === 'typescript' && 'ts')}>{symbols[context]}</span>
   );
 }
-function StatusIcon({ status, size = 13 }: { status: string; size?: number }) {
+function StatusIcon({ status, size = 13 }: { status: ResolverStatus; size?: number }) {
   return status === 'resolved' ? (
     <CircleCheck size={size} />
   ) : status === 'unresolved' || status === 'failed' ? (
@@ -102,9 +135,9 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
   const level = (n: number) => (embedded ? n + 2 : n);
   const [selectedId, setSelectedId] = useState('');
-  const [selectedContexts, setSelectedContexts] = useState<ContextKey[]>(contexts);
+  const [selectedContexts, setSelectedContexts] = useState<Context[]>(contexts);
   const [query, setQuery] = useState('');
-  const [evidenceContext, setEvidenceContext] = useState<ContextKey>('typescript');
+  const [evidenceContext, setEvidenceContext] = useState<Context>('typescript');
   const [evidenceTab, setEvidenceTab] = useState<'configuration' | 'trace'>('configuration');
   const [taskId, setTaskId] = useState('');
   const [lastReport, setLastReport] = useState<Report | null>(null);
@@ -117,23 +150,23 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const evidenceRef = useRef<HTMLHeadingElement>(null);
   const session = useQuery({
     queryKey: ['session'],
-    queryFn: () => api<Session>('/session'),
+    queryFn: () => api('/session', parseSessionInfo),
     enabled: live,
     retry: false,
   });
   const importsQuery = useQuery({
     queryKey: ['imports'],
-    queryFn: () => api<{ imports: ImportItem[]; limited: boolean }>('/imports'),
+    queryFn: () => api('/imports', parseImportList),
     enabled: live && session.data?.trusted === true,
     retry: false,
   });
   const trust = useMutation({
-    mutationFn: () => api('/trust', { method: 'POST', body: '{}' }),
+    mutationFn: () => api('/trust', parseTrustGranted, { method: 'POST', body: '{}' }),
     onSuccess: () => session.refetch(),
   });
   const start = useMutation({
     mutationFn: (item: ImportItem) =>
-      api<{ id: string }>('/analyses', {
+      api('/analyses', parseAnalysisTask, {
         method: 'POST',
         body: JSON.stringify({
           importer: item.importer,
@@ -146,8 +179,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   });
   const task = useQuery({
     queryKey: ['analysis', taskId],
-    queryFn: () =>
-      api<{ status: string; report: Report | null; error: string | null }>(`/analyses/${taskId}`),
+    queryFn: () => api(`/analyses/${taskId}`, parseAnalysisTask),
     enabled: live && !!taskId,
     refetchInterval: (q) => (q.state.data?.status === 'resolving' || !q.state.data ? 350 : false),
     retry: false,
@@ -163,9 +195,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       startAnalysis(selected);
     }
   }, [live, selected, selectedContexts, session.data?.trusted, startAnalysis]);
+  const completedReport = task.data?.status === 'completed' ? task.data.report : null;
   useEffect(() => {
-    if (task.data?.report) setLastReport(task.data.report);
-  }, [task.data?.report]);
+    if (completedReport) setLastReport(completedReport);
+  }, [completedReport]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -196,11 +229,12 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       );
   const busy = live && (start.isPending || task.data?.status === 'resolving');
   const error =
+    (!live && recorded.error) ||
     session.error ||
     importsQuery.error ||
     start.error ||
     task.error ||
-    (task.data?.error ? new Error(task.data.error) : null);
+    (task.data?.status === 'failed' ? new Error(task.data.error) : null);
   const groups = useMemo(() => {
     const groups = new Map<string, ImportItem[]>();
     for (const item of imports.filter((i) =>
@@ -220,7 +254,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       setToast('Clipboard unavailable. Select and copy the visible text instead.');
     }
   };
-  const toggleContext = (key: ContextKey) =>
+  const toggleContext = (key: Context) =>
     setSelectedContexts((current) =>
       current.includes(key)
         ? current.length > 1
@@ -482,7 +516,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                         variant="ghost"
                         onClick={() => {
                           void (async () => {
-                            if (taskId) await api(`/analyses/${taskId}`, { method: 'DELETE' });
+                            if (taskId)
+                              await api(`/analyses/${taskId}`, parseAnalysisTask, {
+                                method: 'DELETE',
+                              });
                             await task.refetch();
                           })().catch((error: unknown) => {
                             setToast(
