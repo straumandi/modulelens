@@ -106,6 +106,52 @@ test('live local session gates trust and queries actual project tools', async ({
   }
 });
 
+test('live session rejects responses outside the contract before rendering them', async ({
+  page,
+}) => {
+  const server = await startServer(true);
+  const recorded: unknown = JSON.parse(await fs.readFile('packages/contracts/demo.json', 'utf8'));
+  if (
+    typeof recorded !== 'object' ||
+    recorded === null ||
+    !('reports' in recorded) ||
+    !Array.isArray(recorded.reports)
+  ) {
+    throw new Error('Recorded examples must contain reports.');
+  }
+  const report: unknown = recorded.reports[0];
+  if (typeof report !== 'object' || report === null) throw new Error('Missing recorded report.');
+  let body: unknown = {
+    status: 'completed',
+    id: 'contract-test',
+    report: { ...report, schemaVersion: 2 },
+  };
+  let polls = 0;
+  await page.route(/\/api\/analyses\/[^/]+$/, (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    polls++;
+    return route.fulfill({
+      json: polls === 1 ? { id: 'contract-test', status: 'resolving' } : body,
+    });
+  });
+  try {
+    await page.goto(server.url);
+    await expect(page.getByRole('alert')).toContainText(
+      'uses report format 2. This ModuleLens build reads format 1 only.',
+    );
+    await expect(page.getByText('Live observations', { exact: true })).toBeHidden();
+    await page.waitForTimeout(1000); // More than two polling intervals.
+    expect(polls).toBe(2);
+    body = { status: 'completed', id: 'contract-test', report: { ...report, extra: true } };
+    await page.getByRole('button', { name: 'Re-run', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'The analysis report did not match the expected format at the top level',
+    );
+    await expect(page.getByText('Live observations', { exact: true })).toBeHidden();
+  } finally {
+    server.close();
+  }
+});
 test('project site explains the tool and contains a working recorded inspector', async ({
   page,
 }) => {

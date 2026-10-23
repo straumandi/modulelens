@@ -21,7 +21,7 @@ Bring a small fixture with a confusing import, the actual tool/version/configura
 
 1. Add or adjust a meaningful fixture for a new resolver behavior.
 2. Run the relevant checks in the README. Use actual tool outcomes as ground truth.
-3. If report fields change, regenerate the schema with `cargo run -- schema > packages/contracts/report.schema.json` and update the TypeScript contract.
+3. If report or API payloads change, run `cargo build --locked` and `pnpm contracts:generate`, review the schema diff, and handle new or changed variants in the UI. `pnpm check:contracts` fails while generated files are stale.
 4. Regenerate example reports with `cargo build` and `pnpm demo:record` when resolver or explanation behavior changes.
 5. Build both frontends and review the themes, keyboard flow, and mobile layout for UI changes.
 6. Format Rust with `cargo fmt --all` and supported frontend/docs files with `pnpm format`.

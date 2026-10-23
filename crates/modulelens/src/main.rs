@@ -1,3 +1,4 @@
+mod api;
 mod model;
 mod server;
 mod worker;
@@ -64,8 +65,12 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Emit the report JSON Schema for frontend and tooling contracts
-    Schema,
+    /// Emit a JSON Schema for frontend and tooling contracts
+    Schema {
+        /// `report` is the portable report format; `api` covers local API and example payloads
+        #[arg(long, default_value = "report", value_parser = ["report", "api"])]
+        contract: String,
+    },
 }
 fn require_trust(trust: bool) -> Result<()> {
     if !trust {
@@ -99,15 +104,15 @@ fn render(report: &model::Report) {
     println!("\n  {accent}◈ ModuleLens{reset}  ·  import inspection\n");
     println!(
         "  {}\n  {}:{}\n",
-        terminal_safe(&report.resolution.specifier),
-        terminal_safe(&report.resolution.importer),
-        report.resolution.line
+        terminal_safe(&report.specifier),
+        terminal_safe(&report.importer),
+        report.line
     );
-    for o in &report.resolution.observations {
+    for o in &report.observations {
         println!(
             "  {:<12} {:<15} {}",
-            terminal_safe(&o.context),
-            terminal_safe(&o.status),
+            o.context.as_str(),
+            o.status.as_str(),
             terminal_safe(o.target.as_deref().unwrap_or("No target"))
         );
     }
@@ -169,16 +174,11 @@ async fn run(cli: Cli) -> Result<u8> {
         } => {
             require_trust(trust)?;
             let root = project.canonicalize()?;
-            let result=worker::run(&root,json!({"operation":"explain","importer":file,"specifier":specifier,"contexts":contexts(&selected)?,"mode":mode})).await?;
-            let report = model::explain(serde_json::from_value(result)?);
-            let code = if report
-                .resolution
-                .observations
-                .iter()
-                .any(|o| ["unsupported", "failed"].contains(&o.status.as_str()))
-            {
+            let resolution: model::Resolution=worker::request(&root,json!({"operation":"explain","importer":file,"specifier":specifier,"contexts":contexts(&selected)?,"mode":mode})).await?;
+            let report = model::explain(resolution);
+            let code = if report.observations.iter().any(|o| o.status.unavailable()) {
                 2
-            } else if report.finding.severity == "warning" {
+            } else if report.finding.severity == model::Severity::Warning {
                 1
             } else {
                 0
@@ -200,31 +200,31 @@ async fn run(cli: Cli) -> Result<u8> {
         } => {
             require_trust(trust)?;
             let root = project.canonicalize()?;
-            let result = worker::run(&root, json!({"operation":"scan"})).await?;
+            let result: api::ImportList =
+                worker::request(&root, json!({"operation":"scan"})).await?;
             if as_json {
                 println!("{}", serde_json::to_string_pretty(&result)?);
             } else {
                 println!("\n  ModuleLens · literal imports\n");
-                for item in result["imports"]
-                    .as_array()
-                    .context("Invalid scan result")?
-                {
+                for item in &result.imports {
                     println!(
                         "  {}:{}  {}",
-                        terminal_safe(item["importer"].as_str().unwrap_or("")),
-                        item["line"],
-                        terminal_safe(item["specifier"].as_str().unwrap_or(""))
+                        terminal_safe(&item.importer),
+                        item.line,
+                        terminal_safe(&item.specifier)
                     );
                 }
                 println!("\n  Bounded discovery. Computed imports are not analyzed.\n");
             }
             Ok(0)
         }
-        Commands::Schema => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&schemars::schema_for!(model::Report))?
-            );
+        Commands::Schema { contract } => {
+            let schema = if contract == "api" {
+                schemars::schema_for!(api::ApiContract)
+            } else {
+                schemars::schema_for!(model::Report)
+            };
+            println!("{}", serde_json::to_string_pretty(&schema)?);
             Ok(0)
         }
     }

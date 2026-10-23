@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { handle } from '../packages/adapters/worker.mjs';
+import { validateRecordedExamples } from '../packages/contracts/generated/validators.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const project = path.join(root, 'fixtures/demo');
 const binary =
@@ -52,6 +53,12 @@ const recorded = {
   reports,
 };
 const text = JSON.stringify(recorded, null, 2).replaceAll(root, '<workspace>');
+if (!validateRecordedExamples(JSON.parse(text))) {
+  const [issue] = validateRecordedExamples.errors ?? [];
+  throw new Error(
+    `Recorded examples do not match the API contract at ${issue?.instancePath || '/'}: ${issue?.message}. Rebuild the CLI and regenerate contracts first.`,
+  );
+}
 fs.writeFileSync(path.join(root, 'packages/contracts/demo.json'), text + '\n');
 console.log(
   `Saved ${reports.length} real observations across ${imports.length} imports and all nonempty context selections.`,

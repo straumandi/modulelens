@@ -7,40 +7,47 @@
       "$ref": "#/$defs/Finding"
     },
     "id": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 128
     },
     "importer": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 4096
     },
     "line": {
       "type": "integer",
-      "format": "uint",
+      "format": "uint32",
+      "maximum": 4294967295,
       "minimum": 0
     },
     "observations": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/Observation"
-      }
+      },
+      "maxItems": 3
     },
     "projectName": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 1024
     },
     "schemaVersion": {
       "type": "integer",
-      "format": "uint32",
-      "minimum": 0
+      "const": 1
     },
     "source": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/SourceLine"
-      }
+      },
+      "maxItems": 64
     },
     "specifier": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 2048
     }
   },
+  "additionalProperties": false,
   "required": [
     "schemaVersion",
     "id",
@@ -53,30 +60,55 @@
     "finding"
   ],
   "$defs": {
+    "Confidence": {
+      "type": "string",
+      "enum": [
+        "observed"
+      ]
+    },
+    "Context": {
+      "type": "string",
+      "enum": [
+        "typescript",
+        "vite",
+        "node"
+      ]
+    },
     "Evidence": {
       "type": "object",
       "properties": {
         "kind": {
-          "type": "string"
+          "$ref": "#/$defs/EvidenceKind"
         },
         "label": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 256
         },
         "value": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 16384
         }
       },
+      "additionalProperties": false,
       "required": [
         "label",
         "value",
         "kind"
       ]
     },
+    "EvidenceKind": {
+      "type": "string",
+      "enum": [
+        "observation",
+        "mapping",
+        "trace"
+      ]
+    },
     "Finding": {
       "type": "object",
       "properties": {
         "confidence": {
-          "type": "string"
+          "$ref": "#/$defs/Confidence"
         },
         "description": {
           "type": "string"
@@ -85,15 +117,16 @@
           "type": "string"
         },
         "ruleId": {
-          "type": "string"
+          "$ref": "#/$defs/RuleId"
         },
         "severity": {
-          "type": "string"
+          "$ref": "#/$defs/Severity"
         },
         "title": {
           "type": "string"
         }
       },
+      "additionalProperties": false,
       "required": [
         "ruleId",
         "severity",
@@ -107,33 +140,38 @@
       "type": "object",
       "properties": {
         "context": {
-          "type": "string"
+          "$ref": "#/$defs/Context"
         },
         "evidence": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Evidence"
-          }
+          },
+          "maxItems": 128
         },
         "packageName": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 1024
         },
         "status": {
-          "type": "string"
+          "$ref": "#/$defs/ResolverStatus"
         },
         "target": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 4096
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 256
         }
       },
+      "additionalProperties": false,
       "required": [
         "context",
         "version",
@@ -141,18 +179,51 @@
         "evidence"
       ]
     },
+    "ResolverStatus": {
+      "description": "Resolver outcome. Unsupported (tool missing or out of scope) and failed (adapter error)\nare distinct from unresolved (the tool ran and found no target).",
+      "type": "string",
+      "enum": [
+        "resolved",
+        "unresolved",
+        "unsupported",
+        "not_applicable",
+        "failed"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "enum": [
+        "alias-runtime-gap",
+        "runtime-unresolved",
+        "partial-analysis",
+        "unresolved-context",
+        "expected-type-runtime-pair",
+        "resolved-contexts"
+      ]
+    },
+    "Severity": {
+      "type": "string",
+      "enum": [
+        "success",
+        "warning",
+        "info"
+      ]
+    },
     "SourceLine": {
       "type": "object",
       "properties": {
         "line": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
+          "maximum": 4294967295,
           "minimum": 0
         },
         "text": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 16384
         }
       },
+      "additionalProperties": false,
       "required": [
         "line",
         "text"

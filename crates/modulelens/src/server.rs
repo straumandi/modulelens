@@ -1,5 +1,6 @@
 use crate::{
-    model::{Report, Resolution, explain},
+    api::{AnalysisTask, ApiError, ImportList, SessionInfo, TrustGranted},
+    model::{Resolution, explain},
     worker,
 };
 use anyhow::{Context, Result};
@@ -37,9 +38,7 @@ struct Inner {
 }
 #[derive(Clone)]
 struct Job {
-    status: String,
-    report: Option<Report>,
-    error: Option<String>,
+    task: AnalysisTask,
     cancel: CancellationToken,
 }
 #[derive(Deserialize)]
@@ -54,9 +53,15 @@ struct AnalysisRequest {
 fn default_mode() -> String {
     "esm".into()
 }
-type ApiResult<T> = std::result::Result<Json<T>, (StatusCode, Json<Value>)>;
-fn error(code: StatusCode, message: impl ToString) -> (StatusCode, Json<Value>) {
-    (code, Json(json!({"error":message.to_string()})))
+type Rejection = (StatusCode, Json<ApiError>);
+type ApiResult<T> = std::result::Result<Json<T>, Rejection>;
+fn error(code: StatusCode, message: impl ToString) -> Rejection {
+    (
+        code,
+        Json(ApiError {
+            error: message.to_string(),
+        }),
+    )
 }
 
 pub async fn serve(root: PathBuf, trusted: bool, port: u16, no_browser: bool) -> Result<()> {
@@ -148,7 +153,7 @@ async fn authorize(
     State(state): State<AppState>,
     request: Request,
     next: Next,
-) -> std::result::Result<Response, (StatusCode, Json<Value>)> {
+) -> std::result::Result<Response, Rejection> {
     let host = request
         .headers()
         .get(header::HOST)
@@ -178,7 +183,7 @@ async fn authorize(
     }
     Ok(next.run(request).await)
 }
-async fn session(State(state): State<AppState>) -> Json<Value> {
+async fn session(State(state): State<AppState>) -> Json<SessionInfo> {
     let name = std::fs::read_to_string(state.0.root.join("package.json"))
         .ok()
         .and_then(|s| serde_json::from_str::<Value>(&s).ok())
@@ -192,15 +197,18 @@ async fn session(State(state): State<AppState>) -> Json<Value> {
                 .to_string_lossy()
                 .to_string()
         });
-    Json(
-        json!({"projectName":name,"trusted":state.0.trusted.load(Ordering::Relaxed),"version":env!("CARGO_PKG_VERSION"),"preview":true}),
-    )
+    Json(SessionInfo {
+        project_name: name,
+        trusted: state.0.trusted.load(Ordering::Relaxed),
+        version: env!("CARGO_PKG_VERSION").into(),
+        preview: true,
+    })
 }
-async fn trust(State(state): State<AppState>) -> Json<Value> {
+async fn trust(State(state): State<AppState>) -> Json<TrustGranted> {
     state.0.trusted.store(true, Ordering::Relaxed);
-    Json(json!({"trusted":true}))
+    Json(TrustGranted { trusted: true })
 }
-fn trusted(state: &AppState) -> std::result::Result<(), (StatusCode, Json<Value>)> {
+fn trusted(state: &AppState) -> std::result::Result<(), Rejection> {
     if !state.0.trusted.load(Ordering::Relaxed) {
         Err(error(
             StatusCode::FORBIDDEN,
@@ -210,7 +218,7 @@ fn trusted(state: &AppState) -> std::result::Result<(), (StatusCode, Json<Value>
         Ok(())
     }
 }
-async fn imports(State(state): State<AppState>) -> ApiResult<Value> {
+async fn imports(State(state): State<AppState>) -> ApiResult<ImportList> {
     trusted(&state)?;
     let _permit = state
         .0
@@ -218,7 +226,7 @@ async fn imports(State(state): State<AppState>) -> ApiResult<Value> {
         .acquire()
         .await
         .map_err(|_| error(StatusCode::SERVICE_UNAVAILABLE, "The worker queue closed."))?;
-    worker::run(&state.0.root, json!({"operation":"scan"}))
+    worker::request(&state.0.root, json!({"operation":"scan"}))
         .await
         .map(Json)
         .map_err(|e| error(StatusCode::UNPROCESSABLE_ENTITY, e))
@@ -226,7 +234,7 @@ async fn imports(State(state): State<AppState>) -> ApiResult<Value> {
 async fn start(
     State(state): State<AppState>,
     Json(request): Json<AnalysisRequest>,
-) -> ApiResult<Value> {
+) -> ApiResult<AnalysisTask> {
     trusted(&state)?;
     if request.contexts.is_empty()
         || request.contexts.len() > 3
@@ -247,7 +255,7 @@ async fn start(
     let token = CancellationToken::new();
     let mut jobs = state.0.jobs.lock().await;
     if jobs.len() >= 64 {
-        jobs.retain(|_, j| !["completed", "failed", "cancelled"].contains(&j.status.as_str()));
+        jobs.retain(|_, j| matches!(j.task, AnalysisTask::Resolving { .. }));
     }
     if jobs.len() >= 64 {
         return Err(error(
@@ -255,12 +263,11 @@ async fn start(
             "Too many active analyses.",
         ));
     }
+    let accepted = AnalysisTask::Resolving { id: id.clone() };
     jobs.insert(
         id.clone(),
         Job {
-            status: "resolving".into(),
-            report: None,
-            error: None,
+            task: accepted.clone(),
             cancel: token.clone(),
         },
     );
@@ -269,35 +276,42 @@ async fn start(
     tokio::spawn(async move {
         let work = async {
             let _permit = state.0.workers.acquire().await?;
-            let raw=worker::run(&state.0.root,json!({"operation":"explain","importer":request.importer,"specifier":request.specifier,"contexts":request.contexts,"mode":request.mode})).await?;
-            Ok::<Report, anyhow::Error>(explain(serde_json::from_value::<Resolution>(raw)?))
+            let resolution: Resolution=worker::request(&state.0.root,json!({"operation":"explain","importer":request.importer,"specifier":request.specifier,"contexts":request.contexts,"mode":request.mode})).await?;
+            Ok::<_, anyhow::Error>(explain(resolution))
         };
-        tokio::select! {
-            _=token.cancelled()=>{if let Some(job)=state.0.jobs.lock().await.get_mut(&task_id){job.status="cancelled".into();}}
-            result=work=>{if let Some(job)=state.0.jobs.lock().await.get_mut(&task_id){match result{Ok(report)=>{job.status="completed".into();job.report=Some(report);},Err(e)=>{job.status="failed".into();job.error=Some(e.to_string());}}}}
+        let id = task_id.clone();
+        let outcome = tokio::select! {
+            _ = token.cancelled() => AnalysisTask::Cancelled { id },
+            result = work => match result {
+                Ok(report) => AnalysisTask::Completed { id, report: Box::new(report) },
+                Err(e) => AnalysisTask::Failed { id, error: e.to_string() },
+            },
+        };
+        if let Some(job) = state.0.jobs.lock().await.get_mut(&task_id)
+            && matches!(job.task, AnalysisTask::Resolving { .. })
+        {
+            job.task = outcome;
         }
     });
-    Ok(Json(json!({"id":id,"status":"resolving"})))
+    Ok(Json(accepted))
 }
-async fn task(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
+async fn task(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<AnalysisTask> {
     let jobs = state.0.jobs.lock().await;
     let job = jobs
         .get(&id)
         .ok_or_else(|| error(StatusCode::NOT_FOUND, "Analysis not found in this session."))?;
-    Ok(Json(
-        json!({"id":id,"status":job.status,"report":job.report,"error":job.error}),
-    ))
+    Ok(Json(job.task.clone()))
 }
-async fn cancel(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Value> {
+async fn cancel(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<AnalysisTask> {
     let mut jobs = state.0.jobs.lock().await;
     let job = jobs
         .get_mut(&id)
         .ok_or_else(|| error(StatusCode::NOT_FOUND, "Analysis not found."))?;
-    if job.status == "resolving" {
+    if matches!(job.task, AnalysisTask::Resolving { .. }) {
         job.cancel.cancel();
-        job.status = "cancelled".into();
+        job.task = AnalysisTask::Cancelled { id };
     }
-    Ok(Json(json!({"id":id,"status":job.status})))
+    Ok(Json(job.task.clone()))
 }
 
 #[cfg(test)]
@@ -316,6 +330,6 @@ mod tests {
             }],
             observations: vec![],
         });
-        assert!(crate::model::shareable(report).resolution.source.is_empty());
+        assert!(crate::model::shareable(report).source.is_empty());
     }
 }
