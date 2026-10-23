@@ -126,15 +126,22 @@ test('live session rejects responses outside the contract before rendering them'
     id: 'contract-test',
     report: { ...report, schemaVersion: 2 },
   };
-  await page.route(/\/api\/analyses\/[^/]+$/, (route) =>
-    route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.continue(),
-  );
+  let polls = 0;
+  await page.route(/\/api\/analyses\/[^/]+$/, (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    polls++;
+    return route.fulfill({
+      json: polls === 1 ? { id: 'contract-test', status: 'resolving' } : body,
+    });
+  });
   try {
     await page.goto(server.url);
     await expect(page.getByRole('alert')).toContainText(
       'uses report format 2. This ModuleLens build reads format 1 only.',
     );
     await expect(page.getByText('Live observations', { exact: true })).toBeHidden();
+    await page.waitForTimeout(1000); // More than two polling intervals.
+    expect(polls).toBe(2);
     body = { status: 'completed', id: 'contract-test', report: { ...report, extra: true } };
     await page.getByRole('button', { name: 'Re-run', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(

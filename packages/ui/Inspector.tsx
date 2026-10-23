@@ -24,7 +24,6 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import {
-  ContractError,
   apiErrorMessage,
   parseAnalysisTask,
   parseImportList,
@@ -39,6 +38,7 @@ import {
   type ResolverStatus,
 } from '../contracts';
 import rawExamples from '../contracts/demo.json';
+import { readJson } from '../contracts/response.mjs';
 import { Button, Heading, Mark, Modal, cn } from './primitives';
 import { ThemeButton } from './theme';
 import { contextNames as names, contextSymbols as symbols } from './contexts';
@@ -84,7 +84,7 @@ function sessionCredential() {
 const credential = sessionCredential();
 const emptyImports: ImportItem[] = [];
 
-// Larger than any valid response (1000 imports or one report with bounded evidence).
+// Transport budget for one API response, enforced while streaming.
 const responseLimit = 4 * 1024 * 1024;
 async function api<T>(
   path: string,
@@ -95,20 +95,7 @@ async function api<T>(
   headers.set('Content-Type', 'application/json');
   headers.set('Authorization', `Bearer ${credential}`);
   const response = await fetch(`/api${path}`, { ...options, headers });
-  const text = await response.text();
-  if (text.length > responseLimit) {
-    throw new ContractError('The local service response exceeded its size limit.');
-  }
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw new ContractError(
-      response.ok
-        ? 'The local service returned a response that is not JSON. Restart the ModuleLens session.'
-        : 'The local service could not complete the request.',
-    );
-  }
+  const body = await readJson(response, responseLimit);
   if (!response.ok) {
     throw new Error(apiErrorMessage(body) ?? 'The local service could not complete the request.');
   }
@@ -181,7 +168,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     queryKey: ['analysis', taskId],
     queryFn: () => api(`/analyses/${taskId}`, parseAnalysisTask),
     enabled: live && !!taskId,
-    refetchInterval: (q) => (q.state.data?.status === 'resolving' || !q.state.data ? 350 : false),
+    refetchInterval: (q) =>
+      !q.state.error && (q.state.data?.status === 'resolving' || !q.state.data) ? 350 : false,
     retry: false,
   });
   const imports = live ? importsQuery.data?.imports || emptyImports : examples.imports;
@@ -227,7 +215,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           r.specifier === selected?.specifier &&
           sameContexts(r, selectedContexts),
       );
-  const busy = live && (start.isPending || task.data?.status === 'resolving');
+  const busy = live && (start.isPending || (!task.error && task.data?.status === 'resolving'));
   const error =
     (!live && recorded.error) ||
     session.error ||

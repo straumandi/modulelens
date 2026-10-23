@@ -29,6 +29,7 @@ pub struct ImportItem {
     pub importer: String,
     #[schemars(length(max = 2048))]
     pub specifier: String,
+    #[schemars(range(max = u32::MAX))]
     pub line: u32,
 }
 /// Bounded literal-import discovery. `limited` means the scan stopped at its file budget.

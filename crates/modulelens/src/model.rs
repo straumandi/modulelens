@@ -134,6 +134,7 @@ pub struct Observation {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SourceLine {
+    #[schemars(range(max = u32::MAX))]
     pub line: u32,
     #[schemars(length(max = 16384))]
     pub text: String,
@@ -171,6 +172,7 @@ pub struct Report {
     pub importer: String,
     #[schemars(length(max = 2048))]
     pub specifier: String,
+    #[schemars(range(max = u32::MAX))]
     pub line: u32,
     #[schemars(length(max = 64))]
     pub source: Vec<SourceLine>,

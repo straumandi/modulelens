@@ -1,6 +1,7 @@
 // Browser-side contracts. Types and validators are generated from the canonical Rust JSON
 // Schemas by `pnpm contracts:generate`; this module only turns validation into typed values
 // or actionable errors. Validate every payload once at the boundary, then use the types.
+import { ContractError } from './response.mjs';
 import type {
   AnalysisTask,
   ApiError,
@@ -25,10 +26,7 @@ export type * from './generated/types';
 
 export const REPORT_SCHEMA_VERSION = 1;
 
-/** Data from a boundary (API, file or bundled example) did not match the generated contract. */
-export class ContractError extends Error {
-  override name = 'ContractError';
-}
+export { ContractError } from './response.mjs';
 
 function parse<T>(validator: Validator<T>, subject: string, data: unknown): T {
   if (validator(data)) return data;

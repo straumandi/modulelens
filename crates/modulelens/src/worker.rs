@@ -21,11 +21,18 @@ pub fn workspace() -> PathBuf {
 
 /// Worker protocol envelope. Exactly one of `data` or `error` is present.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Envelope {
-    protocol_version: u32,
-    data: Option<Value>,
-    error: Option<String>,
+#[serde(untagged, deny_unknown_fields)]
+enum Envelope {
+    Success {
+        #[serde(rename = "protocolVersion")]
+        protocol_version: u32,
+        data: Value,
+    },
+    Failure {
+        #[serde(rename = "protocolVersion")]
+        protocol_version: u32,
+        error: String,
+    },
 }
 
 /// Runs one worker operation and validates its data against the expected Rust type.
@@ -76,19 +83,22 @@ async fn run(root: &Path, mut request: Value) -> Result<Value> {
         .context("Resolver did not exit cleanly.")??;
     let envelope: Envelope = serde_json::from_slice(&out)
         .context("Invalid resolver protocol output. Project tooling may have written to stdout.")?;
-    if envelope.protocol_version != 1 {
-        bail!(
-            "Unsupported resolver protocol version {}.",
-            envelope.protocol_version
-        );
+    let (version, result) = match envelope {
+        Envelope::Success {
+            protocol_version,
+            data,
+        } => (protocol_version, Ok(data)),
+        Envelope::Failure {
+            protocol_version,
+            error,
+        } => (protocol_version, Err(error)),
+    };
+    if version != 1 {
+        bail!("Unsupported resolver protocol version {version}.");
     }
-    if let Some(error) = envelope.error {
-        bail!(
-            "{}",
-            error.replace(&root.to_string_lossy().to_string(), ".")
-        );
-    }
-    let mut data = envelope.data.context("Resolver returned no observations")?;
+    let mut data = result.map_err(|error| {
+        anyhow::anyhow!(error.replace(&root.to_string_lossy().to_string(), "."))
+    })?;
     fn scrub(v: &mut Value, root: &str) {
         match v {
             Value::String(s) => *s = s.replace(root, "."),
@@ -99,4 +109,28 @@ async fn run(root: &Path, mut request: Value) -> Result<Value> {
     }
     scrub(&mut data, &root.to_string_lossy());
     Ok(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn worker_envelope_requires_exactly_one_outcome() {
+        for valid in [
+            json!({"protocolVersion": 1, "data": {"imports": [], "limited": false}}),
+            json!({"protocolVersion": 1, "error": "Tool unavailable"}),
+        ] {
+            assert!(serde_json::from_value::<Envelope>(valid).is_ok());
+        }
+        for invalid in [
+            json!({"protocolVersion": 1}),
+            json!({"protocolVersion": 1, "data": {}, "error": "ambiguous"}),
+            json!({"protocolVersion": 1, "data": {}, "error": null}),
+            json!({"protocolVersion": 1, "error": null}),
+            json!({"protocolVersion": 1, "data": {}, "extra": true}),
+        ] {
+            assert!(serde_json::from_value::<Envelope>(invalid).is_err());
+        }
+    }
 }
