@@ -1,0 +1,93 @@
+# Releasing
+
+Issue #6. Nothing here publishes on its own: the Release workflow creates at most a **draft** GitHub release, and only when the owner runs it from a version tag with `publish` checked. Publishing that draft, npm packages, crates or the project site are separate owner decisions.
+
+## What a release contains
+
+One archive per required platform, built natively on that platform:
+
+| Platform (owner decision, 18 October 2026) | Target triple              | Built and smoke-tested on                            |
+| ------------------------------------------ | -------------------------- | ---------------------------------------------------- |
+| macOS on Apple Silicon                     | `aarch64-apple-darwin`     | `macos-15` runner; locally on macOS 27 arm64         |
+| Linux x64 (glibc)                          | `x86_64-unknown-linux-gnu` | `ubuntu-24.04` runner (every PR, in the `check` job) |
+
+Windows, Intel macOS, musl and other architectures are not built or advertised until they are validated. `tools/package.mjs` refuses other hosts.
+
+```text
+modulelens-<version>-<target>/
+  bin/modulelens
+  share/modulelens/web/                 production browser UI
+  share/modulelens/adapters/worker.mjs  resolver adapter (run by Node)
+  share/modulelens/demo/                demo project with its TypeScript 5.9.3 and Vite 7.3.7
+  sbom.cdx.json                         CycloneDX inventory: Rust crates, demo tools, UI bundle
+  LICENSE  README.md  THIRD_PARTY_NOTICES.md
+```
+
+Next to each archive: `<name>.cdx.json` (the same inventory) and `<name>.SHA256SUMS` covering both.
+
+The binary finds its assets in `../share/modulelens` relative to its own resolved path, so symlinking `bin/modulelens` into `PATH` works. In a source checkout it uses the repository instead. `MODULELENS_ASSETS` may point at either layout explicitly. Nothing refers to the build machine's paths; release builds remap the checkout and home directory out of embedded panic locations, and the smoke test checks the binary for them.
+
+### Prerequisites for users
+
+- **Node.js 22.16 or later on `PATH`.** ModuleLens runs a project's own installed TypeScript and Vite through Node; this is inherent to observing real resolver behavior, not a build tool requirement. No Rust, pnpm, npm or repository checkout is needed.
+- Linux archives are built on Ubuntu 24.04 and need its glibc (2.39) or newer.
+
+### Install, verify and uninstall
+
+```sh
+shasum -a 256 -c modulelens-0.1.0-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
+tar -xzf modulelens-0.1.0-aarch64-apple-darwin.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/modulelens-0.1.0-aarch64-apple-darwin/bin/modulelens ~/.local/bin/modulelens
+modulelens demo
+```
+
+Uninstall by removing the extracted directory and the symlink. ModuleLens writes nothing to the home directory. A read-only installation works: when Vite cannot write its temporary bundled config, the adapter loads the configuration with Vite's native loader and records that as evidence. In a writable installation Vite leaves an empty `share/modulelens/demo/node_modules/.vite-temp` directory, as it does in any project.
+
+## Building and checking an archive
+
+```sh
+pnpm install --frozen-lockfile
+pnpm package          # cargo build --release --locked, pnpm build:web, stage, archive, inventory, checksums
+pnpm smoke:package    # verify the archive as a user receives it
+```
+
+`pnpm smoke:package` checks the published checksum before extracting, extracts into a path with spaces and non-ASCII characters, and runs from an unrelated directory with a `PATH` that contains only Node (no Rust, pnpm or checkout). It covers `--version`, `--help`, schema JSON, real `explain` and `scan` on the bundled demo, the packaged UI with an authenticated live session, a read-only installation, and uninstall without residue in `HOME`.
+
+The demo's tool dependencies are copied from the lockfile-installed `node_modules` (`pnpm install --frozen-lockfile`), including the platform's native esbuild and Rollup packages; packaging never downloads. A version conflict in that closure fails the build instead of guessing a layout.
+
+## Choice of release tooling
+
+| Option                                                | Fit                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Small Node scripts + one manual workflow (chosen)** | The archive must carry a UI build, a Node adapter and a demo project with platform-specific `node_modules`; that staging is project-specific under any tool. Two scripts reuse the existing Node/pnpm/cargo toolchain, run identically locally and in CI, and keep publication behind an explicit owner input.                                                                                                                                 |
+| cargo-dist (`dist`)                                   | Strong for pure Rust binaries: archives, checksums, installers, npm wrappers and GitHub Releases. Here it would still need custom build steps for the UI and demo, generates and owns its release workflow (which would be the second source of truth beside the hash-checked engineering standard), and its shell/PowerShell installers are remote install scripts the issue rules out. Reconsider when npm launchers are actually published. |
+| release-plz                                           | Automates versioning, changelogs and crates.io publishing from conventional commits. No crates.io release is planned and versions are owner-chosen; it does not build binaries.                                                                                                                                                                                                                                                                |
+| GoReleaser                                            | Mature archive/checksum/SBOM pipeline, but Rust support goes through cargo-zigbuild and adds a Go-ecosystem tool and its configuration for two targets.                                                                                                                                                                                                                                                                                        |
+
+Provenance: GitHub artifact attestations are not available for private repositories on the current plan, so releases rely on SHA256 checksums plus the CycloneDX inventory. Add `actions/attest-build-provenance` to the package job once the repository is public or the plan supports it.
+
+## npm launcher (documented approach, not yet published)
+
+The esbuild/Biome pattern fits once npm distribution is wanted:
+
+- `modulelens`: a tiny launcher package whose `bin` script picks `@modulelens/cli-darwin-arm64` or `@modulelens/cli-linux-x64` with `require.resolve` and spawns its `bin/modulelens` with inherited stdio.
+- `@modulelens/cli-<platform>`: one package per release archive, with `os`/`cpu` fields, declared as `optionalDependencies` of the launcher so npm installs only the matching one.
+- No `postinstall` download: the binary ships inside the platform package, and its integrity is covered by npm's lockfile hashes.
+
+Name availability (checked 23 October 2026): `modulelens` on npm and crates.io and the `@modulelens` scope packages were unregistered. Availability is not ownership. The owner must create the npm scope/package (and, if wanted, the crate) before any release names them.
+
+## Release procedure (owner)
+
+1. Choose the version. Update `version` in `package.json` and `crates/modulelens/Cargo.toml` (they must match; packaging fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
+2. Merge that change through the normal PR gate.
+3. Tag the merge commit `v<version>` and push the tag.
+4. Run **Release archives (manual)** on the tag with `publish` unchecked first: inspect both artifacts' contents, inventories and smoke logs.
+5. Run it again with `publish` checked. The workflow re-verifies checksums and creates a **draft** release with all assets.
+6. Review the draft (assets, checksums, notes), then publish it.
+
+### Rollback
+
+- A draft can be deleted freely.
+- A published GitHub release with a defect: edit it back to a draft or delete it, and publish a fixed patch version. Never replace assets under an existing version or move a published tag; anyone who verified the old checksums would silently get different bytes.
+- npm, if used later: `npm deprecate modulelens@<version> "<reason>"`; `npm unpublish` only within npm's 72-hour window and only for an immediate safety problem.
+- crates.io, if used later: `cargo yank --version <version>` (prevents new lockfiles from selecting it; does not delete it).

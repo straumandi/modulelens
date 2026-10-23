@@ -65,11 +65,8 @@ fn error(code: StatusCode, message: impl ToString) -> Rejection {
 }
 
 pub async fn serve(root: PathBuf, trusted: bool, port: u16, no_browser: bool) -> Result<()> {
-    let dist = worker::workspace().join("apps/web/dist");
-    anyhow::ensure!(
-        dist.join("index.html").exists(),
-        "The browser UI is not built. Run `pnpm build:web`, then try again."
-    );
+    let assets = crate::assets::Assets::locate()?;
+    let dist = assets.web_ui()?.to_path_buf();
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     let host = listener.local_addr()?.to_string();
     let token = uuid::Uuid::new_v4().to_string();

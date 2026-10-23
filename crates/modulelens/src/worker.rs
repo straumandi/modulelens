@@ -1,23 +1,11 @@
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use std::{
-    path::{Path, PathBuf},
-    process::Stdio,
-    time::Duration,
-};
+use std::{path::Path, process::Stdio, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
 };
-
-pub fn workspace() -> PathBuf {
-    std::env::var_os("MODULELENS_ASSETS")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
-        .canonicalize()
-        .expect("ModuleLens assets directory must exist")
-}
 
 /// Worker protocol envelope. Exactly one of `data` or `error` is present.
 #[derive(Deserialize)]
@@ -46,7 +34,7 @@ async fn run(root: &Path, mut request: Value) -> Result<Value> {
     request["root"] = json!(root);
     let mut command = Command::new("node");
     command
-        .arg(workspace().join("packages/adapters/worker.mjs"))
+        .arg(crate::assets::Assets::locate()?.worker)
         .current_dir(root)
         .env_remove("NODE_OPTIONS")
         .stdin(Stdio::piped())

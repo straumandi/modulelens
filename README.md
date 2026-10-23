@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#getting-started">Get started</a> · <a href="#what-works-today">Current capabilities</a> · <a href="docs/DESIGN.md">Design</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-> **Source preview, not a packaged release.** The CLI, local API, browser inspector, and project site are implemented. Run from a checkout; there is no published npm package or downloadable release yet. The repository remains private during incubation. The owner chooses when to publish the repository and site.
+> **Preview, not yet released.** The CLI, local API, browser inspector, and project site are implemented, and self-contained archives for macOS arm64 and Linux x64 are built and smoke-tested in CI. No release, npm package or crate has been published yet. The repository remains private during incubation. The owner chooses when to publish the repository, releases and site.
 
 ## One import. Three contexts.
 
@@ -23,6 +23,20 @@ import { formatMoney } from '@/lib/money';
 Different targets are not automatically defects: declarations and runtime JavaScript from the same package are an expected case. Exclude Node when investigating browser-only code. Resolution does not prove successful loading or application execution.
 
 ## Getting started
+
+### From a release archive
+
+Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI, the resolver adapter and a demo project. They need only **Node.js 22.16+** on `PATH`, which runs your project's own TypeScript and Vite. Verify the checksum before extracting:
+
+```sh
+shasum -a 256 -c modulelens-<version>-aarch64-apple-darwin.SHA256SUMS
+tar -xzf modulelens-<version>-aarch64-apple-darwin.tar.gz
+./modulelens-<version>-aarch64-apple-darwin/bin/modulelens demo
+```
+
+Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
+
+### From a checkout
 
 Requires **Rust stable**, **Node 22.16+**, and **pnpm**. The current integration fixture is tested with Node 24.19, TypeScript 5.9, and Vite 7 on Linux x64. Other platform/version combinations need validation.
 
@@ -126,7 +140,7 @@ The first slice uses one Rust crate with separate model, worker, server, and CLI
 
 ## Deliberate limits
 
-Build/SSR/test-runner resolution, custom Node loaders/conditions, editor-observed state, computed dynamic imports, comprehensive duplicate-package diagnosis, automatic fixes, watch mode, persistent history, and native release packaging are not implemented. Vite configuration executes after trust; arbitrary plugins may have side effects. Only the declared fixture/version matrix has been verified.
+Build/SSR/test-runner resolution, custom Node loaders/conditions, editor-observed state, computed dynamic imports, comprehensive duplicate-package diagnosis, automatic fixes, watch mode, persistent history, Windows/Intel macOS builds and npm distribution are not implemented. Vite configuration executes after trust; arbitrary plugins may have side effects. Only the declared fixture/version matrix has been verified.
 
 There are existing tools in this area: [AreTheTypesWrong](https://github.com/arethetypeswrong/arethetypeswrong.github.io), TypeScript resolution traces, Node APIs, and Vite inspection. ModuleLens focuses on comparing the developer's application contexts with a short explanation and inspectable evidence.
 

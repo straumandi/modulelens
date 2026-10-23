@@ -265,19 +265,37 @@ async function viteResolve(root, importer, specifier, req) {
         'unsupported',
       );
     const { createServer } = await import(pathToFileURL(tool.entry).href);
-    server = await createServer({
+    const options = {
       root,
       server: { middlewareMode: true, watch: null, hmr: false },
       appType: 'custom',
       logLevel: 'silent',
       optimizeDeps: { noDiscovery: true, include: [] },
-    });
+    };
+    let loader = null;
+    try {
+      server = await createServer(options);
+    } catch (e) {
+      // Vite's default loader writes a bundled config to node_modules/.vite-temp. In a read-only
+      // project (for example an installed demo) retry with Vite's own native config loader.
+      if (!['EACCES', 'EPERM', 'EROFS'].includes(e?.code)) throw e;
+      server = await createServer({ ...options, configLoader: 'native' });
+      loader = e.code;
+    }
     const environment = server.environments?.client;
     if (!environment) throw new Error('The client environment API is unavailable.');
     const resolved = await environment.pluginContainer.resolveId(specifier, importer);
     const entries = [
       evidence('Environment', 'Vite client development'),
       evidence('API', 'client.pluginContainer.resolveId(specifier, importer)'),
+      ...(loader
+        ? [
+            evidence(
+              'Configuration loader',
+              `native import; the project is not writable for Vite's bundled config (${loader})`,
+            ),
+          ]
+        : []),
       evidence(
         'Configuration',
         server.config.configFile ? relative(root, server.config.configFile) : 'Vite defaults',
