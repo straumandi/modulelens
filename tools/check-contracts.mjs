@@ -64,7 +64,11 @@ const ajv = new Ajv2020({
   allErrors: false,
   unicode: false,
 });
-ajv.addFormat('uint32', true);
+// schemars annotates Rust numeric widths as formats. They are documentation only; ranges come
+// from the explicit minimum/maximum keywords.
+for (const width of ['int8', 'int16', 'int32', 'int64', 'uint', 'uint8', 'uint16', 'uint32'])
+  ajv.addFormat(width, true);
+for (const width of ['uint64', 'float', 'double']) ajv.addFormat(width, true);
 ajv.addSchema(withDiscriminators(report), 'report');
 ajv.addSchema(withDiscriminators(api), 'api');
 // Export name → schema reference → generated TypeScript type the validator narrows to.
