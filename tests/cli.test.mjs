@@ -244,3 +244,39 @@ test('doctor reports installed resolver capabilities without trust', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('doctor does not call malformed package-version metadata available', () => {
+  const dir = scratch();
+  try {
+    fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"metadata-fixture"}');
+    for (const name of ['typescript', 'vite']) {
+      const folder = path.join(dir, 'node_modules', name);
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(path.join(folder, 'index.js'), 'throw Error("must not execute");');
+      fs.writeFileSync(
+        path.join(folder, 'package.json'),
+        JSON.stringify({
+          name,
+          main: 'index.js',
+          ...(name === 'vite' ? { version: '7.3.7' } : {}),
+        }),
+      );
+    }
+    for (const version of [undefined, '', 42, 'unknown']) {
+      fs.writeFileSync(
+        path.join(dir, 'node_modules/typescript/package.json'),
+        JSON.stringify({ name: 'typescript', main: 'index.js', version }),
+      );
+      const result = cli(['doctor', dir, '--json']);
+      assert.equal(result.status, 2, result.stderr);
+      const tool = valid(validateCapabilities, JSON.parse(result.stdout)).tools.find(
+        (t) => t.context === 'typescript',
+      );
+      assert.equal(tool.status, 'unsupported');
+      assert.equal(tool.version, null);
+      assert.match(tool.detail, /valid version metadata/);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -92,16 +92,7 @@ pub fn write(path: &Path, report: &Report, force: bool) -> Result<()> {
             return fs::rename(&temporary, path);
         }
         // A hard link never replaces an existing file, unlike rename.
-        match fs::hard_link(&temporary, path) {
-            Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(e),
-            Err(_) => {
-                // Some filesystems lack hard links; create_new still refuses to overwrite.
-                let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
-                file.write_all(&text)?;
-                file.sync_all()
-            }
-            Ok(()) => Ok(()),
-        }
+        fs::hard_link(&temporary, path)
     })();
     let _ = fs::remove_file(&temporary);
     match result {
@@ -109,7 +100,7 @@ pub fn write(path: &Path, report: &Report, force: bool) -> Result<()> {
         Err(e) if e.kind() == ErrorKind::AlreadyExists => {
             bail!("{shown} already exists. Choose another name, or pass --force to replace it.")
         }
-        Err(e) => Err(e).with_context(|| format!("The report could not be saved to {shown}.")),
+        Err(e) => Err(e).with_context(|| format!("The report could not be saved atomically to {shown}. Choose a filesystem supporting hard links, or use --force to replace the selected destination.")),
     }
 }
 

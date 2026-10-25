@@ -399,6 +399,17 @@ function capabilities(req) {
   const tool = (name, supported, unsupported) => {
     try {
       const { pkg } = installed(req, name);
+      if (
+        typeof pkg.version !== 'string' ||
+        !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(pkg.version)
+      ) {
+        return {
+          context: name,
+          status: 'unsupported',
+          version: null,
+          detail: `The installed ${name} package has no valid version metadata. Reinstall it before analysis.`,
+        };
+      }
       return supported(pkg.version)
         ? { context: name, status: 'available', version: pkg.version, detail: 'Installed.' }
         : {

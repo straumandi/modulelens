@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { parseRecordedExamples } from '../../packages/contracts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const preview = (file: string) =>
@@ -475,3 +476,109 @@ test('setup reports clipboard failure and leaves the commands available', async 
     'cargo run -- demo',
   );
 });
+
+test('a saved report is usable without trusting the current live project', async ({ page }) => {
+  const server = await startServer(false);
+  const examples = parseRecordedExamples(
+    JSON.parse(await fs.readFile('packages/contracts/demo.json', 'utf8')),
+  );
+  let starts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/analyses')) starts++;
+  });
+  try {
+    await page.goto(server.url);
+    await expect(
+      page.getByRole('heading', { name: 'Your project, your permission.' }),
+    ).toBeVisible();
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'offline.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(examples.reports[0])),
+    });
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Saved report · offline evidence.' }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your project, your permission.' })).toHaveCount(
+      0,
+    );
+    await expect(page.locator('.resolver-card')).toHaveCount(
+      examples.reports[0].observations.length,
+    );
+    await expect(
+      page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+    ).toBeVisible();
+    expect(starts).toBe(0);
+  } finally {
+    server.close();
+  }
+});
+
+for (const delayed of ['imports', 'analysis'] as const) {
+  test(`saved report stops live work after a late ${delayed} response`, async ({ page }) => {
+    const server = await startServer(true);
+    const examples = parseRecordedExamples(
+      JSON.parse(await fs.readFile('packages/contracts/demo.json', 'utf8')),
+    );
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let seen!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      seen = resolve;
+    });
+    let starts = 0,
+      polls = 0,
+      cancellations = 0;
+    await page.route(/\/api\/analyses(?:\/[^/]+)?$/, async (route) => {
+      const method = route.request().method();
+      if (method === 'POST') {
+        starts++;
+        if (delayed === 'analysis') {
+          seen();
+          await held;
+        }
+        return route.fulfill({ json: { id: 'offline-race', status: 'resolving' } });
+      }
+      if (method === 'DELETE') {
+        cancellations++;
+        return route.fulfill({ json: { id: 'offline-race', status: 'cancelled' } });
+      }
+      polls++;
+      return route.fulfill({ json: { id: 'offline-race', status: 'resolving' } });
+    });
+    if (delayed === 'imports')
+      await page.route('**/api/imports', async (route) => {
+        seen();
+        await held;
+        await route.continue();
+      });
+    try {
+      await page.goto(server.url);
+      await requested;
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'offline.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(examples.reports[0])),
+      });
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Saved report · offline evidence.' }),
+      ).toBeVisible();
+      release();
+      if (delayed === 'analysis') await expect.poll(() => cancellations).toBe(1);
+      await page.waitForTimeout(800); // More than two polling intervals after the held response.
+      expect(starts).toBe(delayed === 'imports' ? 0 : 1);
+      expect(polls).toBe(0);
+      await expect(page.locator('.resolver-card')).toHaveCount(
+        examples.reports[0].observations.length,
+      );
+      await expect(
+        page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+      ).toBeVisible();
+    } finally {
+      release();
+      server.close();
+    }
+  });
+}

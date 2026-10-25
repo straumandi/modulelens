@@ -15,10 +15,23 @@
 - **`doctor` runs without `--trust`.** The worker's `capabilities` operation locates tools with `require.resolve` and reads their `package.json`; it does not import project modules or load Vite config. A test places a side-effecting `vite.config.mjs` and asserts it never ran.
 - **Exit code of `report` follows the saved finding.** One meaning for 0/1/2 across live and saved reports; an unreadable report is 2.
 - **No report schema change.** Mode is already recorded as observation evidence, and tool versions are per observation. Adding a saved-at or origin field would need a format version bump; a later change can make it if needed.
-- **No new dependencies.** Atomic no-clobber writes use `hard_link` from a temporary file, falling back to `create_new` on filesystems without hard links.
+- **No new dependencies.** Atomic no-clobber writes use `hard_link` from a temporary file, failing clearly on filesystems without hard links rather than exposing a partial destination.
 
 ## Risks and limits
 
 - Interrupting `explain` relies on the existing `kill_on_drop` worker cleanup; there is no dedicated SIGINT test here (lifecycle work is #7).
 - Node older than 22.16 is detected by the worker after Node starts; a runtime too old to parse the worker module fails with the existing protocol error instead.
 - Platform evidence is macOS arm64 locally; Linux x64 relies on CI.
+
+## Review follow-up — 25 October 2026
+
+Acceptance: opening offline evidence must not start/poll project work or require
+trust in an unrelated live project. Suspend live imports/start/poll and the trust
+screen while saved; cancel known jobs and late POST results using an epoch. Tests
+hold imports and analysis responses across file-open and open while untrusted.
+Doctor now refuses unidentifiable package versions. Atomic no-clobber save no
+longer falls back to writing partial JSON directly on unsupported filesystems;
+it fails with guidance. Existing privacy/strict import/overwrite tests remain.
+
+Verification: run pnpm check, pnpm check:ui and packaging/smoke against this branch;
+security remains a separate actual scanner result. No #7 lifecycle branch merged.

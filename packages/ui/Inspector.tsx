@@ -156,6 +156,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const [toast, setToast] = useState('');
   // A reopened report replaces the live or recorded view until it is closed.
   const [saved, setSaved] = useState<{ report: Report; name: string } | null>(null);
+  const savedMode = useRef(false);
+  const analysisEpoch = useRef(0);
+  const active = live && !saved;
+  const cancelAnalysis = (id: string) => {
+    void api(`/analyses/${id}`, parseAnalysisTask, { method: 'DELETE' }).catch((error: unknown) =>
+      setOpenError(error instanceof Error ? error : new Error(String(error))),
+    );
+  };
   const [openError, setOpenError] = useState<Error | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -163,13 +171,13 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const session = useQuery({
     queryKey: ['session'],
     queryFn: () => api('/session', parseSessionInfo),
-    enabled: live,
+    enabled: active,
     retry: false,
   });
   const importsQuery = useQuery({
     queryKey: ['imports'],
     queryFn: () => api('/imports', parseImportList),
-    enabled: live && session.data?.trusted === true,
+    enabled: active && session.data?.trusted === true,
     retry: false,
   });
   const trust = useMutation({
@@ -177,7 +185,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     onSuccess: () => session.refetch(),
   });
   const start = useMutation({
-    mutationFn: (item: ImportItem) =>
+    mutationFn: ({ item }: { item: ImportItem; epoch: number }) =>
       api('/analyses', parseAnalysisTask, {
         method: 'POST',
         body: JSON.stringify({
@@ -187,12 +195,15 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           mode: 'esm',
         }),
       }),
-    onSuccess: (data) => setTaskId(data.id),
+    onSuccess: (data, { epoch }) => {
+      if (savedMode.current || epoch !== analysisEpoch.current) cancelAnalysis(data.id);
+      else setTaskId(data.id);
+    },
   });
   const task = useQuery({
     queryKey: ['analysis', taskId],
     queryFn: () => api(`/analyses/${taskId}`, parseAnalysisTask),
-    enabled: live && !!taskId,
+    enabled: active && !!taskId,
     refetchInterval: (q) =>
       !q.state.error && (q.state.data?.status === 'resolving' || !q.state.data) ? 350 : false,
     retry: false,
@@ -204,14 +215,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     imports[0];
   const startAnalysis = start.mutate;
   useEffect(() => {
-    if (live && selected && session.data?.trusted) {
-      startAnalysis(selected);
+    if (active && selected && session.data?.trusted) {
+      startAnalysis({ item: selected, epoch: analysisEpoch.current });
     }
-  }, [live, selected, selectedContexts, session.data?.trusted, startAnalysis]);
+  }, [active, selected, selectedContexts, session.data?.trusted, startAnalysis]);
   const completedReport = task.data?.status === 'completed' ? task.data.report : null;
   useEffect(() => {
-    if (completedReport) setLastReport(completedReport);
-  }, [completedReport]);
+    if (!saved && completedReport) setLastReport(completedReport);
+  }, [completedReport, saved]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -310,6 +321,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     if (!file) return;
     try {
       const opened = await readReportFile(file);
+      savedMode.current = true;
+      analysisEpoch.current++;
+      if (taskId) cancelAnalysis(taskId);
+      setTaskId('');
       setSaved({ report: opened, name: file.name });
       setOpenError(null);
       setEvidenceContext(opened.observations[0]?.context ?? 'typescript');
@@ -320,6 +335,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     }
   };
   const closeSaved = () => {
+    savedMode.current = false;
     setSaved(null);
     setToast(live ? 'Saved report closed. Showing the local session.' : 'Saved report closed.');
   };
@@ -437,6 +453,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       aria-current={!saved && selected?.id === item.id ? 'true' : undefined}
                       onClick={() => {
                         // Choosing an import returns to the live or recorded view.
+                        savedMode.current = false;
                         setSaved(null);
                         setSelectedId(item.id);
                         setTaskId('');
@@ -472,7 +489,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               <br className="desktop-break" /> and the evidence behind each result.
             </p>
           </div>
-          {live && !session.data?.trusted && !error ? (
+          {active && !session.data?.trusted && !error ? (
             <div className="empty-state trust-state">
               <LockKeyhole size={34} />
               <Heading level={level(2)}>Your project, your permission.</Heading>
@@ -581,7 +598,9 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                               ? 'This is a recorded example. Run locally to re-query your tools.'
                               : undefined
                           }
-                          onClick={() => start.mutate(selected)}
+                          onClick={() =>
+                            start.mutate({ item: selected, epoch: analysisEpoch.current })
+                          }
                         >
                           {busy ? (
                             <LoaderCircle size={12} className="spin" />
