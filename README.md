@@ -26,7 +26,7 @@ Different targets are not automatically defects: declarations and runtime JavaSc
 
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI, the resolver adapter and a demo project. They need only **Node.js 22.16+** on `PATH`, which runs your project's own TypeScript and Vite. Verify the checksum before extracting:
+Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI, the resolver adapter and a demo project. They need only a [verified Node runtime](docs/RESOLVER_SUPPORT.md) on `PATH`, which runs your project's own TypeScript and Vite. Verify the checksum before extracting:
 
 ```sh
 shasum -a 256 -c modulelens-<version>-aarch64-apple-darwin.SHA256SUMS
@@ -38,7 +38,7 @@ Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md
 
 ### From a checkout
 
-Requires **Rust stable**, **Node 22.16+**, and **pnpm**. The current integration fixture is tested with Node 24.19, TypeScript 5.9, and Vite 7 on Linux x64. Other platform/version combinations need validation.
+Requires **Rust stable**, **Node 22.16+**, and **pnpm**. The exact resolver gates and observed platform/version matrix are in [resolver support](docs/RESOLVER_SUPPORT.md); unsupported versions return capability diagnostics. Source tooling still requires Node 22.16+; resolver runtimes are narrower.
 
 ```sh
 # From a checkout of this repository
@@ -94,7 +94,7 @@ The CLI respects `NO_COLOR`, omits ANSI styling when piped, and separates JSON o
 
 ## What works today
 
-- **Actual resolver APIs:** TypeScript compiler resolution, Vite 7 client environment, and native Node ESM/CommonJS resolution from the selected importer.
+- **Actual resolver APIs:** TypeScript compiler resolution, Vite 7.3.7 client environment, and native Node ESM/CommonJS resolution from the selected importer.
 - **Evidence-based explanations:** alias/runtime gaps, unresolved relevant contexts, expected declaration/runtime pairing, and partial analysis.
 - **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, and reviewed JSON export.
 - **Two coordinated themes:** dark violet and light cobalt, an original split-prism identity, and layouts designed for phones, tablets, and desktops.

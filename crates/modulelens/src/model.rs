@@ -310,6 +310,17 @@ pub fn explain(resolution: Resolution) -> Report {
         o.status == ResolverStatus::Resolved
             && o.evidence.iter().any(|e| e.kind == EvidenceKind::Mapping)
     });
+    fn package_id(o: &Observation) -> Option<&str> {
+        o.evidence
+            .iter()
+            .find(|e| e.label == "Package identity" && !e.value.is_empty())
+            .map(|e| e.value.as_str())
+    }
+    let same_instance = ts.and_then(package_id).is_some_and(|identity| {
+        obs.iter()
+            .filter(|o| o.status == ResolverStatus::Resolved)
+            .all(|o| package_id(o) == Some(identity))
+    });
     let finding = if node.is_some_and(|o| o.status == ResolverStatus::Unresolved) && mapped {
         Finding { rule_id: RuleId::AliasRuntimeGap, severity: Severity::Warning,title:"The alias stops before the runtime.".into(),description:"TypeScript found a path mapping. Direct Node resolution could not find this import in the selected runtime mode. A compiler path mapping alone does not configure Node.".into(),next_step:"If this code runs directly in Node, use a runtime-supported mapping or a valid emitted import path. If it is browser-only, exclude Node from this comparison.".into(),confidence: Confidence::Observed }
     } else if node.is_some_and(|o| o.status == ResolverStatus::Unresolved)
@@ -320,7 +331,14 @@ pub fn explain(resolution: Resolution) -> Report {
         Finding {rule_id: RuleId::PartialAnalysis,severity: Severity::Info,title:"Part of the picture is unavailable.".into(),description:"A selected tool is missing, unsupported, or could not complete. The remaining observations are preserved; an adapter failure is not a broken import.".into(),next_step:"Open the unavailable context for its diagnostic, or exclude it from the comparison.".into(),confidence: Confidence::Observed}
     } else if obs.iter().any(|o| o.status == ResolverStatus::Unresolved) {
         Finding {rule_id: RuleId::UnresolvedContext,severity: Severity::Warning,title:"A selected resolver found no target.".into(),description:"The recorded configuration did not resolve this import in every relevant context. The resolver evidence is the starting point for investigation.".into(),next_step:"Inspect the unresolved context and verify the importing file, configuration, and installed dependency.".into(),confidence: Confidence::Observed}
-    } else if ts.is_some_and(|o| o.target.as_ref().is_some_and(|p| p.ends_with(".d.ts")))
+    } else if same_instance
+        && ts.is_some_and(|o| {
+            o.target.as_ref().is_some_and(|p| {
+                [".d.ts", ".d.mts", ".d.cts"]
+                    .iter()
+                    .any(|suffix| p.ends_with(suffix))
+            })
+        })
         && obs
             .iter()
             .filter(|o| o.status == ResolverStatus::Resolved)
@@ -367,7 +385,11 @@ mod tests {
             status,
             target: Some(target.into()),
             package_name: Some(package.into()),
-            evidence: vec![],
+            evidence: vec![Evidence {
+                label: "Package identity".into(),
+                value: format!("node_modules/{package}/package.json @ 1.0.0"),
+                kind: EvidenceKind::Observation,
+            }],
         }
     }
     fn res(observations: Vec<Observation>) -> Resolution {
@@ -392,6 +414,26 @@ mod tests {
             obs(Context::Node, ResolverStatus::Resolved, "index.mjs", "kit"),
         ]));
         assert_eq!(r.finding.rule_id, RuleId::ExpectedTypeRuntimePair);
+    }
+    #[test]
+    fn duplicate_package_names_do_not_prove_the_same_instance() {
+        let mut a = obs(
+            Context::Typescript,
+            ResolverStatus::Resolved,
+            "a/index.d.ts",
+            "kit",
+        );
+        let b = obs(
+            Context::Node,
+            ResolverStatus::Resolved,
+            "b/index.mjs",
+            "kit",
+        );
+        a.evidence[0].value = "a/package.json @ 1.0.0".into();
+        assert_eq!(
+            explain(res(vec![a, b])).finding.rule_id,
+            RuleId::ResolvedContexts
+        );
     }
     #[test]
     fn missing_package_identity_does_not_prove_a_pair() {
