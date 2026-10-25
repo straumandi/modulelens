@@ -772,7 +772,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   </p>
                 </div>
               )}
-              {currentTask?.status === 'cancelled' && (
+              {active && currentTask?.status === 'cancelled' && (
                 <p className="muted" role="status" style={{ fontSize: 'var(--text-meta)' }}>
                   Analysis cancelled. You can re-run when ready.
                 </p>
