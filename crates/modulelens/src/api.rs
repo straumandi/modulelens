@@ -1,7 +1,10 @@
 //! Payloads that cross the local HTTP API, the worker protocol and the recorded example.
 //! Their JSON Schema (`modulelens schema --contract api`) is the source for the browser
 //! types and runtime validators in packages/contracts.
-use crate::model::{NAME_MAX, PATH_MAX, Report, SPECIFIER_MAX, utf16_len};
+use crate::model::{
+    Context, NAME_MAX, OBSERVATIONS_MAX, PATH_MAX, Report, SPECIFIER_MAX, TEXT_MAX, VERSION_MAX,
+    truncate, utf16_len,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -34,11 +37,33 @@ pub struct ImportItem {
 }
 /// Bounded literal-import discovery. `limited` means the scan stopped at its file budget.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImportList {
+    #[serde(default)]
+    #[schemars(length(max = 64))]
+    pub skipped: Vec<SkippedImport>,
+    #[serde(default)]
+    #[schemars(range(max = u32::MAX))]
+    pub skipped_count: u32,
     #[schemars(length(max = IMPORTS_MAX))]
     pub imports: Vec<ImportItem>,
     pub limited: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SkippedImport {
+    #[schemars(length(max = PATH_MAX))]
+    pub importer: String,
+    pub line: u32,
+    pub reason: SkipReason,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum SkipReason {
+    Computed,
+    Unsupported,
+    Oversized,
+    Syntax,
 }
 pub const IMPORT_ID_MAX: usize = 8192;
 pub const IMPORTS_MAX: usize = 1000;
@@ -46,6 +71,9 @@ impl ImportList {
     /// Drops imports the contract cannot carry (for example a 10 000-character literal)
     /// and reports the list as limited instead of failing the whole scan.
     pub fn bounded(mut self) -> Self {
+        self.skipped.truncate(64);
+        self.skipped
+            .retain(|item| utf16_len(&item.importer) <= PATH_MAX);
         let before = self.imports.len();
         self.imports.retain(|i| {
             utf16_len(&i.id) <= IMPORT_ID_MAX
@@ -61,6 +89,10 @@ impl ImportList {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "lowercase", deny_unknown_fields)]
 pub enum AnalysisTask {
+    Queued {
+        #[schemars(length(max = 64))]
+        id: String,
+    },
     Resolving {
         #[schemars(length(max = 64))]
         id: String,
@@ -100,6 +132,53 @@ pub struct RecordedExamples {
     #[schemars(length(max = 1000))]
     pub reports: Vec<Report>,
 }
+/// Whether a resolver context can run for a project, as reported by the worker without
+/// executing project tooling: tools are located by module resolution and their package.json.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ToolStatus {
+    Available,
+    Missing,
+    Unsupported,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ToolCapability {
+    pub context: Context,
+    pub status: ToolStatus,
+    #[schemars(length(max = VERSION_MAX))]
+    pub version: Option<String>,
+    #[schemars(length(max = TEXT_MAX))]
+    pub detail: String,
+}
+/// First-use diagnostics for one project (`modulelens doctor`).
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Capabilities {
+    #[schemars(length(max = VERSION_MAX))]
+    pub node_minimum: String,
+    #[schemars(length(max = OBSERVATIONS_MAX))]
+    pub tools: Vec<ToolCapability>,
+}
+impl Capabilities {
+    pub fn bounded(mut self) -> anyhow::Result<Self> {
+        anyhow::ensure!(
+            self.tools.len() <= OBSERVATIONS_MAX,
+            "The resolver reported more contexts than ModuleLens supports."
+        );
+        truncate(&mut self.node_minimum, VERSION_MAX);
+        for tool in &mut self.tools {
+            if let Some(version) = &mut tool.version {
+                truncate(version, VERSION_MAX);
+            }
+            truncate(&mut tool.detail, TEXT_MAX);
+        }
+        Ok(self)
+    }
+    pub fn complete(&self) -> bool {
+        self.tools.iter().all(|t| t.status == ToolStatus::Available)
+    }
+}
 /// Schema root that names every API payload so generators emit each one.
 #[allow(dead_code)]
 #[derive(JsonSchema)]
@@ -111,6 +190,7 @@ pub struct ApiContract {
     pub analysis: AnalysisTask,
     pub error: ApiError,
     pub recorded_examples: RecordedExamples,
+    pub capabilities: Capabilities,
 }
 
 #[cfg(test)]
@@ -124,6 +204,17 @@ mod tests {
         assert!(serde_json::from_value::<AnalysisTask>(unknown).is_err());
         let extra = serde_json::json!({"status":"resolving","id":"a","report":null});
         assert!(serde_json::from_value::<AnalysisTask>(extra).is_err());
+    }
+    #[test]
+    fn capabilities_are_strict_and_complete_only_when_every_tool_runs() {
+        let value = serde_json::json!({"nodeMinimum":"22.16.0","tools":[
+            {"context":"typescript","status":"available","version":"5.9.3","detail":"ok"},
+            {"context":"vite","status":"missing","version":null,"detail":"Install vite"}]});
+        let caps: Capabilities = serde_json::from_value(value.clone()).unwrap();
+        assert!(!caps.bounded().unwrap().complete());
+        let mut unknown = value;
+        unknown["tools"][0]["status"] = "maybe".into();
+        assert!(serde_json::from_value::<Capabilities>(unknown).is_err());
     }
     #[test]
     fn scan_output_rejects_unexpected_fields() {
@@ -141,6 +232,8 @@ mod tests {
             line: 1,
         };
         let list = ImportList {
+            skipped: vec![],
+            skipped_count: 0,
             imports: vec![item("ok".into()), item("x".repeat(SPECIFIER_MAX + 1))],
             limited: false,
         }
@@ -148,6 +241,8 @@ mod tests {
         assert_eq!(list.imports.len(), 1);
         assert!(list.limited);
         let full = ImportList {
+            skipped: vec![],
+            skipped_count: 0,
             imports: (0..IMPORTS_MAX + 5).map(|i| item(i.to_string())).collect(),
             limited: false,
         }

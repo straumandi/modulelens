@@ -12,12 +12,13 @@ The application, release packaging and generated contracts are on `main`. No rel
 - Light cobalt and dark violet themes, responsive layouts, shared components, and a matching static project site with a visibly recorded explorer.
 - Six example imports and 42 recorded scope combinations generated through the real adapters and Rust engine.
 - Source setup documentation, contribution guidance, CI checks, and a manual-only Pages workflow.
+- CLI `doctor`, `explain --output` and offline `report` reopening; the inspector reopens saved reports as visibly offline evidence.
 - Release archives for macOS arm64 and Linux x64 (binary, UI, adapter, demo with installed tools, CycloneDX inventory, checksums), a packaged smoke test in CI, and an owner-triggered draft-release workflow. See [releasing](RELEASING.md).
 
 ## Verified locally
 
-- `pnpm check` (Rust unit tests, real-adapter tests, API and trust integration tests, generated-contract checks) and `pnpm check:ui` pass in CI on `ubuntu-24.04` and locally on macOS arm64.
-- Playwright journeys cover recorded interactions and export, both themes, mobile, a live trust-gated session, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
+- `pnpm check` (Rust unit tests, real-adapter tests including the native resolver corpus, API and trust integration tests, CLI acceptance tests for option validation, saved-report round trips and `doctor`, generated-contract checks) and `pnpm check:ui` pass in CI on `ubuntu-24.04` and locally on macOS arm64.
+- Playwright journeys cover recorded interactions and export, both themes, mobile, a live trust-gated session, saved-report reopening, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
 - Rust formatting and clippy, TypeScript checks, frontend formatting, and both production builds.
 - Fixture matrix: TypeScript 5.9.3 and Vite 7.3.7, on Linux x64 (CI, Node 24) and macOS arm64 (local, Node 22.21). See [compatibility](COMPATIBILITY.md).
 

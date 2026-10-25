@@ -202,6 +202,44 @@ pub fn check_request(
     Ok(())
 }
 
+/// Chooses the resolution mode for one CLI request. An explicit mode that contradicts the
+/// importer's extension, or that no selected context uses, is rejected instead of ignored.
+pub fn check_mode(
+    importer: &str,
+    mode: Option<Mode>,
+    contexts: &[Context],
+) -> Result<Mode, &'static str> {
+    let extension = importer.rsplit_once('.').map_or("", |(_, e)| e);
+    let fixed = match extension {
+        "mjs" | "mts" => Some(Mode::Esm),
+        "cjs" | "cts" => Some(Mode::Cjs),
+        _ => None,
+    };
+    match (mode, fixed) {
+        (Some(Mode::Cjs), Some(Mode::Esm)) => {
+            return Err(
+                "--mode cjs conflicts with an .mjs or .mts importer. Node always loads those files as ES modules; remove --mode.",
+            );
+        }
+        (Some(Mode::Esm), Some(Mode::Cjs)) => {
+            return Err(
+                "--mode esm conflicts with a .cjs or .cts importer. Node always loads those files as CommonJS; remove --mode.",
+            );
+        }
+        _ => {}
+    }
+    if mode.is_some()
+        && !contexts
+            .iter()
+            .any(|c| matches!(c, Context::Typescript | Context::Node))
+    {
+        return Err(
+            "--mode applies to TypeScript and Node resolution only. Vite client resolution has no CommonJS mode; remove --mode or add a context.",
+        );
+    }
+    Ok(mode.or(fixed).unwrap_or_default())
+}
+
 /// UTF-16 length, the unit the generated browser validators measure.
 pub fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
@@ -285,7 +323,7 @@ pub struct Finding {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Report {
     pub schema_version: ReportVersion,
-    #[schemars(length(max = 128))]
+    #[schemars(length(max = REPORT_ID_MAX))]
     pub id: String,
     #[schemars(length(max = NAME_MAX))]
     pub project_name: String,
@@ -310,6 +348,17 @@ pub fn explain(resolution: Resolution) -> Report {
         o.status == ResolverStatus::Resolved
             && o.evidence.iter().any(|e| e.kind == EvidenceKind::Mapping)
     });
+    fn package_id(o: &Observation) -> Option<&str> {
+        o.evidence
+            .iter()
+            .find(|e| e.label == "Package identity" && !e.value.is_empty())
+            .map(|e| e.value.as_str())
+    }
+    let same_instance = ts.and_then(package_id).is_some_and(|identity| {
+        obs.iter()
+            .filter(|o| o.status == ResolverStatus::Resolved)
+            .all(|o| package_id(o) == Some(identity))
+    });
     let finding = if node.is_some_and(|o| o.status == ResolverStatus::Unresolved) && mapped {
         Finding { rule_id: RuleId::AliasRuntimeGap, severity: Severity::Warning,title:"The alias stops before the runtime.".into(),description:"TypeScript found a path mapping. Direct Node resolution could not find this import in the selected runtime mode. A compiler path mapping alone does not configure Node.".into(),next_step:"If this code runs directly in Node, use a runtime-supported mapping or a valid emitted import path. If it is browser-only, exclude Node from this comparison.".into(),confidence: Confidence::Observed }
     } else if node.is_some_and(|o| o.status == ResolverStatus::Unresolved)
@@ -320,7 +369,14 @@ pub fn explain(resolution: Resolution) -> Report {
         Finding {rule_id: RuleId::PartialAnalysis,severity: Severity::Info,title:"Part of the picture is unavailable.".into(),description:"A selected tool is missing, unsupported, or could not complete. The remaining observations are preserved; an adapter failure is not a broken import.".into(),next_step:"Open the unavailable context for its diagnostic, or exclude it from the comparison.".into(),confidence: Confidence::Observed}
     } else if obs.iter().any(|o| o.status == ResolverStatus::Unresolved) {
         Finding {rule_id: RuleId::UnresolvedContext,severity: Severity::Warning,title:"A selected resolver found no target.".into(),description:"The recorded configuration did not resolve this import in every relevant context. The resolver evidence is the starting point for investigation.".into(),next_step:"Inspect the unresolved context and verify the importing file, configuration, and installed dependency.".into(),confidence: Confidence::Observed}
-    } else if ts.is_some_and(|o| o.target.as_ref().is_some_and(|p| p.ends_with(".d.ts")))
+    } else if same_instance
+        && ts.is_some_and(|o| {
+            o.target.as_ref().is_some_and(|p| {
+                [".d.ts", ".d.mts", ".d.cts"]
+                    .iter()
+                    .any(|suffix| p.ends_with(suffix))
+            })
+        })
         && obs
             .iter()
             .filter(|o| o.status == ResolverStatus::Resolved)
@@ -349,12 +405,91 @@ pub fn explain(resolution: Resolution) -> Report {
     }
 }
 
-pub fn shareable(mut report: Report) -> Report {
-    report.source.clear();
-    for obs in &mut report.observations {
-        obs.evidence.retain(|e| e.kind != EvidenceKind::Trace);
+/// What a shared report keeps. Source excerpts and compiler traces are opt-in.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sharing {
+    pub source: bool,
+    pub trace: bool,
+}
+pub fn shareable(mut report: Report, sharing: Sharing) -> Report {
+    if !sharing.source {
+        report.source.clear();
+    }
+    if !sharing.trace {
+        for obs in &mut report.observations {
+            obs.evidence.retain(|e| e.kind != EvidenceKind::Trace);
+        }
     }
     report
+}
+
+/// CLI exit code for a report: 0 no actionable warning, 1 a rule found a warning,
+/// 2 a selected tool was unavailable. Live and saved reports use the same meaning.
+pub fn exit_code(report: &Report) -> u8 {
+    if report.observations.iter().any(|o| o.status.unavailable()) {
+        2
+    } else if report.finding.severity == Severity::Warning {
+        1
+    } else {
+        0
+    }
+}
+
+/// Upper bound for a report id, as in the schema.
+pub const REPORT_ID_MAX: usize = 128;
+impl Report {
+    /// Checks a report from outside this process (a saved file) against the contract bounds.
+    /// Unlike `Resolution::bounded` nothing is shortened: saved evidence is shown as recorded
+    /// or rejected.
+    pub fn check_bounds(&self) -> anyhow::Result<()> {
+        let fits = |field: &str, value: &str, max: usize| {
+            anyhow::ensure!(
+                utf16_len(value) <= max,
+                "Its {field} is longer than the {max} characters a report may contain."
+            );
+            Ok(())
+        };
+        fits("id", &self.id, REPORT_ID_MAX)?;
+        fits("project name", &self.project_name, NAME_MAX)?;
+        fits("importer path", &self.importer, PATH_MAX)?;
+        fits("import specifier", &self.specifier, SPECIFIER_MAX)?;
+        anyhow::ensure!(
+            self.source.len() <= SOURCE_LINES_MAX,
+            "Its source excerpt has more than {SOURCE_LINES_MAX} lines."
+        );
+        for line in &self.source {
+            fits("source line", &line.text, TEXT_MAX)?;
+        }
+        anyhow::ensure!(
+            self.observations.len() <= OBSERVATIONS_MAX,
+            "It has more than {OBSERVATIONS_MAX} observations."
+        );
+        for (i, o) in self.observations.iter().enumerate() {
+            anyhow::ensure!(
+                !self.observations[..i]
+                    .iter()
+                    .any(|p| p.context == o.context),
+                "It contains the {} context twice.",
+                o.context.as_str()
+            );
+            fits("tool version", &o.version, VERSION_MAX)?;
+            if let Some(target) = &o.target {
+                fits("target path", target, PATH_MAX)?;
+            }
+            if let Some(name) = &o.package_name {
+                fits("package name", name, NAME_MAX)?;
+            }
+            anyhow::ensure!(
+                o.evidence.len() <= EVIDENCE_MAX,
+                "An observation has more than {EVIDENCE_MAX} evidence items."
+            );
+            for e in &o.evidence {
+                fits("evidence label", &e.label, LABEL_MAX)?;
+                fits("evidence value", &e.value, TEXT_MAX)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -367,7 +502,11 @@ mod tests {
             status,
             target: Some(target.into()),
             package_name: Some(package.into()),
-            evidence: vec![],
+            evidence: vec![Evidence {
+                label: "Package identity".into(),
+                value: format!("node_modules/{package}/package.json @ 1.0.0"),
+                kind: EvidenceKind::Observation,
+            }],
         }
     }
     fn res(observations: Vec<Observation>) -> Resolution {
@@ -392,6 +531,26 @@ mod tests {
             obs(Context::Node, ResolverStatus::Resolved, "index.mjs", "kit"),
         ]));
         assert_eq!(r.finding.rule_id, RuleId::ExpectedTypeRuntimePair);
+    }
+    #[test]
+    fn duplicate_package_names_do_not_prove_the_same_instance() {
+        let mut a = obs(
+            Context::Typescript,
+            ResolverStatus::Resolved,
+            "a/index.d.ts",
+            "kit",
+        );
+        let b = obs(
+            Context::Node,
+            ResolverStatus::Resolved,
+            "b/index.mjs",
+            "kit",
+        );
+        a.evidence[0].value = "a/package.json @ 1.0.0".into();
+        assert_eq!(
+            explain(res(vec![a, b])).finding.rule_id,
+            RuleId::ResolvedContexts
+        );
     }
     #[test]
     fn missing_package_identity_does_not_prove_a_pair() {
@@ -554,6 +713,92 @@ mod tests {
             let r = r.bounded().unwrap();
             assert_within_contract(&r);
         }
+    }
+    #[test]
+    fn saved_reports_outside_the_bounds_are_rejected_not_shortened() {
+        let report: Report = serde_json::from_value(report_json()).unwrap();
+        assert!(report.check_bounds().is_ok());
+        let mut long = report.clone();
+        long.observations[0].evidence = vec![evidence("x".repeat(TEXT_MAX + 1))];
+        let error = long.check_bounds().unwrap_err().to_string();
+        assert!(
+            error.contains("evidence value is longer than the 16384"),
+            "{error}"
+        );
+        let mut many = report.clone();
+        many.source = (0..=SOURCE_LINES_MAX as u32)
+            .map(|line| SourceLine {
+                line,
+                text: String::new(),
+            })
+            .collect();
+        assert!(many.check_bounds().is_err());
+        let mut twice = report.clone();
+        twice.observations.push(twice.observations[0].clone());
+        let error = twice.check_bounds().unwrap_err().to_string();
+        assert!(error.contains("node context twice"), "{error}");
+        let mut id = report;
+        id.id = "x".repeat(REPORT_ID_MAX + 1);
+        assert!(id.check_bounds().is_err());
+    }
+    #[test]
+    fn sharing_keeps_source_and_trace_only_on_request() {
+        let mut o = obs(Context::Typescript, ResolverStatus::Resolved, "a.ts", "a");
+        o.evidence = vec![evidence("trace".into())];
+        let mut r = res(vec![o]);
+        r.source = vec![SourceLine {
+            line: 1,
+            text: "secret".into(),
+        }];
+        let report = explain(r);
+        let hidden = shareable(report.clone(), Sharing::default());
+        assert!(hidden.source.is_empty() && hidden.observations[0].evidence.is_empty());
+        let shown = shareable(
+            report,
+            Sharing {
+                source: true,
+                trace: true,
+            },
+        );
+        assert_eq!(shown.source.len(), 1);
+        assert_eq!(shown.observations[0].evidence.len(), 1);
+    }
+    #[test]
+    fn exit_codes_follow_the_documented_meanings() {
+        let ok = explain(res(vec![obs(
+            Context::Node,
+            ResolverStatus::Resolved,
+            "a.js",
+            "a",
+        )]));
+        assert_eq!(exit_code(&ok), 0);
+        let warning = explain(res(vec![
+            obs(Context::Vite, ResolverStatus::Resolved, "a.js", "a"),
+            obs(Context::Node, ResolverStatus::Unresolved, "", ""),
+        ]));
+        assert_eq!(exit_code(&warning), 1);
+        let unavailable = explain(res(vec![obs(
+            Context::Vite,
+            ResolverStatus::Unsupported,
+            "",
+            "",
+        )]));
+        assert_eq!(exit_code(&unavailable), 2);
+    }
+    #[test]
+    fn mode_conflicts_are_rejected_and_extensions_choose_the_default() {
+        use Context::*;
+        assert_eq!(check_mode("a.ts", None, &[Node]), Ok(Mode::Esm));
+        assert_eq!(check_mode("a.cts", None, &[Node]), Ok(Mode::Cjs));
+        assert_eq!(check_mode("a.ts", Some(Mode::Cjs), &[Node]), Ok(Mode::Cjs));
+        assert_eq!(
+            check_mode("a.mjs", Some(Mode::Esm), &[Typescript]),
+            Ok(Mode::Esm)
+        );
+        assert!(check_mode("a.mjs", Some(Mode::Cjs), &[Node]).is_err());
+        assert!(check_mode("a.cjs", Some(Mode::Esm), &[Node]).is_err());
+        assert!(check_mode("a.ts", Some(Mode::Cjs), &[Vite]).is_err());
+        assert_eq!(check_mode("a.ts", None, &[Vite]), Ok(Mode::Esm));
     }
     #[test]
     fn requests_are_validated_once_for_cli_and_api() {

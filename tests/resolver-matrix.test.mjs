@@ -1,0 +1,263 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { handle, capability } from '../packages/adapters/worker.mjs';
+const workspace = fileURLToPath(new URL('..', import.meta.url));
+const demo = path.join(workspace, 'fixtures/demo');
+function fixture() {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens matrix ü ')));
+  const put = (name, content) => {
+    fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, name),
+      typeof content === 'string' ? content : JSON.stringify(content),
+    );
+  };
+  put('package.json', { name: 'matrix-app', version: '1.0.0', type: 'module' });
+  put('src/main.ts', "import 'conditional';\n");
+  put('src/main.cjs', "require('conditional');\n");
+  put('tsconfig.json', {
+    compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext', target: 'ES2022' },
+  });
+  for (const name of ['typescript', 'vite']) {
+    fs.mkdirSync(path.join(root, 'node_modules'), { recursive: true });
+    fs.symlinkSync(
+      fs.realpathSync(path.join(demo, 'node_modules', name)),
+      path.join(root, 'node_modules', name),
+    );
+  }
+  const ask = (specifier, contexts = ['typescript', 'vite', 'node'], extra = {}) =>
+    handle({ root, importer: 'src/main.ts', specifier, contexts, ...extra });
+  return { root, put, ask, close: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+test('exact capability matrix rejects unverified tools/modes before executing them', async () => {
+  assert.match(capability('typescript', '6.0.0'), /Unsupported typescript/);
+  assert.match(capability('vite', '7.3.8'), /Unsupported vite/);
+  assert.match(capability('vite', '7.3.7', 'cjs'), /ESM mode only/);
+  const f = fixture();
+  try {
+    fs.unlinkSync(path.join(f.root, 'node_modules/typescript'));
+    f.put('node_modules/typescript/package.json', {
+      name: 'typescript',
+      version: '6.0.0',
+      main: 'index.cjs',
+    });
+    f.put('node_modules/typescript/index.cjs', "throw new Error('UNSUPPORTED TOOL EXECUTED');");
+    const r = await f.ask('conditional', ['typescript']);
+    assert.equal(r.observations[0].status, 'unsupported');
+    assert.match(r.observations[0].evidence[0].value, /6.0.0/);
+    await assert.rejects(
+      () => handle({ root: f.root, operation: 'scan' }),
+      /Unsupported typescript/,
+    );
+  } finally {
+    f.close();
+  }
+});
+test('native conditional exports, blocked subpaths and declaration/runtime identity', async () => {
+  const f = fixture();
+  try {
+    f.put('node_modules/conditional/package.json', {
+      name: 'conditional',
+      version: '1.2.3',
+      type: 'module',
+      exports: {
+        '.': {
+          types: './index.d.ts',
+          browser: './browser.mjs',
+          import: './index.mjs',
+          require: './index.cjs',
+        },
+        './blocked': null,
+      },
+    });
+    for (const file of ['index.d.ts', 'index.mjs', 'index.cjs', 'browser.mjs'])
+      f.put(
+        'node_modules/conditional/' + file,
+        file.endsWith('.d.ts')
+          ? 'export declare const value: number;'
+          : "throw new Error('APPLICATION ENTRY EXECUTED');",
+      );
+    const esm = await f.ask('conditional');
+    assert.ok(
+      esm.observations.every((o) => o.status === 'resolved'),
+      JSON.stringify(esm),
+    );
+    assert.match(esm.observations[0].target, /index\.d\.ts$/);
+    assert.match(esm.observations[1].target, /browser\.mjs$/);
+    assert.match(esm.observations[2].target, /index\.mjs$/);
+    const identities = esm.observations.map(
+      (o) => o.evidence.find((e) => e.label === 'Package identity')?.value,
+    );
+    assert.ok(identities[0] && identities.every((id) => id === identities[0]));
+    const cjs = await f.ask('conditional', ['node'], { importer: 'src/main.cjs', mode: 'cjs' });
+    assert.equal(
+      cjs.observations[0].target,
+      path.relative(
+        f.root,
+        createRequire(path.join(f.root, 'src/main.cjs')).resolve('conditional'),
+      ),
+    );
+    const blocked = await f.ask('conditional/blocked', ['typescript', 'node']);
+    assert.ok(blocked.observations.every((o) => o.status === 'unresolved'));
+  } finally {
+    f.close();
+  }
+});
+test('nested importers resolve duplicate packages and symlinked workspace instances without execution', async () => {
+  const f = fixture();
+  try {
+    for (const [prefix, version] of [
+      ['', '1.0.0'],
+      ['packages/child/', '2.0.0'],
+    ]) {
+      f.put(prefix + 'src/importer.cjs', "require('duplicate');");
+      f.put(prefix + 'node_modules/duplicate/package.json', {
+        name: 'duplicate',
+        version,
+        main: 'index.cjs',
+      });
+      f.put(prefix + 'node_modules/duplicate/index.cjs', "throw new Error('DO NOT EXECUTE');");
+    }
+    const a = (await f.ask('duplicate', ['node'], { importer: 'src/importer.cjs', mode: 'cjs' }))
+      .observations[0];
+    const b = (
+      await f.ask('duplicate', ['node'], {
+        importer: 'packages/child/src/importer.cjs',
+        mode: 'cjs',
+      })
+    ).observations[0];
+    assert.notEqual(a.target, b.target);
+    assert.notEqual(
+      a.evidence.find((e) => e.label === 'Package identity').value,
+      b.evidence.find((e) => e.label === 'Package identity').value,
+    );
+    f.put('packages/linked/package.json', { name: 'linked', version: '1.0.0', main: 'index.cjs' });
+    f.put('packages/linked/index.cjs', "throw new Error('DO NOT EXECUTE');");
+    fs.symlinkSync(path.join(f.root, 'packages/linked'), path.join(f.root, 'node_modules/linked'));
+    const linked = (await f.ask('linked', ['node'], { mode: 'cjs' })).observations[0];
+    assert.equal(linked.target, 'packages/linked/index.cjs');
+    assert.match(
+      linked.evidence.find((e) => e.label === 'Package identity').value,
+      /^packages\/linked\/package.json/,
+    );
+  } finally {
+    f.close();
+  }
+});
+test('Vite virtual/external IDs and plugin/config failures preserve actual capabilities', async () => {
+  const f = fixture();
+  try {
+    f.put(
+      'vite.config.mjs',
+      "export default {plugins:[{name:'matrix',resolveId(id){if(id==='virtual:demo')return '\\0virtual:demo';if(id==='external:demo')return {id:'https://example.invalid/demo.mjs',external:true};if(id==='plugin:failure')throw new Error('Deliberate resolver failure');}}]};",
+    );
+    const virtual = (await f.ask('virtual:demo', ['vite'])).observations[0];
+    assert.equal(virtual.status, 'resolved');
+    assert.equal(virtual.target, 'virtual:virtual:demo');
+    assert.ok(virtual.evidence.some((e) => e.value.includes('Virtual ID')));
+    const external = (await f.ask('external:demo', ['vite'])).observations[0];
+    assert.equal(external.target, 'https://example.invalid/demo.mjs');
+    assert.ok(external.evidence.some((e) => e.value.includes('External')));
+    assert.equal((await f.ask('plugin:failure', ['vite'])).observations[0].status, 'failed');
+    f.put('vite.config.mjs', "throw new Error('Deliberate config failure');");
+    assert.equal((await f.ask('absent', ['vite'])).observations[0].status, 'failed');
+    assert.ok(
+      (await f.ask('definitely-missing-dependency', ['typescript', 'node'])).observations.every(
+        (o) => o.status === 'unresolved',
+      ),
+    );
+  } finally {
+    f.close();
+  }
+});
+test('scan covers supported literal forms, reports computed/skipped imports and every truncation budget', async () => {
+  const f = fixture();
+  try {
+    f.put(
+      'src/forms.cts',
+      "import x = require('equals');\nexport * from 'reexport';\nconst a = import('dynamic'); const b = require(`template`);\nconst c = import(variable); require.resolve('not-executed');\ntype T = import('literal-type').Value;\n",
+    );
+    f.put('generated/ignored.ts', "import 'generated';");
+    f.put('src/types.d.mts', "import 'declaration';");
+    const scan = await handle({ root: f.root, operation: 'scan' });
+    assert.deepEqual(
+      scan.imports.map((i) => i.specifier).sort(),
+      [
+        'conditional',
+        'conditional',
+        'dynamic',
+        'equals',
+        'reexport',
+        'template',
+        'literal-type',
+      ].sort(),
+    );
+    assert.equal(scan.skippedCount, 2);
+    assert.deepEqual(scan.skipped.map((s) => s.reason).sort(), ['computed', 'unsupported']);
+    f.put('src/many.ts', Array.from({ length: 1001 }, (_, n) => `import 'item-${n}';`).join('\n'));
+    const capped = await handle({ root: f.root, operation: 'scan' });
+    assert.equal(capped.imports.length, 1000);
+    assert.equal(capped.limited, true);
+    f.put('a/b/c/d/e/f/g/h/i/j/k/l/deep.ts', "import 'too-deep';");
+    const deep = await handle({ root: f.root, operation: 'scan' });
+    assert.equal(deep.limited, true);
+    assert.ok(!deep.imports.some((i) => i.specifier === 'too-deep'));
+  } finally {
+    f.close();
+  }
+});
+test('extended configuration cannot read outside the authorized project root', async () => {
+  const f = fixture();
+  const outer = fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-config-'));
+  try {
+    fs.writeFileSync(
+      path.join(outer, 'tsconfig.json'),
+      '{"compilerOptions":{"moduleResolution":"NodeNext"}}',
+    );
+    f.put('tsconfig.json', { extends: path.join(outer, 'tsconfig.json') });
+    const result = (await f.ask('missing', ['typescript'])).observations[0];
+    assert.equal(result.status, 'failed');
+    assert.match(result.evidence[0].value, /Extended tsconfig must be inside/);
+  } finally {
+    f.close();
+    fs.rmSync(outer, { recursive: true, force: true });
+  }
+});
+test('ESM importer URL preserves spaces/non-ASCII/hash and nonexistent files are not resolved', async () => {
+  const f = fixture();
+  try {
+    f.put('src/special # ü.mjs', "import './target # ü.mjs';");
+    fs.mkdirSync(path.join(f.root, 'src/directory'));
+    const directory = (await f.ask('./directory', ['node'])).observations[0];
+    assert.equal(directory.status, 'unresolved');
+    assert.ok(directory.evidence.some((e) => e.value.includes('non-file')));
+    f.put('src/target # ü.mjs', "throw new Error('DO NOT EXECUTE');");
+    const r = (
+      await f.ask('./target%20%23%20%C3%BC.mjs', ['node'], { importer: 'src/special # ü.mjs' })
+    ).observations[0];
+    assert.equal(r.target, 'src/target # ü.mjs');
+    assert.equal((await f.ask('./missing.mjs', ['node'])).observations[0].status, 'unresolved');
+    const oracle = spawnSync(
+      process.execPath,
+      [
+        '--experimental-import-meta-resolve',
+        '--input-type=module',
+        '-e',
+        'process.stdout.write(import.meta.resolve(process.argv[1],process.argv[2]))',
+        './target%20%23%20%C3%BC.mjs',
+        new URL('file://' + path.join(f.root, 'src/special%20%23%20%C3%BC.mjs')).href,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.equal(oracle.status, 0, oracle.stderr);
+    assert.match(oracle.stdout, /target%20%23%20%C3%BC\.mjs$/);
+  } finally {
+    f.close();
+  }
+});

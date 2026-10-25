@@ -110,6 +110,18 @@ pub async fn serve(root: PathBuf, trusted: bool, port: u16, no_browser: bool) ->
             for job in state.0.jobs.lock().await.values() {
                 job.cancel.cancel();
             }
+            // Keep the runtime alive until analysis supervisors have reaped their workers.
+            loop {
+                if state.0.jobs.lock().await.values().all(|job| {
+                    !matches!(
+                        job.task,
+                        AnalysisTask::Queued { .. } | AnalysisTask::Resolving { .. }
+                    )
+                }) {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
         })
         .await
         .context("Local service stopped unexpectedly")?;
@@ -261,12 +273,12 @@ fn trusted(state: &AppState) -> std::result::Result<(), Rejection> {
 }
 async fn imports(State(state): State<AppState>) -> ApiResult<ImportList> {
     trusted(&state)?;
-    let _permit = state
-        .0
-        .workers
-        .acquire()
-        .await
-        .map_err(|_| error(StatusCode::SERVICE_UNAVAILABLE, "The worker queue closed."))?;
+    let _permit = state.0.workers.try_acquire().map_err(|_| {
+        error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Workers are busy; retry import discovery shortly.",
+        )
+    })?;
     worker::request(&state.0.root, json!({"operation":"scan"}))
         .await
         .map(Json)
@@ -301,7 +313,12 @@ async fn start(
     let token = CancellationToken::new();
     let mut jobs = state.0.jobs.lock().await;
     if jobs.len() >= JOBS_MAX {
-        jobs.retain(|_, j| matches!(j.task, AnalysisTask::Resolving { .. }));
+        jobs.retain(|_, j| {
+            matches!(
+                j.task,
+                AnalysisTask::Queued { .. } | AnalysisTask::Resolving { .. }
+            )
+        });
     }
     if jobs.len() >= JOBS_MAX {
         return Err(error(
@@ -309,7 +326,7 @@ async fn start(
             "Too many active analyses.",
         ));
     }
-    let accepted = AnalysisTask::Resolving { id: id.clone() };
+    let accepted = AnalysisTask::Queued { id: id.clone() };
     jobs.insert(
         id.clone(),
         Job {
@@ -320,21 +337,40 @@ async fn start(
     drop(jobs);
     let task_id = id.clone();
     tokio::spawn(async move {
-        let work = async {
-            let _permit = state.0.workers.acquire().await?;
-            let resolution: Resolution=worker::request(&state.0.root,json!({"operation":"explain","importer":request.importer,"specifier":request.specifier,"contexts":request.contexts,"mode":request.mode})).await?;
-            Ok::<_, anyhow::Error>(explain(resolution))
-        };
         let id = task_id.clone();
-        let outcome = tokio::select! {
-            _ = token.cancelled() => AnalysisTask::Cancelled { id },
-            result = work => match result {
-                Ok(report) => AnalysisTask::Completed { id, report: Box::new(report) },
-                Err(e) => AnalysisTask::Failed { id, error: e.to_string() },
-            },
+        let permit = tokio::select! {
+            biased;
+            _ = token.cancelled() => None,
+            permit = state.0.workers.acquire() => permit.ok(),
+        };
+        let outcome = if let Some(_permit) = permit {
+            if let Some(job) = state.0.jobs.lock().await.get_mut(&task_id) {
+                job.task = AnalysisTask::Resolving { id: id.clone() };
+            }
+            let result: Result<Resolution> = worker::request_cancellable(&state.0.root,json!({"operation":"explain","importer":request.importer,"specifier":request.specifier,"contexts":request.contexts,"mode":request.mode}), &token).await;
+            match result {
+                Ok(_) if token.is_cancelled() => AnalysisTask::Cancelled { id },
+                Ok(resolution) => AnalysisTask::Completed {
+                    id,
+                    report: Box::new(explain(resolution)),
+                },
+                Err(e) if token.is_cancelled() && e.to_string() == "Analysis cancelled." => {
+                    AnalysisTask::Cancelled { id }
+                }
+                Err(e) => {
+                    let mut message = e.to_string();
+                    model::truncate(&mut message, 4096);
+                    AnalysisTask::Failed { id, error: message }
+                }
+            }
+        } else {
+            AnalysisTask::Cancelled { id }
         };
         if let Some(job) = state.0.jobs.lock().await.get_mut(&task_id)
-            && matches!(job.task, AnalysisTask::Resolving { .. })
+            && matches!(
+                job.task,
+                AnalysisTask::Queued { .. } | AnalysisTask::Resolving { .. }
+            )
         {
             job.task = outcome;
         }
@@ -353,9 +389,11 @@ async fn cancel(State(state): State<AppState>, Path(id): Path<String>) -> ApiRes
     let job = jobs
         .get_mut(&id)
         .ok_or_else(|| error(StatusCode::NOT_FOUND, "Analysis not found."))?;
-    if matches!(job.task, AnalysisTask::Resolving { .. }) {
+    if matches!(
+        job.task,
+        AnalysisTask::Queued { .. } | AnalysisTask::Resolving { .. }
+    ) {
         job.cancel.cancel();
-        job.task = AnalysisTask::Cancelled { id };
     }
     Ok(Json(job.task.clone()))
 }
@@ -363,6 +401,63 @@ async fn cancel(State(state): State<AppState>, Path(id): Path<String>) -> ApiRes
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn queued_admission_is_bounded_and_cancellation_releases_jobs() {
+        let state = AppState(Arc::new(Inner {
+            root: PathBuf::from("."),
+            token: "test".into(),
+            host: "127.0.0.1:1".into(),
+            trusted: AtomicBool::new(true),
+            jobs: Mutex::new(HashMap::new()),
+            workers: Arc::new(Semaphore::new(0)),
+        }));
+        for _ in 0..JOBS_MAX {
+            let accepted = start(
+                State(state.clone()),
+                Ok(Json(AnalysisRequest {
+                    importer: "src/test.ts".into(),
+                    specifier: "x".into(),
+                    contexts: vec![ResolverContext::Node],
+                    mode: Mode::Esm,
+                })),
+            )
+            .await
+            .unwrap();
+            assert!(matches!(accepted.0, AnalysisTask::Queued { .. }));
+        }
+        let rejected = start(
+            State(state.clone()),
+            Ok(Json(AnalysisRequest {
+                importer: "src/test.ts".into(),
+                specifier: "x".into(),
+                contexts: vec![ResolverContext::Node],
+                mode: Mode::Esm,
+            })),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(rejected.0, StatusCode::TOO_MANY_REQUESTS);
+        for job in state.0.jobs.lock().await.values() {
+            job.cancel.cancel();
+        }
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                if state
+                    .0
+                    .jobs
+                    .lock()
+                    .await
+                    .values()
+                    .all(|j| matches!(j.task, AnalysisTask::Cancelled { .. }))
+                {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+    }
     #[test]
     fn credentials_compare_whole_values() {
         assert!(same_secret(b"Bearer abc", b"Bearer abc"));
@@ -383,6 +478,10 @@ mod tests {
             }],
             observations: vec![],
         });
-        assert!(crate::model::shareable(report).source.is_empty());
+        assert!(
+            crate::model::shareable(report, Default::default())
+                .source
+                .is_empty()
+        );
     }
 }
