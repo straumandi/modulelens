@@ -680,13 +680,11 @@ test('saved evidence never inherits a previous live observation time or revision
     await page.goto(server.url);
     await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
     await expect(page.getByText(/Request revision 1 · Observed/)).toBeVisible();
-    await page
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'offline.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(examples.reports[0])),
-      });
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'offline.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(examples.reports[0])),
+    });
     await expect(page.getByText('Saved observations', { exact: true })).toBeVisible();
     await expect(page.getByText(/Request revision.*Observed/)).toHaveCount(0);
     await expect(
