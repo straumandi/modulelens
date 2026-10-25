@@ -294,6 +294,21 @@
         },
         "limited": {
           "type": "boolean"
+        },
+        "skipped": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkippedImport"
+          },
+          "maxItems": 64
+        },
+        "skippedCount": {
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "maximum": 4294967295,
+          "minimum": 0
         }
       },
       "additionalProperties": false,
@@ -494,6 +509,38 @@
         "success",
         "warning",
         "info"
+      ]
+    },
+    "SkipReason": {
+      "type": "string",
+      "enum": [
+        "computed",
+        "unsupported",
+        "oversized",
+        "syntax"
+      ]
+    },
+    "SkippedImport": {
+      "type": "object",
+      "properties": {
+        "importer": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "reason": {
+          "$ref": "#/$defs/SkipReason"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "importer",
+        "line",
+        "reason"
       ]
     },
     "SourceLine": {

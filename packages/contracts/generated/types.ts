@@ -65,6 +65,11 @@ export type ResolverStatus = ("resolved" | "unresolved" | "unsupported" | "not_a
  * via the `definition` "ToolStatus".
  */
 export type ToolStatus = ("available" | "missing" | "unsupported")
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "SkipReason".
+ */
+export type SkipReason = ("computed" | "unsupported" | "oversized" | "syntax")
 
 /**
  * Schema root that names every API payload so generators emit each one.
@@ -185,6 +190,11 @@ export interface ImportList {
  */
 imports: ImportItem[]
 limited: boolean
+/**
+ * @maxItems 64
+ */
+skipped?: SkippedImport[]
+skippedCount?: number
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
@@ -195,6 +205,15 @@ id: string
 importer: string
 line: number
 specifier: string
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "SkippedImport".
+ */
+export interface SkippedImport {
+importer: string
+line: number
+reason: SkipReason
 }
 /**
  * Results recorded from the bundled fixture for the site and the offline inspector.

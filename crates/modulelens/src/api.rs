@@ -37,11 +37,33 @@ pub struct ImportItem {
 }
 /// Bounded literal-import discovery. `limited` means the scan stopped at its file budget.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImportList {
+    #[serde(default)]
+    #[schemars(length(max = 64))]
+    pub skipped: Vec<SkippedImport>,
+    #[serde(default)]
+    #[schemars(range(max = u32::MAX))]
+    pub skipped_count: u32,
     #[schemars(length(max = IMPORTS_MAX))]
     pub imports: Vec<ImportItem>,
     pub limited: bool,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SkippedImport {
+    #[schemars(length(max = PATH_MAX))]
+    pub importer: String,
+    pub line: u32,
+    pub reason: SkipReason,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum SkipReason {
+    Computed,
+    Unsupported,
+    Oversized,
+    Syntax,
 }
 pub const IMPORT_ID_MAX: usize = 8192;
 pub const IMPORTS_MAX: usize = 1000;
@@ -49,6 +71,9 @@ impl ImportList {
     /// Drops imports the contract cannot carry (for example a 10 000-character literal)
     /// and reports the list as limited instead of failing the whole scan.
     pub fn bounded(mut self) -> Self {
+        self.skipped.truncate(64);
+        self.skipped
+            .retain(|item| utf16_len(&item.importer) <= PATH_MAX);
         let before = self.imports.len();
         self.imports.retain(|i| {
             utf16_len(&i.id) <= IMPORT_ID_MAX
@@ -207,6 +232,8 @@ mod tests {
             line: 1,
         };
         let list = ImportList {
+            skipped: vec![],
+            skipped_count: 0,
             imports: vec![item("ok".into()), item("x".repeat(SPECIFIER_MAX + 1))],
             limited: false,
         }
@@ -214,6 +241,8 @@ mod tests {
         assert_eq!(list.imports.len(), 1);
         assert!(list.limited);
         let full = ImportList {
+            skipped: vec![],
+            skipped_count: 0,
             imports: (0..IMPORTS_MAX + 5).map(|i| item(i.to_string())).collect(),
             limited: false,
         }

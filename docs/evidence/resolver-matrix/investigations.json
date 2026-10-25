@@ -1,0 +1,381 @@
+{
+  "recordedAt": "2026-10-25T03:07:23.499Z",
+  "platform": "darwin",
+  "architecture": "arm64",
+  "node": "v26.3.0",
+  "boundary": "Resolution only; no application modules loaded. Config/tool execution explicitly trusted. Source and trace excluded.",
+  "investigations": [
+    {
+      "project": "modulelens",
+      "report": {
+        "schemaVersion": 1,
+        "id": "1e2ea740-b313-40d9-9200-b8b9ebd8e130",
+        "projectName": "modulelens-workspace",
+        "importer": "packages/ui/Inspector.tsx",
+        "specifier": "react",
+        "line": 2,
+        "source": [],
+        "observations": [
+          {
+            "context": "typescript",
+            "version": "5.9.3",
+            "status": "resolved",
+            "target": "node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts",
+            "packageName": "@types/react",
+            "evidence": [
+              {
+                "label": "Configuration",
+                "value": "tsconfig.json",
+                "kind": "observation"
+              },
+              {
+                "label": "Resolution mode",
+                "value": "import",
+                "kind": "observation"
+              },
+              {
+                "label": "Package identity",
+                "value": "node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/package.json @ 19.3.0",
+                "kind": "observation"
+              }
+            ]
+          },
+          {
+            "context": "vite",
+            "version": "7.3.7",
+            "status": "resolved",
+            "target": "node_modules/.pnpm/react@19.3.1/node_modules/react/index.js",
+            "packageName": "react",
+            "evidence": [
+              {
+                "label": "Environment",
+                "value": "Vite client development",
+                "kind": "observation"
+              },
+              {
+                "label": "API",
+                "value": "client.pluginContainer.resolveId(specifier, importer)",
+                "kind": "observation"
+              },
+              {
+                "label": "Configuration",
+                "value": "Vite defaults",
+                "kind": "observation"
+              },
+              {
+                "label": "Scope",
+                "value": "Resolution only; build, SSR, and browser execution are not checked.",
+                "kind": "observation"
+              },
+              {
+                "label": "Resolution kind",
+                "value": "Client resolver target",
+                "kind": "observation"
+              },
+              {
+                "label": "Native resolved ID",
+                "value": "\"./node_modules/.pnpm/react@19.3.1/node_modules/react/index.js\"",
+                "kind": "observation"
+              },
+              {
+                "label": "Package identity",
+                "value": "node_modules/.pnpm/react@19.3.1/node_modules/react/package.json @ 19.3.1",
+                "kind": "observation"
+              }
+            ]
+          },
+          {
+            "context": "node",
+            "version": "v26.3.0",
+            "status": "resolved",
+            "target": "node_modules/.pnpm/react@19.3.1/node_modules/react/index.js",
+            "packageName": "react",
+            "evidence": [
+              {
+                "label": "Native API",
+                "value": "import.meta.resolve(specifier, importerURL)",
+                "kind": "observation"
+              },
+              {
+                "label": "Importer",
+                "value": "packages/ui/Inspector.tsx",
+                "kind": "observation"
+              },
+              {
+                "label": "Runtime mode",
+                "value": "ES modules",
+                "kind": "observation"
+              },
+              {
+                "label": "Execution",
+                "value": "Resolution only. The application module was not loaded.",
+                "kind": "observation"
+              },
+              {
+                "label": "Package identity",
+                "value": "node_modules/.pnpm/react@19.3.1/node_modules/react/package.json @ 19.3.1",
+                "kind": "observation"
+              }
+            ]
+          }
+        ],
+        "finding": {
+          "ruleId": "resolved-contexts",
+          "severity": "success",
+          "title": "The selected resolvers found a target.",
+          "description": "No supported rule found an actionable disagreement in these observations. Resolved files can still have different roles across tools.",
+          "nextStep": "Use the evidence to inspect each target. Resolution does not prove that the module will load or execute successfully.",
+          "confidence": "observed"
+        }
+      }
+    },
+    {
+      "project": "rebuildlens",
+      "report": {
+        "schemaVersion": 1,
+        "id": "cd6b5344-5f4d-4c3d-b061-85c9124c4dc7",
+        "projectName": "rebuildlens-workspace",
+        "importer": "packages/ui/Inspector.tsx",
+        "specifier": "@tanstack/react-query",
+        "line": 0,
+        "source": [],
+        "observations": [
+          {
+            "context": "typescript",
+            "version": "5.9.3",
+            "status": "resolved",
+            "target": "node_modules/.pnpm/@tanstack+react-query@5.104.3_react@19.3.1/node_modules/@tanstack/react-query/build/modern/index.d.ts",
+            "packageName": "@tanstack/react-query",
+            "evidence": [
+              {
+                "label": "Configuration",
+                "value": "tsconfig.json",
+                "kind": "observation"
+              },
+              {
+                "label": "Resolution mode",
+                "value": "import",
+                "kind": "observation"
+              },
+              {
+                "label": "Package identity",
+                "value": "node_modules/.pnpm/@tanstack+react-query@5.104.3_react@19.3.1/node_modules/@tanstack/react-query/package.json @ 5.104.3",
+                "kind": "observation"
+              }
+            ]
+          },
+          {
+            "context": "vite",
+            "version": "7.3.7",
+            "status": "resolved",
+            "target": "node_modules/.pnpm/@tanstack+react-query@5.104.3_react@19.3.1/node_modules/@tanstack/react-query/build/modern/index.js",
+            "packageName": "@tanstack/react-query",
+            "evidence": [
+              {
+                "label": "Environment",
+                "value": "Vite client development",
+                "kind": "observation"
+              },
+              {
+                "label": "API",
+                "value": "client.pluginContainer.resolveId(specifier, importer)",
+                "kind": "observation"
+              },
+              {
+                "label": "Configuration",
+                "value": "Vite defaults",
+                "kind": "observation"
+              },
+              {
+                "label": "Scope",
+                "value": "Resolution only; build, SSR, and browser execution are not checked.",
+                "kind": "observation"
+              },
+              {
+                "label": "Resolution kind",
+                "value": "Client resolver target",
+                "kind": "observation"
+              },
+              {
+                "label": "Native resolved ID",
+                "value": "\"./node_modules/.pnpm/@tanstack+react-query@5.104.3_react@19.3.1/node_modules/@tanstack/react-query/build/modern/index.js\"",
+                "kind": "observation"
+              },
+              {
+                "label": "Package identity",
+                "value": "node_modules/.pnpm/@tanstack+react-query@5.104.3_react@19.3.1/node_modules/@tanstack/react-query/package.json @ 5.104.3",
+                "kind": "observation"
+              }
+            ]
+          },
+          {
+            "context": "node",
+            "version": "v26.3.0",
+            "status": "resolved",
+            "target": "node_modules/.pnpm/@tanstack+react-query@5.104.3_react@19.3.1/node_modules/@tanstack/react-query/build/modern/index.js",
+            "packageName": "@tanstack/react-query",
+            "evidence": [
+              {
+                "label": "Native API",
+                "value": "import.meta.resolve(specifier, importerURL)",
+                "kind": "observation"
+              },
+              {
+                "label": "Importer",
+                "value": "packages/ui/Inspector.tsx",
+                "kind": "observation"
+              },
+              {
+                "label": "Runtime mode",
+                "value": "ES modules",
+                "kind": "observation"
+              },
+              {
+                "label": "Execution",
+                "value": "Resolution only. The application module was not loaded.",
+                "kind": "observation"
+              },
+              {
+                "label": "Package identity",
+                "value": "node_modules/.pnpm/@tanstack+react-query@5.104.3_react@19.3.1/node_modules/@tanstack/react-query/package.json @ 5.104.3",
+                "kind": "observation"
+              }
+            ]
+          }
+        ],
+        "finding": {
+          "ruleId": "expected-type-runtime-pair",
+          "severity": "success",
+          "title": "Different files. The same package.",
+          "description": "TypeScript selected declarations while the runtime selected JavaScript from the same package. That difference is expected and is not itself an import error.",
+          "nextStep": "Resolution succeeded. Loading, exported values, and application execution have not been checked.",
+          "confidence": "observed"
+        }
+      }
+    },
+    {
+      "project": "resourcefitlens",
+      "report": {
+        "schemaVersion": 1,
+        "id": "05c97f5f-1267-4605-90b0-a34a8f915c59",
+        "projectName": "resourcefitlens-workspace",
+        "importer": "packages/ui/Inspector.tsx",
+        "specifier": "./shared",
+        "line": 41,
+        "source": [],
+        "observations": [
+          {
+            "context": "typescript",
+            "version": "5.9.3",
+            "status": "resolved",
+            "target": "packages/ui/shared.tsx",
+            "packageName": "resourcefitlens-workspace",
+            "evidence": [
+              {
+                "label": "Configuration",
+                "value": "tsconfig.json",
+                "kind": "observation"
+              },
+              {
+                "label": "Resolution mode",
+                "value": "import",
+                "kind": "observation"
+              },
+              {
+                "label": "Package identity",
+                "value": "package.json @ 0.1.0",
+                "kind": "observation"
+              }
+            ]
+          },
+          {
+            "context": "vite",
+            "version": "7.3.7",
+            "status": "resolved",
+            "target": "packages/ui/shared.tsx",
+            "packageName": "resourcefitlens-workspace",
+            "evidence": [
+              {
+                "label": "Environment",
+                "value": "Vite client development",
+                "kind": "observation"
+              },
+              {
+                "label": "API",
+                "value": "client.pluginContainer.resolveId(specifier, importer)",
+                "kind": "observation"
+              },
+              {
+                "label": "Configuration",
+                "value": "Vite defaults",
+                "kind": "observation"
+              },
+              {
+                "label": "Scope",
+                "value": "Resolution only; build, SSR, and browser execution are not checked.",
+                "kind": "observation"
+              },
+              {
+                "label": "Resolution kind",
+                "value": "Client resolver target",
+                "kind": "observation"
+              },
+              {
+                "label": "Native resolved ID",
+                "value": "\"./packages/ui/shared.tsx\"",
+                "kind": "observation"
+              },
+              {
+                "label": "Package identity",
+                "value": "package.json @ 0.1.0",
+                "kind": "observation"
+              }
+            ]
+          },
+          {
+            "context": "node",
+            "version": "v26.3.0",
+            "status": "unresolved",
+            "target": null,
+            "packageName": null,
+            "evidence": [
+              {
+                "label": "Native API",
+                "value": "import.meta.resolve(specifier, importerURL)",
+                "kind": "observation"
+              },
+              {
+                "label": "Importer",
+                "value": "packages/ui/Inspector.tsx",
+                "kind": "observation"
+              },
+              {
+                "label": "Runtime mode",
+                "value": "ES modules",
+                "kind": "observation"
+              },
+              {
+                "label": "Execution",
+                "value": "Resolution only. The application module was not loaded.",
+                "kind": "observation"
+              },
+              {
+                "label": "File existence",
+                "value": "Missing: packages/ui/shared",
+                "kind": "observation"
+              }
+            ]
+          }
+        ],
+        "finding": {
+          "ruleId": "runtime-unresolved",
+          "severity": "warning",
+          "title": "This import has no Node target.",
+          "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
+          "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+          "confidence": "observed"
+        }
+      }
+    }
+  ]
+}

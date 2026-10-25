@@ -499,6 +499,23 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               <span>Source imports</span>
               <span>{imports.length}</span>
             </div>
+            {live && importsQuery.data?.limited && (
+              <p role="status" className="muted">
+                Discovery stopped at a scan limit. Query an import directly if it is missing.
+              </p>
+            )}
+            {live && (importsQuery.data?.skippedCount || 0) > 0 && (
+              <details>
+                <summary>{importsQuery.data?.skippedCount} imports or files skipped</summary>
+                <ul>
+                  {importsQuery.data?.skipped?.map((item, i) => (
+                    <li key={i}>
+                      {item.importer}:{item.line} · {item.reason}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <nav className="imports-list" aria-label="Choose an import">
               {groups.map(([file, items]) => (
                 <div className="file-group" key={file}>
@@ -919,7 +936,13 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               )}
             </div>
           ) : (
-            <p className="muted" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.9 }}>
+            <p
+              role="tabpanel"
+              id={`panel-${evidenceTab}`}
+              aria-labelledby={`tab-${evidenceTab}`}
+              className="muted"
+              style={{ fontSize: 'var(--text-meta)', lineHeight: 1.9 }}
+            >
               Select a resolver result to follow its evidence.
             </p>
           )}

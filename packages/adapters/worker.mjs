@@ -10,6 +10,21 @@ import { spawn } from 'node:child_process';
 const stdout = process.stdout.write.bind(process.stdout);
 console.log = console.info = (...args) => process.stderr.write(args.join(' ') + '\n');
 const LIMIT = 2 * 1024 * 1024;
+// Exact admitted versions; expand only with the real-tool matrix and CI pin.
+export const supported = Object.freeze({
+  node: ['22.21.0', '24.22.1', '26.3.0'],
+  typescript: ['5.9.3'],
+  vite: ['7.3.7'],
+});
+export function capability(tool, version, mode = 'esm') {
+  if (!supported.node.includes(process.versions.node))
+    return `Resolver runtime Node ${process.versions.node} is unverified. Use Node ${supported.node.join(', ')}.`;
+  if (!supported[tool]?.includes(version.replace(/^v/, '')))
+    return `Unsupported ${tool} ${version}. Verified versions: ${supported[tool]?.join(', ') || 'none'}.`;
+  if (tool === 'vite' && mode !== 'esm')
+    return 'Vite client development resolution supports ESM mode only; CJS/build/SSR execution is outside this adapter.';
+  return null;
+}
 const normalize = (p) => p.replaceAll(path.sep, '/');
 const relative = (root, p) =>
   p && !path.isAbsolute(p) ? p : normalize(path.relative(root, p || root)) || '.';
@@ -56,7 +71,7 @@ function installed(req, name) {
   throw new Error(`Cannot identify installed ${name}.`);
 }
 const evidence = (label, value, kind = 'observation') => ({ label, value: String(value), kind });
-function packageIdentity(target) {
+function packageIdentity(root, target) {
   if (!target || !path.isAbsolute(target)) return null;
   let directory = path.dirname(target);
   for (let i = 0; i < 16; i++, directory = path.dirname(directory)) {
@@ -64,7 +79,11 @@ function packageIdentity(target) {
     if (fs.existsSync(file)) {
       try {
         const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
-        if (pkg.name) return pkg.name;
+        if (pkg.name && typeof pkg.version === 'string')
+          return {
+            name: pkg.name,
+            identity: `${relative(root, fs.realpathSync(file))} @ ${pkg.version}`,
+          };
       } catch {}
     }
     if (directory === path.dirname(directory)) break;
@@ -72,13 +91,14 @@ function packageIdentity(target) {
   return null;
 }
 function result(context, version, target, root, entries) {
+  const pkg = packageIdentity(root, target);
   return {
     context,
     version,
     status: 'resolved',
     target: relative(root, target),
-    packageName: packageIdentity(target),
-    evidence: entries,
+    packageName: pkg?.name || null,
+    evidence: [...entries, ...(pkg ? [evidence('Package identity', pkg.identity)] : [])],
   };
 }
 function failure(context, error, version = 'unavailable', status = 'unresolved') {
@@ -93,6 +113,8 @@ function failure(context, error, version = 'unavailable', status = 'unresolved')
 }
 async function nodeResolve(root, importer, specifier, mode) {
   const version = process.version;
+  const unsupported = capability('node', version, mode);
+  if (unsupported) return failure('node', unsupported, version, 'unsupported');
   try {
     let target;
     if (mode === 'cjs') target = createRequire(importer).resolve(specifier);
@@ -149,14 +171,23 @@ async function nodeResolve(root, importer, specifier, mode) {
       evidence('Runtime mode', mode === 'cjs' ? 'CommonJS' : 'ES modules'),
       evidence('Execution', 'Resolution only. The application module was not loaded.'),
     ];
-    if (!builtin && path.isAbsolute(target) && !fs.existsSync(target))
+    if (
+      !builtin &&
+      path.isAbsolute(target) &&
+      (!fs.existsSync(target) || !fs.statSync(target).isFile())
+    )
       return {
         ...failure(
           'node',
-          new Error(`Node resolved ${relative(root, target)}, but that file does not exist.`),
+          new Error(
+            `Node resolved ${relative(root, target)}, but it is not an existing regular file.`,
+          ),
           version,
         ),
-        evidence: [...entries, evidence('File existence', 'Missing: ' + relative(root, target))],
+        evidence: [
+          ...entries,
+          evidence('File existence', 'Missing or non-file target: ' + relative(root, target)),
+        ],
       };
     return result(
       'node',
@@ -177,6 +208,8 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
     return failure('typescript', missingTool('typescript'), 'not installed', 'unsupported');
   }
   try {
+    const unsupported = capability('typescript', tool.pkg.version, mode);
+    if (unsupported) return failure('typescript', unsupported, tool.pkg.version, 'unsupported');
     const ts = req('typescript');
     if (isBuiltin(specifier))
       return {
@@ -215,7 +248,14 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
     if (read.error) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, ' '));
     const parsed = ts.parseJsonConfigFileContent(
       read.config,
-      ts.sys,
+      {
+        ...ts.sys,
+        readFile(file) {
+          if (fs.existsSync(file) && !within(root, fs.realpathSync(file)))
+            throw new Error('Extended tsconfig must be inside the selected project.');
+          return ts.sys.readFile(file);
+        },
+      },
       config ? path.dirname(config) : root,
     );
     const errors = parsed.errors.filter((e) => e.code !== 18003);
@@ -266,7 +306,7 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
     return failure('typescript', e, tool.pkg.version, 'failed');
   }
 }
-async function viteResolve(root, importer, specifier, req) {
+async function viteResolve(root, importer, specifier, req, mode) {
   let tool;
   try {
     tool = installed(req, 'vite');
@@ -275,13 +315,8 @@ async function viteResolve(root, importer, specifier, req) {
   }
   let server;
   try {
-    if (!viteSupported(tool.pkg.version))
-      return failure(
-        'vite',
-        new Error(viteUnsupported(tool.pkg.version)),
-        tool.pkg.version,
-        'unsupported',
-      );
+    const unsupported = capability('vite', tool.pkg.version, mode);
+    if (unsupported) return failure('vite', unsupported, tool.pkg.version, 'unsupported');
     const { createServer } = await import(pathToFileURL(tool.entry).href);
     const options = {
       root,
@@ -329,7 +364,25 @@ async function viteResolve(root, importer, specifier, req) {
         ),
         evidence: entries,
       };
-    return result('vite', tool.pkg.version, resolved.id, root, entries);
+    const virtual = resolved.id.startsWith('\0');
+    entries.push(
+      evidence(
+        'Resolution kind',
+        resolved.external
+          ? 'External; loading is not checked'
+          : virtual
+            ? 'Virtual ID; not a filesystem path'
+            : 'Client resolver target',
+      ),
+    );
+    entries.push(evidence('Native resolved ID', JSON.stringify(resolved.id)));
+    return result(
+      'vite',
+      tool.pkg.version,
+      virtual ? `virtual:${resolved.id.slice(1)}` : resolved.id,
+      root,
+      entries,
+    );
   } catch (e) {
     return failure('vite', e, tool.pkg.version, 'failed');
   } finally {
@@ -338,60 +391,110 @@ async function viteResolve(root, importer, specifier, req) {
 }
 function scan(root) {
   const files = [];
-  let inspected = 0;
+  let inspected = 0,
+    limited = false,
+    skippedCount = 0;
+  const skipped = [];
+  const notice = (file, line, reason) => {
+    skippedCount++;
+    if (skipped.length < 64) skipped.push({ importer: relative(root, file), line, reason });
+  };
   const visit = (dir, depth) => {
-    if (depth > 10 || files.length > 500 || inspected > 10000) return;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (files.length > 500 || inspected > 10000) break;
-      inspected++;
-      if (
-        entry.isSymbolicLink() ||
-        entry.name.startsWith('.') ||
-        ['node_modules', 'dist', 'target', 'coverage', 'build'].includes(entry.name)
-      )
-        continue;
-      const absolute = path.join(dir, entry.name);
-      if (entry.isDirectory()) visit(absolute, depth + 1);
-      else if (
-        /\.(?:[cm]?[jt]sx?)$/.test(entry.name) &&
-        !entry.name.includes('.config.') &&
-        !entry.name.endsWith('.d.ts') &&
-        fs.statSync(absolute).size < 256 * 1024
-      )
-        files.push(absolute);
+    if (depth > 10) {
+      limited = true;
+      return;
+    }
+    const directory = fs.opendirSync(dir);
+    try {
+      for (let entry; (entry = directory.readSync()) !== null;) {
+        if (files.length >= 500 || inspected >= 10000) {
+          limited = true;
+          break;
+        }
+        inspected++;
+        if (
+          entry.isSymbolicLink() ||
+          entry.name.startsWith('.') ||
+          [
+            'node_modules',
+            'dist',
+            'target',
+            'coverage',
+            'build',
+            'out',
+            'generated',
+            '__generated__',
+          ].includes(entry.name)
+        )
+          continue;
+        const absolute = path.join(dir, entry.name);
+        if (entry.isDirectory()) visit(absolute, depth + 1);
+        else if (
+          /\.(?:[cm]?[jt]sx?)$/.test(entry.name) &&
+          !entry.name.includes('.config.') &&
+          !/\.d\.[cm]?ts$/.test(entry.name)
+        ) {
+          if (fs.statSync(absolute).size <= 256 * 1024) files.push(absolute);
+          else notice(absolute, 0, 'oversized');
+        }
+      }
+    } finally {
+      directory.closeSync();
     }
   };
   visit(root, 0);
   const imports = [];
   const req = createRequire(path.join(root, 'package.json'));
+  const tool = installed(req, 'typescript');
+  const unsupported = capability('typescript', tool.pkg.version);
+  if (unsupported) throw new Error(unsupported);
   const ts = req('typescript');
-  for (const file of files.slice(0, 500)) {
+  for (const file of files) {
+    // Discovery never follows a linked importer across the selected root.
+    checkedFile(root, relative(root, file));
     const source = fs.readFileSync(file, 'utf8');
     const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    if (ast.parseDiagnostics.length) notice(file, 0, 'syntax');
     const add = (node) => {
+      const line = ast.getLineAndCharacterOfPosition((node || ast).getStart(ast)).line + 1;
       if (node && ts.isStringLiteralLike(node)) {
-        const loc = ast.getLineAndCharacterOfPosition(node.getStart(ast));
+        if (imports.length >= 1000) {
+          limited = true;
+          return;
+        }
         imports.push({
-          id: `${relative(root, file)}:${loc.line + 1}:${node.text}`,
+          id: `${relative(root, file)}:${line}:${node.text}`,
           importer: relative(root, file),
           specifier: node.text,
-          line: loc.line + 1,
+          line,
         });
-      }
+      } else notice(file, line, 'computed');
     };
     const walk = (node) => {
-      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) add(node.moduleSpecifier);
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+        if (node.moduleSpecifier) add(node.moduleSpecifier);
+      }
+      if (ts.isImportTypeNode(node))
+        add(ts.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument);
+      if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference))
+        add(node.moduleReference.expression);
       if (
         ts.isCallExpression(node) &&
         (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
           (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
       )
         add(node.arguments[0]);
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        ['require', 'import'].includes(node.expression.expression.getText(ast))
+      )
+        notice(file, ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1, 'unsupported');
       ts.forEachChild(node, walk);
     };
     walk(ast);
   }
-  return { imports: imports.slice(0, 1000), limited: files.length > 500 || inspected > 10000 };
+  return { imports, limited, skipped, skippedCount };
 }
 // Locates each tool by module resolution and reads its package.json. Nothing from the
 // project is loaded, so this runs before trust.
@@ -462,7 +565,8 @@ export async function handle(request) {
   for (const context of contexts) {
     if (context === 'typescript')
       observations.push(await typeScriptResolve(root, importer, specifier, req, mode));
-    if (context === 'vite') observations.push(await viteResolve(root, importer, specifier, req));
+    if (context === 'vite')
+      observations.push(await viteResolve(root, importer, specifier, req, mode));
     if (context === 'node') observations.push(await nodeResolve(root, importer, specifier, mode));
   }
   let projectName = path.basename(root);

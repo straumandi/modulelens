@@ -694,3 +694,42 @@ test('saved evidence never inherits a previous live observation time or revision
     server.close();
   }
 });
+
+test('live discovery exposes skipped forms and scan limits without invented imports', async ({
+  page,
+}) => {
+  const server = await startServer(true);
+  await page.route('**/api/imports', async (route) => {
+    const response = await route.fetch();
+    const data: unknown = await response.json();
+    if (typeof data !== 'object' || data === null) throw new Error('Expected discovery response.');
+    await route.fulfill({
+      json: {
+        ...data,
+        limited: true,
+        skippedCount: 2,
+        skipped: [
+          { importer: 'src/computed.ts', line: 2, reason: 'computed' },
+          { importer: 'src/unsupported.ts', line: 3, reason: 'unsupported' },
+        ],
+      },
+    });
+  });
+  try {
+    await page.goto(server.url);
+    await expect(
+      page.getByText('Discovery stopped at a scan limit.', { exact: false }),
+    ).toBeVisible();
+    await page.getByText('2 imports or files skipped', { exact: true }).click();
+    await expect(page.getByText('src/computed.ts:2 · computed', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('src/unsupported.ts:3 · unsupported', { exact: true }),
+    ).toBeVisible();
+    const audit = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+  } finally {
+    server.close();
+  }
+});

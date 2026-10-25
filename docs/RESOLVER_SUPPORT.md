@@ -1,0 +1,92 @@
+# Resolver support and investigation matrix
+
+Adapters use the installed native tools, relative to the selected importer. They
+never evaluate the target module. Trusted TypeScript/Vite packages and executable
+Vite configuration/plugins can execute code; this is not a sandbox.
+
+| Context    | Exact admitted versions  | Mode / native boundary                                                                                               |
+| ---------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | 5.9.3                    | import/require compiler resolution, nearest in-root tsconfig; extended configs must stay in root                     |
+| Vite       | 7.3.7                    | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable               |
+| Node       | 22.21.0, 24.22.1, 26.3.0 | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve` |
+
+All adapters also require one of the admitted Node runtimes. Missing or unverified
+tool versions yield unsupported evidence before loading their implementation.
+Discovery requires supported TypeScript. These exact patch gates are deliberate;
+new versions require running the corpus and updating the gate, documentation and
+CI runtime pin together. The source/frontend toolchain's Node minimum is not a
+claim that every such runtime is a verified resolver runtime.
+
+The native corpus ran on **macOS arm64** with all three Node versions, installed
+TypeScript 5.9.3/Vite 7.3.7, pnpm 11.25.0's symlinked virtual store and purpose-built
+nested node_modules/workspace-link layouts. CI is pinned to Node 24.22.1. Linux
+x64 is a required launch gate, **pending this branch's actual CI run**. Native
+Windows, Yarn PnP, additional npm/pnpm versions and other tool versions are not
+established by these local runs. Flat/nested node_modules are controlled fixtures,
+not a claim that all package managers/install configurations were tested.
+
+## Corpus and oracles
+
+`pnpm test:adapters` runs the existing fixture and `tests/resolver-matrix.test.mjs`.
+The corpus uses actual compiler/Vite/Node APIs, not protocol doubles. Conditional
+package exports select declarations for TypeScript, browser for Vite, and native
+import/require branches for Node. Blocked exports and missing dependencies remain
+unresolved. Importer-local duplicate packages have distinct canonical package.json
+identity/version evidence; a name alone never proves the same installed instance.
+Workspace links use canonical package paths. Application entries throw if executed,
+so successful resolution demonstrates that they were not loaded.
+
+Native ESM file URLs receive a regular-file check: missing files and directories
+are unresolved instead of presenting a native URL as a loadable file. URL encoding
+preserves spaces, Unicode and `#` in importer/target paths. Vite virtual IDs are
+labelled virtual, with the escaped native ID in evidence; external results are
+labelled external. Neither is called an observed file load. Plugin/config failures
+are adapter failures, not broken-import diagnoses. Vite resources close in finally.
+
+Tests cover read-only config loading, importer traversal/symlink containment,
+conditional/blocked exports, ESM existence, CJS, browser conditions, workspace links,
+duplicates, virtual/external IDs, absent dependencies, unsupported tools, config/
+plugin failures, special paths and discovery bounds. The lifecycle failure/hang/
+flood/cancellation expansion is the separate #7 PR; this sibling does not claim
+those unmerged changes. Existing API trust/auth and redaction tests remain required.
+
+## Discovery boundary
+
+Recognized literal forms: import/export declarations, `import = require`, literal
+`import()`/`require()` calls (including no-substitution templates), and TypeScript
+import types. Computed calls and unsupported `require.*`/`import.*` call forms are
+reported as skipped with path/line/reason, without copying the source expression.
+Syntax diagnostics and oversized source files also produce notices. This is
+syntactic discovery: a locally shadowed `require` is not semantically verified.
+
+Discovery skips symlinks, dot directories, dependencies, declaration files,
+configuration files and named generated/build directories. It reads at most 500
+source files (256 KiB each), 10000 entries, depth 10 and 1000 literal imports.
+Any budget exhaustion marks `limited`; skipped notices retain at most 64 details
+and a total count. The inspector displays both. Use a direct CLI query for an
+import omitted by the scan. These bounds do not sandbox concurrent hostile file
+changes in a project the operator has trusted.
+
+## Real source investigations beyond the demo
+
+[Sanitized reports](evidence/resolver-matrix/investigations.json) record resolution
+from three actual Lens source projects, separately from synthetic fixtures. Source
+and compiler trace are excluded; tool versions, importer, configuration, native
+responses and canonical package evidence remain. These are three related React/
+Vite projects, not independent ecosystem/platform coverage.
+
+Reproduce after installing their pinned dependencies and building this CLI:
+
+```sh
+node scripts/investigate-resolvers.mjs --trust . ../rebuildlens-issue9 ../resourcefitlens-issue15
+```
+
+Supply the corresponding source roots in that order if directories differ. Review
+those projects' configs before passing `--trust`. The command performs resolution
+only and overwrites only this repository's investigation artifact. Native tool
+responses are the oracle; disagreement is interpreted with scope, not guessed
+loader/alias causes. The reports retain any direct Node extension gap honestly.
+
+References: [Node ESM](https://nodejs.org/api/esm.html),
+[TypeScript resolution](https://www.typescriptlang.org/docs/handbook/modules/reference.html),
+[Vite environment instances](https://vite.dev/guide/api-environment-instances).
