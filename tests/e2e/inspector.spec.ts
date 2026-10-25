@@ -5,6 +5,7 @@ import path from 'node:path';
 const preview = (file: string) =>
   path.join(process.env.MODULELENS_PREVIEW_DIR || 'test-results/preview', file);
 import { startServer } from '../support/server.mjs';
+import { parseAnalysisTask } from '../../packages/contracts';
 
 test('recorded results, scope changes, search, evidence, and privacy-aware export', async ({
   page,
@@ -403,6 +404,92 @@ test('live discovery exposes skipped forms and scan limits without invented impo
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
       .analyze();
     expect(audit.violations).toEqual([]);
+  } finally {
+    server.close();
+  }
+});
+
+test('late starts are cancelled and refresh keeps a visibly stale matching result', async ({
+  page,
+}) => {
+  const server = await startServer(true);
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let firstId = '';
+  let starts = 0;
+  const deleted: string[] = [];
+  await page.route('**/api/analyses', async (route) => {
+    const response = await route.fetch();
+    const body = parseAnalysisTask(await response.json());
+    starts++;
+    if (starts === 1) {
+      firstId = body.id;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await page.route(/\/api\/analyses\/[^/]+$/, async (route) => {
+    if (route.request().method() === 'DELETE')
+      deleted.push(route.request().url().split('/').at(-1) || '');
+    await route.continue();
+  });
+  try {
+    await page.goto(server.url);
+    await expect.poll(() => firstId).not.toBe('');
+    await page.getByRole('button', { name: '@modulelens/example-kit', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Different files. The same package.' }),
+    ).toBeVisible();
+    release!();
+    await expect.poll(() => deleted).toContain(firstId);
+    await expect(
+      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+    ).toBeHidden();
+    let finish: (() => void) | undefined;
+    const refresh = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route('**/api/analyses', async (route) => {
+      const response = await route.fetch();
+      await refresh;
+      await route.fulfill({ response });
+    });
+    await page.getByRole('button', { name: 'Re-run', exact: true }).click();
+    await expect(page.getByText('Stale · refreshing observations…', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Different files. The same package.' }),
+    ).toBeVisible();
+    await expect(page.getByText(/Request revision 1 · Observed/)).toBeVisible();
+    finish!();
+    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Request revision 2 · Observed/)).toBeVisible();
+  } finally {
+    release?.();
+    server.close();
+  }
+});
+
+test('cancellation failure remains actionable while resolving polls succeed', async ({ page }) => {
+  const server = await startServer(true);
+  let polls = 0;
+  await page.route(/\/api\/analyses\/[^/]+$/, (route) => {
+    if (route.request().method() === 'DELETE')
+      return route.fulfill({ status: 503, json: { error: 'Worker cleanup unavailable.' } });
+    polls++;
+    return route.fulfill({ json: { id: 'held', status: 'resolving' } });
+  });
+  try {
+    await page.goto(server.url);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Cancellation failed: Worker cleanup unavailable.',
+    );
+    const before = polls;
+    await expect.poll(() => polls).toBeGreaterThan(before + 1);
+    await expect(page.getByRole('alert')).toContainText('Retry Cancel');
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
   } finally {
     server.close();
   }
