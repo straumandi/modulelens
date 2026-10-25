@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { parseAnalysisTask, parseRecordedExamples } from '../../packages/contracts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const preview = (file: string) =>
   path.join(process.env.MODULELENS_PREVIEW_DIR || 'test-results/preview', file);
-import { startServer } from '../support/server.mjs';
-import { parseAnalysisTask } from '../../packages/contracts';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import { binary, startServer, workspace } from '../support/server.mjs';
 
 test('recorded results, scope changes, search, evidence, and privacy-aware export', async ({
   page,
@@ -93,6 +95,111 @@ for (const theme of ['dark', 'light'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+  });
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`exported and CLI-saved reports reopen as offline evidence (${theme})`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript((theme) => localStorage.setItem('modulelens-theme', theme), theme);
+    await page.goto('/');
+    await page.getByRole('button', { name: '@modulelens/example-kit', exact: true }).click();
+    await page.getByRole('button', { name: 'Export report', exact: true }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
+    const exported = (await (await download).path())!;
+    await page.getByRole('button', { name: '@/lib/money', exact: true }).first().click();
+    await expect(
+      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+    ).toBeVisible();
+
+    // Keyboard-only: focus the footer action and choose the exported file.
+    const open = page.getByRole('button', { name: 'Open report', exact: true });
+    await open.focus();
+    const chooser = page.waitForEvent('filechooser');
+    await page.keyboard.press('Enter');
+    await (await chooser).setFiles(exported);
+    const notice = page.getByRole('status').filter({ hasText: 'Saved report · offline evidence.' });
+    await expect(notice).toContainText('no project tools ran');
+    await expect(page.getByText('Saved report', { exact: true })).toBeVisible();
+    await expect(page.getByText('Saved observations', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Different files. The same package.' }),
+    ).toBeVisible();
+    // Contexts cannot be changed or re-run: the report is shown as recorded.
+    await expect(page.getByRole('button', { name: 'Re-run' })).toHaveCount(0);
+    await expect(page.getByText('Recorded in', { exact: true })).toBeVisible();
+    await expect(page.locator('.import-button[aria-current]')).toHaveCount(0);
+    const audit = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    await page.screenshot({ path: preview(`saved-report-${theme}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'Close saved report' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+    ).toBeVisible();
+    await expect(page.getByText('Recorded example', { exact: true })).toBeVisible();
+
+    // A report saved by the CLI opens in the browser through the same contract.
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'modulelens-e2e-'));
+    try {
+      const file = path.join(dir, 'cli-report.json');
+      const saved = spawnSync(
+        binary,
+        [
+          'explain',
+          '--project',
+          path.join(workspace, 'fixtures/demo'),
+          '--file',
+          'src/server.ts',
+          '--import',
+          '@/lib/money',
+          '--contexts',
+          'typescript,node',
+          '--trust',
+          '--output',
+          file,
+        ],
+        { encoding: 'utf8', timeout: 60_000 },
+      );
+      expect(saved.status, saved.stderr).toBe(1);
+      await page.locator('input[type=file]').setInputFiles(file);
+      await expect(notice).toContainText('cli-report.json');
+      await expect(page.getByText('Recorded in', { exact: true })).toBeVisible();
+      await expect(page.locator('.resolver-card')).toHaveCount(2);
+
+      // Newer formats and non-JSON files are refused before anything renders.
+      const newer = path.join(dir, 'newer.json');
+      await fs.writeFile(
+        newer,
+        JSON.stringify({ ...JSON.parse(await fs.readFile(file, 'utf8')), schemaVersion: 2 }),
+      );
+      await page.locator('input[type=file]').setInputFiles(newer);
+      await expect(page.getByRole('alert')).toContainText(
+        'The selected report uses report format 2. This ModuleLens build reads format 1 only.',
+      );
+      await expect(notice).toContainText('cli-report.json');
+      await page.getByRole('button', { name: 'Dismiss' }).click();
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'notes.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from('{'),
+      });
+      await expect(page.getByRole('alert')).toContainText('The selected file is not JSON.');
+      // Choosing an import leaves the saved report for the recorded view.
+      await page.getByRole('button', { name: 'node:path', exact: true }).click();
+      await expect(notice).toHaveCount(0);
+      await expect(page.getByText('Recorded example', { exact: true })).toBeVisible();
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    expect(errors).toEqual([]);
   });
 }
 
@@ -370,6 +477,112 @@ test('setup reports clipboard failure and leaves the commands available', async 
   );
 });
 
+test('a saved report is usable without trusting the current live project', async ({ page }) => {
+  const server = await startServer(false);
+  const examples = parseRecordedExamples(
+    JSON.parse(await fs.readFile('packages/contracts/demo.json', 'utf8')),
+  );
+  let starts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/analyses')) starts++;
+  });
+  try {
+    await page.goto(server.url);
+    await expect(
+      page.getByRole('heading', { name: 'Your project, your permission.' }),
+    ).toBeVisible();
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'offline.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(examples.reports[0])),
+    });
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Saved report · offline evidence.' }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your project, your permission.' })).toHaveCount(
+      0,
+    );
+    await expect(page.locator('.resolver-card')).toHaveCount(
+      examples.reports[0].observations.length,
+    );
+    await expect(
+      page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+    ).toBeVisible();
+    expect(starts).toBe(0);
+  } finally {
+    server.close();
+  }
+});
+
+for (const delayed of ['imports', 'analysis'] as const) {
+  test(`saved report stops live work after a late ${delayed} response`, async ({ page }) => {
+    const server = await startServer(true);
+    const examples = parseRecordedExamples(
+      JSON.parse(await fs.readFile('packages/contracts/demo.json', 'utf8')),
+    );
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let seen!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      seen = resolve;
+    });
+    let starts = 0,
+      polls = 0,
+      cancellations = 0;
+    await page.route(/\/api\/analyses(?:\/[^/]+)?$/, async (route) => {
+      const method = route.request().method();
+      if (method === 'POST') {
+        starts++;
+        if (delayed === 'analysis') {
+          seen();
+          await held;
+        }
+        return route.fulfill({ json: { id: 'offline-race', status: 'resolving' } });
+      }
+      if (method === 'DELETE') {
+        cancellations++;
+        return route.fulfill({ json: { id: 'offline-race', status: 'cancelled' } });
+      }
+      polls++;
+      return route.fulfill({ json: { id: 'offline-race', status: 'resolving' } });
+    });
+    if (delayed === 'imports')
+      await page.route('**/api/imports', async (route) => {
+        seen();
+        await held;
+        await route.continue();
+      });
+    try {
+      await page.goto(server.url);
+      await requested;
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'offline.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(examples.reports[0])),
+      });
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Saved report · offline evidence.' }),
+      ).toBeVisible();
+      release();
+      if (delayed === 'analysis') await expect.poll(() => cancellations).toBe(1);
+      await page.waitForTimeout(800); // More than two polling intervals after the held response.
+      expect(starts).toBe(delayed === 'imports' ? 0 : 1);
+      expect(polls).toBe(0);
+      await expect(page.locator('.resolver-card')).toHaveCount(
+        examples.reports[0].observations.length,
+      );
+      await expect(
+        page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+      ).toBeVisible();
+    } finally {
+      release();
+      server.close();
+    }
+  });
+}
+
 test('late starts are cancelled and refresh keeps a visibly stale matching result', async ({
   page,
 }) => {
@@ -451,6 +664,32 @@ test('cancellation failure remains actionable while resolving polls succeed', as
     await expect.poll(() => polls).toBeGreaterThan(before + 1);
     await expect(page.getByRole('alert')).toContainText('Retry Cancel');
     await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+  } finally {
+    server.close();
+  }
+});
+
+test('saved evidence never inherits a previous live observation time or revision', async ({
+  page,
+}) => {
+  const server = await startServer(true);
+  const examples = parseRecordedExamples(
+    JSON.parse(await fs.readFile('packages/contracts/demo.json', 'utf8')),
+  );
+  try {
+    await page.goto(server.url);
+    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Request revision 1 · Observed/)).toBeVisible();
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'offline.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(examples.reports[0])),
+    });
+    await expect(page.getByText('Saved observations', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Request revision.*Observed/)).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+    ).toBeVisible();
   } finally {
     server.close();
   }

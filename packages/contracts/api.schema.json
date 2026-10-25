@@ -7,6 +7,9 @@
     "analysis": {
       "$ref": "#/$defs/AnalysisTask"
     },
+    "capabilities": {
+      "$ref": "#/$defs/Capabilities"
+    },
     "error": {
       "$ref": "#/$defs/ApiError"
     },
@@ -29,7 +32,8 @@
     "imports",
     "analysis",
     "error",
-    "recordedExamples"
+    "recordedExamples",
+    "capabilities"
   ],
   "$defs": {
     "AnalysisTask": {
@@ -147,6 +151,28 @@
       "additionalProperties": false,
       "required": [
         "error"
+      ]
+    },
+    "Capabilities": {
+      "description": "First-use diagnostics for one project (`modulelens doctor`).",
+      "type": "object",
+      "properties": {
+        "nodeMinimum": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolCapability"
+          },
+          "maxItems": 3
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "nodeMinimum",
+        "tools"
       ]
     },
     "Confidence": {
@@ -488,6 +514,43 @@
       "required": [
         "line",
         "text"
+      ]
+    },
+    "ToolCapability": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 16384
+        },
+        "status": {
+          "$ref": "#/$defs/ToolStatus"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "context",
+        "status",
+        "detail"
+      ]
+    },
+    "ToolStatus": {
+      "description": "Whether a resolver context can run for a project, as reported by the worker without\nexecuting project tooling: tools are located by module resolution and their package.json.",
+      "type": "string",
+      "enum": [
+        "available",
+        "missing",
+        "unsupported"
       ]
     },
     "TrustGranted": {

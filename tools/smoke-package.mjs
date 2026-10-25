@@ -140,6 +140,83 @@ try {
   assert.equal(JSON.parse(scan.stdout).imports.length, 6);
   step('real TypeScript/Vite/Node workflow on the bundled demo (explain, scan)');
 
+  const doctor = cli(['doctor', demo, '--json']);
+  assert.equal(doctor.status, 0, doctor.stderr);
+  const caps = JSON.parse(doctor.stdout);
+  const demoTool = (tool) =>
+    JSON.parse(fs.readFileSync(path.join(demo, `node_modules/${tool}/package.json`), 'utf8'))
+      .version;
+  assert.deepEqual(
+    caps.tools.map((t) => `${t.context}:${t.status}:${t.version}`),
+    [
+      `typescript:available:${demoTool('typescript')}`,
+      `vite:available:${demoTool('vite')}`,
+      `node:available:${process.version}`,
+    ],
+  );
+  const bare = cli(['doctor', cwd]);
+  assert.equal(bare.status, 2, 'missing tools are incomplete availability');
+  assert.match(bare.stdout, /TypeScript is not installed for this project/);
+  step('doctor reports the installed adapter and runtime capabilities');
+
+  const saved = path.join(cwd, 'money report.json');
+  const save = cli([
+    'explain',
+    '--project',
+    demo,
+    '--file',
+    'src/server.ts',
+    '--import',
+    '@/lib/money',
+    '--trust',
+    '--output',
+    saved,
+  ]);
+  assert.equal(save.status, 1, save.stderr);
+  assert.match(save.stderr, /Saved report to/);
+  const savedReport = JSON.parse(fs.readFileSync(saved, 'utf8'));
+  assert.deepEqual(savedReport.source, [], 'saved reports exclude source by default');
+  // Reopening needs neither Node nor the project: run it with an empty PATH.
+  const noTools = path.join(sandbox, 'no tools');
+  fs.mkdirSync(noTools);
+  const reopen = spawnSync(bin, ['report', saved], {
+    cwd,
+    env: { ...env, PATH: noTools },
+    encoding: 'utf8',
+  });
+  assert.equal(reopen.status, 1, reopen.stderr);
+  assert.match(reopen.stdout, /saved report · offline evidence/);
+  assert.match(reopen.stdout, /Project tools were not run/);
+  const again = cli([
+    'explain',
+    '--project',
+    demo,
+    '--file',
+    'src/server.ts',
+    '--import',
+    'x',
+    '--trust',
+    '--output',
+    saved,
+  ]);
+  assert.equal(again.status, 2);
+  assert.match(again.stderr, /already exists/);
+  const missing = cli([
+    'explain',
+    '--project',
+    path.join(cwd, 'absent'),
+    '--file',
+    'a.ts',
+    '--import',
+    'x',
+    '--json',
+  ]);
+  assert.equal(missing.status, 2);
+  assert.equal(missing.stdout, '');
+  assert.match(missing.stderr, /could not be opened/);
+  fs.rmSync(saved);
+  step('report save/reopen round trip and actionable error exits');
+
   await new Promise((resolve, reject) => {
     const child = spawn(bin, ['demo', '--no-browser'], {
       cwd,
