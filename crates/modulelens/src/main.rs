@@ -2,13 +2,17 @@ mod api;
 mod assets;
 mod model;
 mod privacy;
+mod report_file;
 mod server;
 mod worker;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use clap::{Parser, Subcommand};
 use privacy::terminal_safe;
 use serde_json::json;
-use std::{io::IsTerminal, path::PathBuf};
+use std::{
+    io::IsTerminal,
+    path::{Path, PathBuf},
+};
 
 #[derive(Parser)]
 #[command(
@@ -16,7 +20,7 @@ use std::{io::IsTerminal, path::PathBuf};
     version,
     about = "Follow an import. Find the disagreement.",
     long_about = "Compare real TypeScript, Vite client, and Node resolver outcomes.\nLocal by default. No source uploads. No automatic configuration changes.",
-    after_help = "START HERE\n  modulelens demo\n  modulelens open .\n  modulelens explain --file src/server.ts --import '@/lib/money' --trust\n\nProject tools and Vite configuration can execute code. Use --trust only for projects you trust.\nRequires Node.js 22.16 or later on PATH to run the installed resolvers."
+    after_help = "START HERE\n  modulelens demo\n  modulelens doctor .\n  modulelens open .\n  modulelens explain --file src/server.ts --import '@/lib/money' --trust --output report.json\n  modulelens report report.json\n\nProject tools and Vite configuration can execute code. Use --trust only for projects you trust.\nRequires Node.js 22.16 or later on PATH to run the installed resolvers.\n\nEXIT CODES\n  0  completed without an actionable warning\n  1  a supported rule found a warning\n  2  invalid input, incomplete tool availability, or operational failure"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -52,10 +56,37 @@ enum Commands {
         specifier: String,
         #[arg(long, default_value = "typescript,vite,node")]
         contexts: String,
-        #[arg(long,default_value="esm",value_parser=["esm","cjs"])]
-        mode: String,
+        /// Resolution mode. Defaults to the importer's extension (.cjs/.cts are CommonJS), else esm
+        #[arg(long, value_parser = ["esm", "cjs"])]
+        mode: Option<String>,
         #[arg(long)]
         trust: bool,
+        /// Print the report as JSON on stdout; diagnostics stay on stderr
+        #[arg(long)]
+        json: bool,
+        /// Save the versioned report to this file (refuses to replace an existing file)
+        #[arg(long, value_name = "FILE")]
+        output: Option<PathBuf>,
+        /// Replace an existing --output file
+        #[arg(long, requires = "output")]
+        force: bool,
+        /// Include the source excerpt in JSON and saved reports (off by default)
+        #[arg(long)]
+        include_source: bool,
+        /// Include full compiler traces in JSON and saved reports (off by default)
+        #[arg(long)]
+        include_trace: bool,
+    },
+    /// Reopen a saved report offline. Project tools are not run; the evidence is shown as recorded
+    Report {
+        file: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check Node, TypeScript and Vite availability for a project without running project code
+    Doctor {
+        #[arg(default_value = ".")]
+        project: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -90,15 +121,56 @@ fn contexts(value: &str) -> Result<Vec<model::Context>> {
             "typescript" => Ok(model::Context::Typescript),
             "vite" => Ok(model::Context::Vite),
             "node" => Ok(model::Context::Node),
-            _ => bail!("Choose contexts from typescript,vite,node."),
+            "" => bail!(
+                "--contexts has an empty entry. Choose one to three of typescript,vite,node separated by commas."
+            ),
+            other => bail!(
+                "Unknown context \"{other}\". Choose one to three of typescript,vite,node separated by commas."
+            ),
         })
         .collect()
 }
-fn render(report: &model::Report) {
+fn mode(value: Option<&str>) -> Option<model::Mode> {
+    value.map(|m| {
+        if m == "cjs" {
+            model::Mode::Cjs
+        } else {
+            model::Mode::Esm
+        }
+    })
+}
+/// Canonical project directory, with an error that names the path the user gave.
+fn project_dir(path: &Path) -> Result<PathBuf> {
+    let root = path
+        .canonicalize()
+        .with_context(|| format!("Project folder {} could not be opened", path.display()))?;
+    ensure!(
+        root.is_dir(),
+        "{} is a file. Pass the project folder that contains package.json.",
+        path.display()
+    );
+    Ok(root)
+}
+fn styles() -> (&'static str, &'static str) {
     let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
-    let accent = if color { "\x1b[38;5;141m" } else { "" };
-    let reset = if color { "\x1b[0m" } else { "" };
-    println!("\n  {accent}◈ ModuleLens{reset}  ·  import inspection\n");
+    if color {
+        ("\x1b[38;5;141m", "\x1b[0m")
+    } else {
+        ("", "")
+    }
+}
+/// Where the observations in a rendered report came from.
+enum Origin<'a> {
+    Live,
+    Saved(&'a Path),
+}
+fn render(report: &model::Report, origin: Origin) {
+    let (accent, reset) = styles();
+    let heading = match origin {
+        Origin::Live => "import inspection",
+        Origin::Saved(_) => "saved report · offline evidence",
+    };
+    println!("\n  {accent}◈ ModuleLens{reset}  ·  {heading}\n");
     println!(
         "  {}\n  {}:{}\n",
         terminal_safe(&report.specifier),
@@ -113,11 +185,72 @@ fn render(report: &model::Report) {
             terminal_safe(o.target.as_deref().unwrap_or("No target"))
         );
     }
+    for o in report
+        .observations
+        .iter()
+        .filter(|o| o.status.unavailable())
+    {
+        if let Some(diagnostic) = o.evidence.first() {
+            println!(
+                "\n  {} {}: {}",
+                o.context.as_str(),
+                o.status.as_str(),
+                terminal_safe(&diagnostic.value)
+            );
+        }
+    }
     println!(
-        "\n  {accent}{}{reset}\n\n  {}\n\n  Next step\n  {}\n\n  Resolution only. Module loading and execution were not checked.\n",
+        "\n  {accent}{}{reset}\n\n  {}\n\n  Next step\n  {}\n\n  Resolution only. Module loading and execution were not checked.",
         terminal_safe(&report.finding.title),
         terminal_safe(&report.finding.description),
         terminal_safe(&report.finding.next_step)
+    );
+    if let Origin::Saved(file) = origin {
+        println!(
+            "  Recorded in {}. Project tools were not run; repeat `modulelens explain` to resolve again.",
+            terminal_safe(&file.display().to_string())
+        );
+    }
+    println!();
+}
+fn render_capabilities(root: &Path, caps: &api::Capabilities) {
+    let (accent, reset) = styles();
+    println!("\n  {accent}◈ ModuleLens{reset}  ·  environment check\n");
+    println!(
+        "  Project      {}\n  ModuleLens   {}\n",
+        terminal_safe(&root.display().to_string()),
+        env!("CARGO_PKG_VERSION")
+    );
+    for tool in &caps.tools {
+        println!(
+            "  {:<12} {:<12} {}",
+            tool.context.as_str(),
+            terminal_safe(tool.version.as_deref().unwrap_or("—")),
+            match tool.status {
+                api::ToolStatus::Available => "available",
+                api::ToolStatus::Missing => "missing",
+                api::ToolStatus::Unsupported => "unsupported",
+            }
+        );
+    }
+    for tool in caps
+        .tools
+        .iter()
+        .filter(|t| t.status != api::ToolStatus::Available)
+    {
+        println!(
+            "\n  {}: {}",
+            tool.context.as_str(),
+            terminal_safe(&tool.detail)
+        );
+    }
+    println!(
+        "\n  {}\n  Tools were located without running project code. Analyses still need --trust.\n",
+        if caps.complete() {
+            "Every resolver context can run for this project."
+        } else {
+            "Some contexts are unavailable. ModuleLens reports them instead of guessing."
+        }
     );
 }
 #[tokio::main]
@@ -141,15 +274,7 @@ async fn run(cli: Cli) -> Result<u8> {
             port,
             no_browser,
         } => {
-            server::serve(
-                project
-                    .canonicalize()
-                    .context("Project directory not found")?,
-                trust,
-                port,
-                no_browser,
-            )
-            .await?;
+            server::serve(project_dir(&project)?, trust, port, no_browser).await?;
             Ok(0)
         }
         Commands::Demo { port, no_browser } => {
@@ -169,40 +294,93 @@ async fn run(cli: Cli) -> Result<u8> {
             file,
             specifier,
             contexts: selected,
-            mode,
+            mode: requested_mode,
             trust,
             json: as_json,
+            output,
+            force,
+            include_source,
+            include_trace,
         } => {
             let selected = contexts(&selected)?;
             model::check_request(&file, &specifier, &selected).map_err(anyhow::Error::msg)?;
+            let mode = model::check_mode(&file, mode(requested_mode.as_deref()), &selected)
+                .map_err(anyhow::Error::msg)?;
+            let root = project_dir(&project)?;
+            ensure!(
+                root.join(&file).is_file(),
+                "The importing file {file} was not found in {}. --file is relative to --project.",
+                root.display()
+            );
+            if let Some(path) = &output {
+                report_file::check_destination(path, force)?;
+            }
             require_trust(trust)?;
-            let root = project.canonicalize()?;
             let resolution: model::Resolution=worker::request(&root,json!({"operation":"explain","importer":file,"specifier":specifier,"contexts":selected,"mode":mode})).await?;
             let report = model::explain(resolution);
-            let code = if report.observations.iter().any(|o| o.status.unavailable()) {
-                2
-            } else if report.finding.severity == model::Severity::Warning {
-                1
-            } else {
-                0
+            let code = model::exit_code(&report);
+            let sharing = model::Sharing {
+                source: include_source,
+                trace: include_trace,
             };
-            if as_json {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&model::shareable(report))?
+            let shared = model::shareable(report.clone(), sharing);
+            if let Some(path) = &output {
+                report_file::write(path, &shared, force)?;
+                eprintln!(
+                    "  Saved report to {} (source excerpt {}, compiler trace {}).",
+                    terminal_safe(&path.display().to_string()),
+                    if include_source {
+                        "included"
+                    } else {
+                        "excluded"
+                    },
+                    if include_trace {
+                        "included"
+                    } else {
+                        "excluded"
+                    }
                 );
+            }
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&shared)?);
             } else {
-                render(&report);
+                render(&report, Origin::Live);
             }
             Ok(code)
+        }
+        Commands::Report {
+            file,
+            json: as_json,
+        } => {
+            let report = report_file::read(&file)?;
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                render(&report, Origin::Saved(&file));
+            }
+            Ok(model::exit_code(&report))
+        }
+        Commands::Doctor {
+            project,
+            json: as_json,
+        } => {
+            let root = project_dir(&project)?;
+            let caps: api::Capabilities =
+                worker::request(&root, json!({"operation":"capabilities"})).await?;
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&caps)?);
+            } else {
+                render_capabilities(&root, &caps);
+            }
+            Ok(if caps.complete() { 0 } else { 2 })
         }
         Commands::Scan {
             project,
             trust,
             json: as_json,
         } => {
+            let root = project_dir(&project)?;
             require_trust(trust)?;
-            let root = project.canonicalize()?;
             let result: api::ImportList =
                 worker::request(&root, json!({"operation":"scan"})).await?;
             if as_json {

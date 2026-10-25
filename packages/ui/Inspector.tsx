@@ -14,6 +14,7 @@ import {
   Copy,
   FileCode2,
   Folder,
+  FolderOpen,
   Info,
   LoaderCircle,
   LockKeyhole,
@@ -22,12 +23,15 @@ import {
   ShieldCheck,
   Terminal,
   ExternalLink,
+  X,
 } from 'lucide-react';
 import {
+  ContractError,
   apiErrorMessage,
   parseAnalysisTask,
   parseImportList,
   parseRecordedExamples,
+  parseReport,
   parseSessionInfo,
   parseTrustGranted,
   type Context,
@@ -84,6 +88,23 @@ function sessionCredential() {
 const credential = sessionCredential();
 const emptyImports: ImportItem[] = [];
 
+// A saved report may be as large as the CLI accepts.
+const reportFileLimit = 16 * 1024 * 1024;
+/** Reads a user-chosen report file. It is offline evidence: nothing is re-resolved. */
+async function readReportFile(file: File): Promise<Report> {
+  if (file.size > reportFileLimit)
+    throw new ContractError('The selected file is larger than the 16 MiB a report may be.');
+  let data: unknown;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    throw new ContractError(
+      'The selected file is not JSON. Choose a report exported by ModuleLens.',
+    );
+  }
+  return parseReport(data, 'The selected report');
+}
+
 // Transport budget for one API response, enforced while streaming.
 const responseLimit = 4 * 1024 * 1024;
 async function api<T>(
@@ -133,6 +154,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const [includeSource, setIncludeSource] = useState(false);
   const [includeTrace, setIncludeTrace] = useState(false);
   const [toast, setToast] = useState('');
+  // A reopened report replaces the live or recorded view until it is closed.
+  const [saved, setSaved] = useState<{ report: Report; name: string } | null>(null);
+  const [openError, setOpenError] = useState<Error | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const evidenceRef = useRef<HTMLHeadingElement>(null);
   const session = useQuery({
@@ -202,20 +227,23 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     const timer = setTimeout(() => setToast(''), 3000);
     return () => clearTimeout(timer);
   }, [toast]);
-  const report = live
-    ? lastReport &&
-      lastReport.importer === selected?.importer &&
-      lastReport.specifier === selected?.specifier &&
-      sameContexts(lastReport, selectedContexts)
-      ? lastReport
-      : null
-    : examples.reports.find(
-        (r) =>
-          r.importer === selected?.importer &&
-          r.specifier === selected?.specifier &&
-          sameContexts(r, selectedContexts),
-      );
-  const busy = live && (start.isPending || (!task.error && task.data?.status === 'resolving'));
+  const report = saved
+    ? saved.report
+    : live
+      ? lastReport &&
+        lastReport.importer === selected?.importer &&
+        lastReport.specifier === selected?.specifier &&
+        sameContexts(lastReport, selectedContexts)
+        ? lastReport
+        : null
+      : examples.reports.find(
+          (r) =>
+            r.importer === selected?.importer &&
+            r.specifier === selected?.specifier &&
+            sameContexts(r, selectedContexts),
+        );
+  const busy =
+    !saved && live && (start.isPending || (!task.error && task.data?.status === 'resolving'));
   const error =
     (!live && recorded.error) ||
     session.error ||
@@ -278,6 +306,24 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       summary: `${evidenceCount} evidence items from ${observations.length} ${observations.length === 1 ? 'context' : 'contexts'}. Source excerpt ${includeSource ? 'included' : 'excluded'}; compiler trace ${includeTrace ? 'included' : 'excluded'}.`,
     };
   }, [report, includeSource, includeTrace]);
+  const openReport = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const opened = await readReportFile(file);
+      setSaved({ report: opened, name: file.name });
+      setOpenError(null);
+      setEvidenceContext(opened.observations[0]?.context ?? 'typescript');
+      setEvidenceTab('configuration');
+      setToast('Saved report opened. No project tools ran.');
+    } catch (error) {
+      setOpenError(error instanceof Error ? error : new Error(String(error)));
+    }
+  };
+  const closeSaved = () => {
+    setSaved(null);
+    setToast(live ? 'Saved report closed. Showing the local session.' : 'Saved report closed.');
+  };
+  const shown = saved ? saved.report : selected;
   const download = () => {
     if (!exported) return;
     const url = URL.createObjectURL(new Blob([exported.text], { type: 'application/json' }));
@@ -316,9 +362,9 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           </span>
         </div>
         <div className="header-right">
-          <span className={cn('badge', live ? 'badge-cyan' : '')}>
+          <span className={cn('badge', live && !saved ? 'badge-cyan' : '')}>
             <span className="dot" />
-            {live ? 'Local session' : 'Recorded example'}
+            {saved ? 'Saved report' : live ? 'Local session' : 'Recorded example'}
           </span>
           <span className="header-divider" />
           {!embedded && <ThemeButton />}
@@ -332,17 +378,31 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           </Button>
         </div>
       </header>
-      {!live && (
-        <div className="notice">
-          <Info size={13} />
+      {saved ? (
+        <div className="notice saved-notice" role="status">
+          <FolderOpen size={13} />
           <span>
-            <strong>Explore a real recorded result.</strong> These observations came from the
-            bundled fixture. No project is connected.
+            <strong>Saved report · offline evidence.</strong> Opened from{' '}
+            <span className="mono">{saved.name}</span>. These observations were recorded when it was
+            exported; no project tools ran.
           </span>
-          <button className="notice-link" onClick={() => setHelpOpen(true)}>
-            Run on your project <span aria-hidden="true">↗</span>
+          <button className="notice-link" onClick={closeSaved}>
+            Close saved report <X size={12} aria-hidden="true" />
           </button>
         </div>
+      ) : (
+        !live && (
+          <div className="notice">
+            <Info size={13} />
+            <span>
+              <strong>Explore a real recorded result.</strong> These observations came from the
+              bundled fixture. No project is connected.
+            </span>
+            <button className="notice-link" onClick={() => setHelpOpen(true)}>
+              Run on your project <span aria-hidden="true">↗</span>
+            </button>
+          </div>
+        )
       )}
       <div className="app-layout">
         <aside className="import-sidebar" aria-label="Project imports">
@@ -374,8 +434,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                     <button
                       key={item.id}
                       className="import-button"
-                      aria-current={selected?.id === item.id ? 'true' : undefined}
+                      aria-current={!saved && selected?.id === item.id ? 'true' : undefined}
                       onClick={() => {
+                        // Choosing an import returns to the live or recorded view.
+                        setSaved(null);
                         setSelectedId(item.id);
                         setTaskId('');
                       }}
@@ -436,7 +498,17 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             </div>
           ) : (
             <>
-              {error && (
+              {openError && (
+                <div className="error-box" role="alert">
+                  {openError.message}
+                  <div style={{ marginTop: 10 }}>
+                    <Button size="small" onClick={() => setOpenError(null)}>
+                      Dismiss
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {error && !saved && (
                 <div className="error-box" role="alert">
                   {error.message}
                   <div style={{ marginTop: 10 }}>
@@ -452,16 +524,16 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   </div>
                 </div>
               )}
-              {selected && (
+              {shown && (
                 <>
                   <div>
                     <div className="selection-box">
-                      <code>{selected.specifier}</code>
+                      <code>{shown.specifier}</code>
                       <Button
                         variant="ghost"
                         size="icon"
                         aria-label="Copy import specifier"
-                        onClick={() => copy(selected.specifier)}
+                        onClick={() => copy(shown.specifier)}
                       >
                         <Copy size={15} />
                       </Button>
@@ -469,66 +541,81 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                     <div className="importer-line">
                       Imported in{' '}
                       <code>
-                        {selected.importer}:{selected.line}
+                        {shown.importer}:{shown.line}
                       </code>
                     </div>
                   </div>
-                  <div className="scope-row">
-                    <span className="scope-label">Compare in</span>
-                    {contexts.map((context) => (
-                      <button
-                        key={context}
-                        className="scope-button"
-                        aria-pressed={selectedContexts.includes(context)}
-                        onClick={() => toggleContext(context)}
-                      >
-                        <span className="scope-check">
-                          {selectedContexts.includes(context) ? (
-                            <Check size={11} />
+                  {saved ? (
+                    <div className="scope-row">
+                      <span className="scope-label">Recorded in</span>
+                      <span className="muted" style={{ fontSize: 'var(--text-meta)' }}>
+                        {saved.report.observations.map((o) => names[o.context]).join(', ')}
+                      </span>
+                    </div>
+                  ) : (
+                    selected && (
+                      <div className="scope-row">
+                        <span className="scope-label">Compare in</span>
+                        {contexts.map((context) => (
+                          <button
+                            key={context}
+                            className="scope-button"
+                            aria-pressed={selectedContexts.includes(context)}
+                            onClick={() => toggleContext(context)}
+                          >
+                            <span className="scope-check">
+                              {selectedContexts.includes(context) ? (
+                                <Check size={11} />
+                              ) : (
+                                <span style={{ width: 11, display: 'inline-block' }} />
+                              )}
+                            </span>
+                            {names[context]}
+                          </button>
+                        ))}
+                        <Button
+                          size="small"
+                          disabled={!live || busy}
+                          title={
+                            !live
+                              ? 'This is a recorded example. Run locally to re-query your tools.'
+                              : undefined
+                          }
+                          onClick={() => start.mutate(selected)}
+                        >
+                          {busy ? (
+                            <LoaderCircle size={12} className="spin" />
                           ) : (
-                            <span style={{ width: 11, display: 'inline-block' }} />
+                            <RefreshCw size={12} />
                           )}
-                        </span>
-                        {names[context]}
-                      </button>
-                    ))}
-                    <Button
-                      size="small"
-                      disabled={!live || busy}
-                      title={
-                        !live
-                          ? 'This is a recorded example. Run locally to re-query your tools.'
-                          : undefined
-                      }
-                      onClick={() => start.mutate(selected)}
-                    >
-                      {busy ? <LoaderCircle size={12} className="spin" /> : <RefreshCw size={12} />}
-                      Re-run
-                    </Button>
-                    {busy && (
-                      <Button
-                        size="small"
-                        variant="ghost"
-                        onClick={() => {
-                          void (async () => {
-                            if (taskId)
-                              await api(`/analyses/${taskId}`, parseAnalysisTask, {
-                                method: 'DELETE',
+                          Re-run
+                        </Button>
+                        {busy && (
+                          <Button
+                            size="small"
+                            variant="ghost"
+                            onClick={() => {
+                              void (async () => {
+                                if (taskId)
+                                  await api(`/analyses/${taskId}`, parseAnalysisTask, {
+                                    method: 'DELETE',
+                                  });
+                                await task.refetch();
+                              })().catch((error: unknown) => {
+                                setToast(
+                                  error instanceof Error
+                                    ? error.message
+                                    : 'Cancellation failed. Retry the request.',
+                                );
                               });
-                            await task.refetch();
-                          })().catch((error: unknown) => {
-                            setToast(
-                              error instanceof Error
-                                ? error.message
-                                : 'Cancellation failed. Retry the request.',
-                            );
-                          });
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    )}
-                  </div>
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        )}
+                      </div>
+                    )
+                  )}
                 </>
               )}
               {busy && !report && (
@@ -545,9 +632,11 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       <span className="badge">
                         {busy
                           ? 'Refreshing observations…'
-                          : live
-                            ? 'Live observations'
-                            : 'Recorded observations'}
+                          : saved
+                            ? 'Saved observations'
+                            : live
+                              ? 'Live observations'
+                              : 'Recorded observations'}
                       </span>
                     </div>
                     <div className={cn('resolver-grid', `count-${report.observations.length}`)}>
@@ -622,6 +711,22 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               Resolution only · Modules are not loaded
             </p>
             <div className="footer-actions">
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                tabIndex={-1}
+                aria-label="Saved report file"
+                onChange={(e) => {
+                  void openReport(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              <Button size="small" onClick={() => fileRef.current?.click()}>
+                <FolderOpen size={12} />
+                Open report
+              </Button>
               <Button size="small" disabled={!report} onClick={() => copy(summary)}>
                 <Copy size={12} />
                 Copy summary

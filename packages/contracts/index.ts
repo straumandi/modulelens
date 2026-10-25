@@ -50,7 +50,13 @@ export function parseReport(data: unknown, subject = 'The report'): Report {
       `${subject} uses report format ${JSON.stringify(data.schemaVersion)}. This ModuleLens build reads format ${REPORT_SCHEMA_VERSION} only.`,
     );
   }
-  return parse(validateReport, subject, data);
+  const report = parse(validateReport, subject, data);
+  // JSON Schema cannot express unique contexts; the Rust reader rejects duplicates too.
+  const contexts = report.observations.map((o) => o.context);
+  if (new Set(contexts).size !== contexts.length) {
+    throw new ContractError(`${subject} contains the same resolver context twice.`);
+  }
+  return report;
 }
 export const parseSessionInfo = (data: unknown): SessionInfo =>
   parse(validateSessionInfo, 'The local session response', data);

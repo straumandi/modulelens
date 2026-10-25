@@ -1,4 +1,8 @@
-use crate::{api::ImportList, model::Resolution, privacy::Redactor};
+use crate::{
+    api::{Capabilities, ImportList},
+    model::Resolution,
+    privacy::Redactor,
+};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -31,6 +35,11 @@ pub trait Bounded: Sized {
 impl Bounded for Resolution {
     fn bounded(self) -> Result<Self> {
         Resolution::bounded(self)
+    }
+}
+impl Bounded for Capabilities {
+    fn bounded(self) -> Result<Self> {
+        Capabilities::bounded(self)
     }
 }
 impl Bounded for ImportList {

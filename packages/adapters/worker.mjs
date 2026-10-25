@@ -27,6 +27,22 @@ function checkedFile(root, file) {
     throw new Error('Choose a source file smaller than 256 KiB.');
   return absolute;
 }
+// Keep in sync with package.json engines and the CLI help text.
+const NODE_MINIMUM = [22, 16, 0];
+const nodeSupported = () => {
+  const current = process.versions.node.split('.').map(Number);
+  for (let i = 0; i < 3; i++)
+    if (current[i] !== NODE_MINIMUM[i]) return current[i] > NODE_MINIMUM[i];
+  return true;
+};
+const toolNames = { typescript: 'TypeScript', vite: 'Vite' };
+const missingTool = (name) =>
+  new Error(
+    `${toolNames[name]} is not installed for this project. Install it as a project dependency to compare ${toolNames[name]} resolution, or exclude it from the comparison.`,
+  );
+const viteSupported = (version) => Number(version.split('.')[0]) === 7;
+const viteUnsupported = (version) =>
+  `Vite ${version} is installed. This preview validates Vite 7 only; other versions need adapter verification.`;
 function installed(req, name) {
   const entry = req.resolve(name);
   let directory = path.dirname(entry);
@@ -157,8 +173,8 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
   let tool;
   try {
     tool = installed(req, 'typescript');
-  } catch (e) {
-    return failure('typescript', e, 'not installed', 'unsupported');
+  } catch {
+    return failure('typescript', missingTool('typescript'), 'not installed', 'unsupported');
   }
   try {
     const ts = req('typescript');
@@ -254,16 +270,15 @@ async function viteResolve(root, importer, specifier, req) {
   let tool;
   try {
     tool = installed(req, 'vite');
-  } catch (e) {
-    return failure('vite', e, 'not installed', 'unsupported');
+  } catch {
+    return failure('vite', missingTool('vite'), 'not installed', 'unsupported');
   }
   let server;
   try {
-    const major = Number(tool.pkg.version.split('.')[0]);
-    if (major !== 7)
+    if (!viteSupported(tool.pkg.version))
       return failure(
         'vite',
-        new Error('This preview validates Vite 7. Other versions need adapter verification.'),
+        new Error(viteUnsupported(tool.pkg.version)),
         tool.pkg.version,
         'unsupported',
       );
@@ -378,9 +393,53 @@ function scan(root) {
   }
   return { imports: imports.slice(0, 1000), limited: files.length > 500 || inspected > 10000 };
 }
+// Locates each tool by module resolution and reads its package.json. Nothing from the
+// project is loaded, so this runs before trust.
+function capabilities(req) {
+  const tool = (name, supported, unsupported) => {
+    try {
+      const { pkg } = installed(req, name);
+      return supported(pkg.version)
+        ? { context: name, status: 'available', version: pkg.version, detail: 'Installed.' }
+        : {
+            context: name,
+            status: 'unsupported',
+            version: pkg.version,
+            detail: unsupported(pkg.version),
+          };
+    } catch {
+      return { context: name, status: 'missing', version: null, detail: missingTool(name).message };
+    }
+  };
+  return {
+    nodeMinimum: NODE_MINIMUM.join('.'),
+    tools: [
+      tool('typescript', () => true),
+      tool('vite', viteSupported, viteUnsupported),
+      nodeSupported()
+        ? {
+            context: 'node',
+            status: 'available',
+            version: process.version,
+            detail: 'Runs the selected Node on PATH.',
+          }
+        : {
+            context: 'node',
+            status: 'unsupported',
+            version: process.version,
+            detail: `Node ${process.version} is older than ${NODE_MINIMUM.join('.')}. Install Node ${NODE_MINIMUM.join('.')} or later and put it first on PATH.`,
+          },
+    ],
+  };
+}
 export async function handle(request) {
   const root = fs.realpathSync(request.root);
   const req = createRequire(path.join(root, 'package.json'));
+  if (request.operation === 'capabilities') return capabilities(req);
+  if (!nodeSupported())
+    throw new Error(
+      `Node ${process.version} is older than ${NODE_MINIMUM.join('.')}. Install Node ${NODE_MINIMUM.join('.')} or later and put it first on PATH.`,
+    );
   if (request.operation === 'scan') return scan(root);
   const importer = checkedFile(root, request.importer);
   const specifier = request.specifier;

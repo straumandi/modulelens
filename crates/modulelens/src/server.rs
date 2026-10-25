@@ -383,6 +383,10 @@ mod tests {
             }],
             observations: vec![],
         });
-        assert!(crate::model::shareable(report).source.is_empty());
+        assert!(
+            crate::model::shareable(report, Default::default())
+                .source
+                .is_empty()
+        );
     }
 }

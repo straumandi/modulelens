@@ -1,0 +1,246 @@
+// CLI acceptance: option validation, stdout/stderr separation, saved-report round trip and
+// first-use diagnostics, run against the real binary and the demo project's installed tools.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { binary, workspace } from './support/server.mjs';
+import {
+  validateCapabilities,
+  validateReport,
+} from '../packages/contracts/generated/validators.js';
+
+const demo = path.join(workspace, 'fixtures/demo');
+const cli = (args, { env = {}, cwd = workspace } = {}) =>
+  spawnSync(binary, args, {
+    cwd,
+    encoding: 'utf8',
+    timeout: 60_000,
+    // Piped, so the CLI must not style its output; NO_COLOR is deliberately unset here.
+    env: { ...process.env, NO_COLOR: '', ...env },
+  });
+const explain = (...extra) => [
+  'explain',
+  '--project',
+  demo,
+  '--file',
+  'src/server.ts',
+  '--import',
+  '@/lib/money',
+  '--trust',
+  ...extra,
+];
+const scratch = () => fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens cli '));
+const valid = (validator, body) => {
+  assert.ok(validator(body), JSON.stringify(validator.errors));
+  return body;
+};
+
+test('invalid input fails with exit 2, an actionable stderr message and empty stdout', () => {
+  const cases = [
+    [['--contexts', 'ts'], /Unknown context "ts"/],
+    [['--contexts', 'node,,vite'], /empty entry/],
+    [['--contexts', 'node,node'], /different contexts/],
+    [['--contexts', 'vite', '--mode', 'cjs'], /Vite client resolution has no CommonJS mode/],
+  ];
+  const elsewhere = (project) => explain('--json').map((a) => (a === demo ? project : a));
+  for (const [args, message] of [
+    ...cases.map(([extra, message]) => [[...explain('--json'), ...extra], message]),
+    [elsewhere(path.join(demo, 'missing')), /Project folder .*missing could not be opened/],
+    [elsewhere(path.join(demo, 'package.json')), /is a file/],
+  ]) {
+    const extra = args.slice(-3);
+    const result = cli(args);
+    assert.equal(result.status, 2, `${extra.join(' ')}: ${result.stderr}`);
+    assert.equal(result.stdout, '', extra.join(' '));
+    assert.match(result.stderr, message);
+  }
+  const importer = cli([
+    'explain',
+    '--project',
+    demo,
+    '--file',
+    'src/absent.ts',
+    '--import',
+    'x',
+    '--trust',
+    '--json',
+  ]);
+  assert.equal(importer.status, 2);
+  assert.match(importer.stderr, /src\/absent\.ts was not found .*relative to --project/);
+  const mode = cli([
+    'explain',
+    '--project',
+    demo,
+    '--file',
+    'a.mjs',
+    '--import',
+    'x',
+    '--mode',
+    'cjs',
+  ]);
+  assert.equal(mode.status, 2);
+  assert.match(mode.stderr, /--mode cjs conflicts with an \.mjs/);
+  // Usage errors are validated before the trust gate, so the user learns about them first.
+  const untrusted = cli(['explain', '--project', demo, '--file', 'src/absent.ts', '--import', 'x']);
+  assert.match(untrusted.stderr, /was not found/);
+  const force = cli(['explain', '--project', demo, '--file', 'x', '--import', 'y', '--force']);
+  assert.equal(force.status, 2, 'clap usage errors keep exit code 2');
+  assert.match(force.stderr, /--output/);
+});
+
+test('a saved report reopens offline, unchanged, and visibly distinct from live resolution', () => {
+  const dir = scratch();
+  const file = path.join(dir, 'money report.json');
+  try {
+    const live = cli(explain('--output', file));
+    assert.equal(live.status, 1, live.stderr);
+    assert.equal(live.stdout.includes('\u001b'), false, 'piped output has no ANSI styling');
+    assert.match(live.stdout, /import inspection/);
+    assert.match(live.stderr, /Saved report to .*source excerpt excluded, compiler trace excluded/);
+    const saved = valid(validateReport, JSON.parse(fs.readFileSync(file, 'utf8')));
+    assert.deepEqual(saved.source, [], 'source is opt-in');
+    assert.equal(
+      saved.observations.flatMap((o) => o.evidence).some((e) => e.kind === 'trace'),
+      false,
+      'traces are opt-in',
+    );
+    assert.deepEqual(fs.readdirSync(dir), ['money report.json'], 'no temporary files remain');
+
+    // Reopen with no Node on PATH: reading a report cannot run the resolver or project code.
+    const empty = path.join(dir, 'empty-path');
+    fs.mkdirSync(empty);
+    const reopened = cli(['report', file], { env: { PATH: empty }, cwd: dir });
+    assert.equal(reopened.status, 1, reopened.stderr);
+    assert.match(reopened.stdout, /saved report · offline evidence/);
+    assert.match(reopened.stdout, /Project tools were not run/);
+    assert.match(reopened.stdout, /The alias stops before the runtime\./);
+    const json = cli(['report', file, '--json'], { env: { PATH: empty } });
+    assert.equal(json.status, 1);
+    assert.deepEqual(JSON.parse(json.stdout), saved);
+    assert.equal(json.stderr, '');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('saving never replaces a file without --force and checks before running tools', () => {
+  const dir = scratch();
+  const file = path.join(dir, 'report.json');
+  try {
+    fs.writeFileSync(file, 'keep me');
+    // An untrusted request still fails on the destination first: nothing ran.
+    const refused = cli([
+      'explain',
+      '--project',
+      demo,
+      '--file',
+      'src/server.ts',
+      '--import',
+      'x',
+      '--output',
+      file,
+      '--json',
+    ]);
+    assert.equal(refused.status, 2);
+    assert.equal(refused.stdout, '');
+    assert.match(refused.stderr, /already exists\. Choose another name, or pass --force/);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'keep me');
+    const folder = cli(explain('--output', dir));
+    assert.equal(folder.status, 2);
+    assert.match(folder.stderr, /is a folder/);
+    const replaced = cli(explain('--output', file, '--force', '--include-source', '--json'));
+    assert.equal(replaced.status, 1, replaced.stderr);
+    const saved = valid(validateReport, JSON.parse(fs.readFileSync(file, 'utf8')));
+    assert.ok(saved.source.length > 0, '--include-source keeps the excerpt');
+    assert.deepEqual(JSON.parse(replaced.stdout), saved, '--json prints what was saved');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('reopening rejects foreign, newer and tampered reports with exit 2', () => {
+  const dir = scratch();
+  try {
+    const file = path.join(dir, 'report.json');
+    assert.equal(cli(explain('--output', file)).status, 1);
+    const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const cases = [
+      [{ ...report, schemaVersion: 2 }, /unsupported report schema version 2/],
+      [{ ...report, origin: 'live' }, /unknown field `origin`/],
+      [{ imports: [], limited: false }, /not a ModuleLens report/],
+      [
+        { ...report, observations: [report.observations[0], report.observations[0]] },
+        /typescript context twice/,
+      ],
+      [{ ...report, specifier: 'x'.repeat(2049) }, /import specifier is longer than the 2048/],
+    ];
+    for (const [body, message] of cases) {
+      const tampered = path.join(dir, 'tampered.json');
+      fs.writeFileSync(tampered, JSON.stringify(body));
+      const result = cli(['report', tampered, '--json']);
+      assert.equal(result.status, 2, result.stderr);
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, message);
+    }
+    const missing = cli(['report', path.join(dir, 'absent.json')]);
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /was not found/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('doctor reports installed resolver capabilities without trust', () => {
+  const ready = cli(['doctor', demo, '--json']);
+  assert.equal(ready.status, 0, ready.stderr);
+  const caps = valid(validateCapabilities, JSON.parse(ready.stdout));
+  assert.deepEqual(
+    caps.tools.map((t) => `${t.context}:${t.status}`),
+    ['typescript:available', 'vite:available', 'node:available'],
+  );
+  const vite = JSON.parse(
+    fs.readFileSync(path.join(demo, 'node_modules/vite/package.json'), 'utf8'),
+  );
+  assert.equal(caps.tools[1].version, vite.version);
+  assert.equal(caps.tools[2].version, process.version);
+
+  const dir = scratch();
+  try {
+    // No dependencies installed, and a config that would prove execution if it ran.
+    fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"bare"}');
+    fs.writeFileSync(
+      path.join(dir, 'vite.config.mjs'),
+      `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(path.join(dir, 'executed'))}, '1');`,
+    );
+    const bare = cli(['doctor', dir]);
+    assert.equal(bare.status, 2, 'incomplete tool availability is exit 2');
+    assert.match(bare.stdout, /typescript\s+—\s+missing/);
+    assert.match(bare.stdout, /TypeScript is not installed for this project\. Install it/);
+    assert.match(bare.stdout, /Vite is not installed/);
+    assert.equal(fs.existsSync(path.join(dir, 'executed')), false);
+    const json = valid(validateCapabilities, JSON.parse(cli(['doctor', dir, '--json']).stdout));
+    assert.equal(json.tools.find((t) => t.context === 'vite').status, 'missing');
+    // A live analysis reports the missing tool with the same guidance instead of a stack trace.
+    fs.mkdirSync(path.join(dir, 'src'));
+    fs.writeFileSync(path.join(dir, 'src/a.ts'), "import 'kit';\n");
+    const partial = cli([
+      'explain',
+      '--project',
+      dir,
+      '--file',
+      'src/a.ts',
+      '--import',
+      'kit',
+      '--contexts',
+      'typescript',
+      '--trust',
+    ]);
+    assert.equal(partial.status, 2);
+    assert.match(partial.stdout, /typescript unsupported: TypeScript is not installed/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

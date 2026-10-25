@@ -333,6 +333,15 @@ button svg {
   font-size: var(--text-caption);
   line-height: 1.7;
 }
+/* A reopened report is offline evidence; keep it visibly apart from live results. */
+.saved-notice {
+  border-color: var(--warning);
+  background: var(--warning-wash);
+  color: var(--text);
+}
+.saved-notice svg:first-child {
+  color: var(--warning);
+}
 .notice > svg {
   flex: none;
   color: var(--accent);

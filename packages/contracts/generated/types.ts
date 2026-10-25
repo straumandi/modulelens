@@ -54,12 +54,21 @@ export type EvidenceKind = ("observation" | "mapping" | "trace")
  * via the `definition` "ResolverStatus".
  */
 export type ResolverStatus = ("resolved" | "unresolved" | "unsupported" | "not_applicable" | "failed")
+/**
+ * Whether a resolver context can run for a project, as reported by the worker without
+ * executing project tooling: tools are located by module resolution and their package.json.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "ToolStatus".
+ */
+export type ToolStatus = ("available" | "missing" | "unsupported")
 
 /**
  * Schema root that names every API payload so generators emit each one.
  */
 export interface ApiContract {
 analysis: AnalysisTask
+capabilities: Capabilities
 error: ApiError
 imports: ImportList
 recordedExamples: RecordedExamples
@@ -130,6 +139,29 @@ value: string
 export interface SourceLine {
 line: number
 text: string
+}
+/**
+ * First-use diagnostics for one project (`modulelens doctor`).
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "Capabilities".
+ */
+export interface Capabilities {
+nodeMinimum: string
+/**
+ * @maxItems 3
+ */
+tools: ToolCapability[]
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "ToolCapability".
+ */
+export interface ToolCapability {
+context: Context
+detail: string
+status: ToolStatus
+version?: (string | null)
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
