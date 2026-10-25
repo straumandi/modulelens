@@ -4,13 +4,20 @@ ModuleLens runs on your machine. It starts your project's installed TypeScript a
 
 ## Reporting a vulnerability
 
-Report privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability**. Do not open a public issue, pull request or discussion with vulnerability details.
+Private security intake is **not yet verified**. On 25 October 2026, the owner's
+private-vulnerability-reporting API check returned HTTP404 for this private
+repository. The GitHub advisory form must not be treated as an available route.
+Public launch is blocked until the owner establishes a private channel and verifies
+receipt from a separate account.
 
-If that button is not available, open an issue titled "Security contact request" with **no details**. The maintainer will reply with a private channel.
+Do not post vulnerability details in issues, pull requests or discussions. Existing
+collaborators may use an already established private channel; this policy does not
+invent a contact address. A non-sensitive contact request alone can be filed through
+the support workflow, without logs, reproduction details or exploit information.
 
 Please include the ModuleLens version (`modulelens --version`), platform, Node version, the steps or a minimal project that reproduces the problem, and the impact you observed. Remove secrets, private source and personal paths first.
 
-This is an independent project maintained on a best-effort basis. You can expect an acknowledgement within 7 days. Fixes are released as soon as a correct change is ready, and reporters are credited unless they prefer otherwise.
+This is an independent project maintained on a best-effort basis. No acknowledgement or fix deadline is promised before a reporting route is established. Reporter credit is agreed privately.
 
 ## Supported versions
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { check, slug } from './check-docs.mjs';
 
@@ -17,7 +18,7 @@ test('heading anchors follow GitHub slugs', () => {
 });
 
 test('broken links, missing anchors and personal paths are reported', () => {
-  const dir = fs.mkdtempSync(path.join(root, 'target', 'docs-check-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-docs-check-'));
   const rel = path.relative(root, dir);
   try {
     fs.writeFileSync(

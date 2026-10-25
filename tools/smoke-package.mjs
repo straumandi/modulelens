@@ -48,6 +48,15 @@ try {
   const listing = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).sort();
   const before = listing(install);
   const originalFiles = fileDigests(install);
+  const readme = fs.readFileSync(path.join(install, 'README.md'), 'utf8');
+  for (const match of readme.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g)) {
+    const link = match[1];
+    if (/^(https?:|mailto:|#)/.test(link)) continue;
+    assert.ok(
+      fs.existsSync(path.resolve(install, link.split('#')[0])),
+      `Packaged README link missing: ${link}`,
+    );
+  }
   for (const file of [
     'LICENSE',
     'README.md',
