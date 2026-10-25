@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/straumandi/modulelens/security/advisories/new
+    about: Report privately. Never put vulnerability details in a public issue.
+  - name: Compatibility and troubleshooting
+    url: https://github.com/straumandi/modulelens/blob/main/docs/COMPATIBILITY.md
+    about: Supported versions and fixes for common setup problems.

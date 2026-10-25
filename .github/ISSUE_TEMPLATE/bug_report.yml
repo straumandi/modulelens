@@ -1,0 +1,65 @@
+name: Bug report
+description: ModuleLens reports something that does not match your real tools, or does not work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before posting, remove secrets, private source and personal paths.** Prefer a minimal project you can share. Export reports with the source excerpt and compiler trace left **off** (the default), and review the export preview. Security problems go to SECURITY.md, not here.
+  - type: input
+    id: version
+    attributes:
+      label: ModuleLens version
+      description: Output of `modulelens --version`, or the commit if built from source.
+      placeholder: modulelens 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS on Apple Silicon (release archive)
+        - Linux x64 (release archive)
+        - Built from source (say which OS below)
+        - Other (unsupported)
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: Node, TypeScript and Vite versions
+      description: "`node --version`, and the project's installed `typescript` and `vite` versions."
+      placeholder: Node v22.21.0 · TypeScript 5.9.3 · Vite 7.3.7
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Command or steps
+      description: The exact `modulelens` command, or the inspector steps (importer, specifier, selected contexts, ESM/CJS mode).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the real tool does
+      description: For example the output of `tsc --traceResolution`, a Vite build, or running the file with Node. ModuleLens should match real outcomes.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What ModuleLens showed
+      description: Paste the redacted report JSON (`--json` or Export report) or the error text. The exit code helps too.
+      render: json
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed secrets, private source and personal paths from everything above.
+          required: true

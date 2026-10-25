@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Explain why an import works in your editor but fails when you run it.</strong><br/>A Rust CLI and local inspector for real TypeScript, Vite, and Node resolver outcomes.</p>
 
-<p align="center"><a href="#getting-started">Get started</a> · <a href="#what-works-today">Current capabilities</a> · <a href="docs/DESIGN.md">Design</a> · <a href="docs/IMPLEMENTATION_PLAN.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<p align="center"><a href="#getting-started">Get started</a> · <a href="#what-works-today">Current capabilities</a> · <a href="docs/COMPATIBILITY.md">Compatibility</a> · <a href="SUPPORT.md">Support</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 > **Preview, not yet released.** The CLI, local API, browser inspector, and project site are implemented, and self-contained archives for macOS arm64 and Linux x64 are built and smoke-tested in CI. No release, npm package or crate has been published yet. The repository remains private during incubation. The owner chooses when to publish the repository, releases and site.
 
@@ -26,19 +26,29 @@ Different targets are not automatically defects: declarations and runtime JavaSc
 
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** contain the binary, the browser UI, the resolver adapter and a demo project. They need only **Node.js 22.16+** on `PATH`, which runs your project's own TypeScript and Vite. Verify the checksum before extracting:
+Once a release is published, archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI, the resolver adapter and a demo project. You need only **Node.js 22.16+** on `PATH`, which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
 
 ```sh
-shasum -a 256 -c modulelens-<version>-aarch64-apple-darwin.SHA256SUMS
-tar -xzf modulelens-<version>-aarch64-apple-darwin.tar.gz
-./modulelens-<version>-aarch64-apple-darwin/bin/modulelens demo
+# 1. Verify, then extract (Linux: sha256sum -c and the x86_64-unknown-linux-gnu archive)
+shasum -a 256 -c modulelens-0.1.0-aarch64-apple-darwin.SHA256SUMS
+tar -xzf modulelens-0.1.0-aarch64-apple-darwin.tar.gz
+cd modulelens-0.1.0-aarch64-apple-darwin
+
+# 2. Explore the bundled example in the browser
+bin/modulelens demo
+
+# 3. Explain one import from the bundled demo project in the terminal
+bin/modulelens explain --project share/modulelens/demo \
+  --file src/server.ts --import '@/lib/money' --trust
 ```
 
-Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the layout, inventory and verification details.
+Step 3 prints TypeScript and Vite resolving `src/lib/money.ts` while direct Node ESM finds no target, followed by **"The alias stops before the runtime."** It exits with code **1**, because a supported rule found a warning. Then point it at your own project: `bin/modulelens open /path/to/project`.
+
+Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the archive layout, inventory and verification details, [compatibility and troubleshooting](docs/COMPATIBILITY.md) for supported versions and common errors, and the [release check record](docs/RELEASE_CHECK.md) for exactly what was verified.
 
 ### From a checkout
 
-Requires **Rust stable**, **Node 22.16+**, and **pnpm**. The current integration fixture is tested with Node 24.19, TypeScript 5.9, and Vite 7 on Linux x64. Other platform/version combinations need validation.
+Requires **Rust** (the version pinned in `rust-toolchain.toml`), **Node 22.16+**, and **pnpm** 11. The fixture matrix is TypeScript 5.9.3 and Vite 7.3.7, checked on Linux x64 (CI, Node 24) and macOS arm64 (Node 22). Other combinations have not been verified.
 
 ```sh
 # From a checkout of this repository
@@ -90,7 +100,21 @@ cargo run -- explain --project fixtures/demo --file src/server.ts \
   --import '@modulelens/example-kit' --contexts node --mode cjs --trust
 ```
 
-The CLI respects `NO_COLOR`, omits ANSI styling when piped, and separates JSON output from human diagnostics. Exit codes: **0** completed without an actionable warning; **1** a supported rule found a warning; **2** invalid input, incomplete tool availability, or operational failure. Node resolution uses the CLI's selected Node executable from `PATH`, without inherited `NODE_OPTIONS`; custom loader/condition support is not implemented.
+| Command                           | What it does                                                     | Runs project tooling |
+| --------------------------------- | ---------------------------------------------------------------- | -------------------- |
+| `demo`                            | Opens the bundled example with its installed TypeScript and Vite | Bundled demo only    |
+| `open [project]`                  | Starts the local inspector for a project                         | After you trust it   |
+| `explain --file … --import …`     | Explains one import (`--contexts`, `--mode esm\|cjs`, `--json`)  | With `--trust`       |
+| `scan [project]`                  | Lists literal imports (bounded)                                  | With `--trust`       |
+| `schema [--contract report\|api]` | Prints the JSON Schema of the report or API                      | No                   |
+
+| Exit code | Meaning                                                             |
+| --------- | ------------------------------------------------------------------- |
+| 0         | Completed without an actionable warning                             |
+| 1         | A supported rule found a warning                                    |
+| 2         | Invalid input, incomplete tool availability, or operational failure |
+
+The CLI respects `NO_COLOR`, omits ANSI styling when piped, and keeps JSON on stdout and diagnostics on stderr. Node resolution uses the `node` on `PATH`, without inherited `NODE_OPTIONS`. Custom loaders and conditions are not supported.
 
 ## What works today
 
@@ -138,32 +162,31 @@ flowchart TD
 
 The first slice uses one Rust crate with separate model, worker, server, and CLI modules. Split crates when that separation becomes useful. The frontend shares owned shadcn-style primitives, design tokens, and the same report model across the app and project site. Rust generates the JSON Schemas in `packages/contracts`; the browser uses TypeScript types and validators generated from them.
 
-## Deliberate limits
+## Not implemented
 
-Build/SSR/test-runner resolution, custom Node loaders/conditions, editor-observed state, computed dynamic imports, comprehensive duplicate-package diagnosis, automatic fixes, watch mode, persistent history, Windows/Intel macOS builds and npm distribution are not implemented. Vite configuration executes after trust; arbitrary plugins may have side effects. Only the declared fixture/version matrix has been verified.
+These are planned or out of scope; none of them are claimed today. Build/SSR/test-runner resolution, custom Node loaders/conditions, editor-observed state, computed dynamic imports, comprehensive duplicate-package diagnosis, automatic fixes, watch mode, persistent history, Windows/Intel macOS builds and npm distribution are not implemented. Vite configuration executes after trust; arbitrary plugins may have side effects. Only the declared fixture/version matrix has been verified.
 
 There are existing tools in this area: [AreTheTypesWrong](https://github.com/arethetypeswrong/arethetypeswrong.github.io), TypeScript resolution traces, Node APIs, and Vite inspection. ModuleLens focuses on comparing the developer's application contexts with a short explanation and inspectable evidence.
 
 ## Development checks
 
 ```sh
-cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo build
-pnpm typecheck
-pnpm test:adapters
-pnpm test:api
-pnpm build
+pnpm check        # policy, format, lint, types, Rust, contracts, adapters, API, docs links
 pnpm exec playwright install chromium
-pnpm test:e2e
+pnpm check:ui     # browser journeys in both themes, with axe
+pnpm check:security   # needs: node tools/install-security.mjs
+pnpm package && pnpm smoke:package   # build and verify a release archive for this host
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the fixture strategy, [design](docs/DESIGN.md) for the interface decisions, and [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the broader roadmap. Feature coverage and test coverage are separate; browser checks are only claimed after an actual browser run.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for onboarding and the fixture strategy, [design](docs/DESIGN.md) for the interface decisions, and [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the broader roadmap. Feature coverage and test coverage are separate; browser checks are only claimed after an actual browser run.
+
+## Support, security and conduct
+
+[SUPPORT.md](SUPPORT.md) explains where to ask and what to include. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Participation follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-[MIT](LICENSE). Copyright © 2026 Andreas Armanious.
+[MIT](LICENSE). Copyright © 2026 Andreas Armanious. Bundled third-party material is listed in [third-party notices](docs/THIRD_PARTY_NOTICES.md). Release archives also include a CycloneDX inventory of their dependencies.
 
 ## Contributing and engineering
 

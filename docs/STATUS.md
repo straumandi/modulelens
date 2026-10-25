@@ -1,6 +1,6 @@
 # Implementation status
 
-The first source-checkout preview is implemented on `feat/local-inspector-preview`. This is a reviewable application slice, not a packaged release. The repository remains private and Pages publication remains manual.
+The application, release packaging and generated contracts are on `main`. No release, npm package or crate has been published. The repository remains private, and Pages publication remains a manual owner decision. The exact verified environment is in the [release check record](RELEASE_CHECK.md).
 
 ## Implemented
 
@@ -16,10 +16,10 @@ The first source-checkout preview is implemented on `feat/local-inspector-previe
 
 ## Verified locally
 
-- Five Rust tests, seven adapter tests, and one API integration test.
-- Six Playwright checks covering recorded interactions/export, both themes, mobile, a live trust-gated session, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
+- `pnpm check` (Rust unit tests, real-adapter tests, API and trust integration tests, generated-contract checks) and `pnpm check:ui` pass in CI on `ubuntu-24.04` and locally on macOS arm64.
+- Playwright journeys cover recorded interactions and export, both themes, mobile, a live trust-gated session, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
 - Rust formatting and clippy, TypeScript checks, frontend formatting, and both production builds.
-- Fixture matrix: Linux x64, Node 24.19, TypeScript 5.9, Vite 7. Browser checks used local Chromium 131 in separate invocations because the environment could not install the standard current Playwright browser. CI is configured for Playwright-managed Chromium; its outcome is separate from local checks.
+- Fixture matrix: TypeScript 5.9.3 and Vite 7.3.7, on Linux x64 (CI, Node 24) and macOS arm64 (local, Node 22.21). See [compatibility](COMPATIBILITY.md).
 
 ## Next milestones
 

@@ -1,6 +1,16 @@
 # Contributing to ModuleLens
 
-Start with the setup commands in [README.md](README.md). This repository is incubating privately; the same contribution process can be used after publication.
+Thanks for helping. This guide gets you from a fresh clone to a reviewable change. Be kind and specific: see the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privately ([SECURITY.md](SECURITY.md)).
+
+## First setup
+
+1. Install Node 22.16+, pnpm 11 (`corepack enable` works), and Rust through `rustup`. The repository pins the exact toolchain in `rust-toolchain.toml`.
+2. `pnpm install --frozen-lockfile`
+3. `pnpm build:web`, then `cargo run -- demo` opens the bundled example.
+4. `pnpm check` runs the baseline. Run `pnpm exec playwright install chromium` once, then `pnpm check:ui` for browser journeys.
+5. Optional: `node tools/install-security.mjs` installs the pinned scanners for `pnpm check:security`. CI always runs them.
+
+If a check fails on a clean clone, that is a bug. Please report it with the command output.
 
 ## Useful changes
 
