@@ -10,3 +10,5 @@ export function startServer(
   child: ChildProcess;
   close: () => boolean;
 }>;
+export const workspace: string;
+export const binary: string;

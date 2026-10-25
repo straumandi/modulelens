@@ -18,3 +18,4 @@ run(pnpm, ['build']);
 // The loopback demo servers require apps/web/dist before they can start.
 run(pnpm, ['test:adapters']);
 run(pnpm, ['test:api']);
+run(pnpm, ['test:cli']);

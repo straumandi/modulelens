@@ -12,11 +12,12 @@ The first source-checkout preview is implemented on `feat/local-inspector-previe
 - Light cobalt and dark violet themes, responsive layouts, shared components, and a matching static project site with a visibly recorded explorer.
 - Six example imports and 42 recorded scope combinations generated through the real adapters and Rust engine.
 - Source setup documentation, contribution guidance, CI checks, and a manual-only Pages workflow.
+- CLI `doctor`, `explain --output` and offline `report` reopening; the inspector reopens saved reports as visibly offline evidence.
 - Release archives for macOS arm64 and Linux x64 (binary, UI, adapter, demo with installed tools, CycloneDX inventory, checksums), a packaged smoke test in CI, and an owner-triggered draft-release workflow. See [releasing](RELEASING.md).
 
 ## Verified locally
 
-- Five Rust tests, seven adapter tests, and one API integration test.
+- Rust unit tests, real-adapter tests, API/trust integration tests, and CLI acceptance tests for option validation, saved-report round trips and `doctor` (`pnpm check`).
 - Six Playwright checks covering recorded interactions/export, both themes, mobile, a live trust-gated session, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
 - Rust formatting and clippy, TypeScript checks, frontend formatting, and both production builds.
 - Fixture matrix: Linux x64, Node 24.19, TypeScript 5.9, Vite 7. Browser checks used local Chromium 131 in separate invocations because the environment could not install the standard current Playwright browser. CI is configured for Playwright-managed Chromium; its outcome is separate from local checks.

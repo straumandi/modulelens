@@ -15,6 +15,7 @@
     "demo:record": "node scripts/record-demo.mjs",
     "test:api": "node --test tests/api.test.mjs tests/trust.test.mjs",
     "test:contracts": "node --test tests/contracts.test.mjs",
+    "test:cli": "node --test tests/cli.test.mjs",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings apps packages tests scripts tools playwright.config.ts",

@@ -88,15 +88,32 @@ cargo run -- explain --project fixtures/demo \
 cargo run -- scan fixtures/demo --trust
 cargo run -- explain --project fixtures/demo --file src/server.ts \
   --import '@modulelens/example-kit' --contexts node --mode cjs --trust
+
+# Check which resolver contexts can run, without trusting or running project code
+cargo run -- doctor fixtures/demo
 ```
 
-The CLI respects `NO_COLOR`, omits ANSI styling when piped, and separates JSON output from human diagnostics. Exit codes: **0** completed without an actionable warning; **1** a supported rule found a warning; **2** invalid input, incomplete tool availability, or operational failure. Node resolution uses the CLI's selected Node executable from `PATH`, without inherited `NODE_OPTIONS`; custom loader/condition support is not implemented.
+The CLI respects `NO_COLOR`, omits ANSI styling when piped, and separates JSON output from human diagnostics. Exit codes: **0** completed without an actionable warning; **1** a supported rule found a warning; **2** invalid input, incomplete tool availability, or operational failure. Usage errors (unknown or duplicate contexts, a `--mode` that contradicts an `.mjs`/`.cjs` importer or applies to no selected context, a missing project or importing file) are reported before the trust gate and before any tool runs.
+
+`--mode` defaults to the importer's extension: `.cjs`/`.cts` are CommonJS, everything else is ES modules. `doctor` locates TypeScript and Vite through module resolution and their `package.json` only, reports Node against the 22.16 minimum, and exits **2** when a context is unavailable.
+
+### Save and reopen reports
+
+```sh
+cargo run -- explain --project fixtures/demo --file src/server.ts \
+  --import '@/lib/money' --trust --output money.json
+cargo run -- report money.json          # or --json
+```
+
+`--output` writes the versioned report atomically and refuses to replace an existing file unless you pass `--force`; the destination is checked before any tool runs. Source excerpts and compiler traces are excluded unless you pass `--include-source` / `--include-trace` (these also apply to `--json`).
+
+`report` reopens a saved report offline. It validates the format version, fields and size limits, never runs Node or project tooling, and labels the output **saved report · offline evidence**. Its exit code reflects the saved finding with the same 0/1/2 meanings, so CI can gate on a stored report. In the browser inspector, **Open report** reopens an exported or CLI-saved report the same way, with a banner that separates it from live and recorded results. Node resolution uses the CLI's selected Node executable from `PATH`, without inherited `NODE_OPTIONS`; custom loader/condition support is not implemented.
 
 ## What works today
 
 - **Actual resolver APIs:** TypeScript compiler resolution, Vite 7.3.7 client environment, and native Node ESM/CommonJS resolution from the selected importer.
 - **Evidence-based explanations:** alias/runtime gaps, unresolved relevant contexts, expected declaration/runtime pairing, and partial analysis.
-- **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, and reviewed JSON export.
+- **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, reviewed JSON export, and offline reopening of saved reports.
 - **Two coordinated themes:** dark violet and light cobalt, an original split-prism identity, and layouts designed for phones, tablets, and desktops.
 - **Trust and lifecycle:** explicit project trust, authenticated loopback API, strict Host/Origin checks, bounded worker output/deadlines, and analysis cancellation.
 - **Recorded explorer:** 42 fixture reports generated through the Rust engine and real resolvers, covering all nonempty context selections. Recorded examples are visibly labeled and do not inspect visitor files.
