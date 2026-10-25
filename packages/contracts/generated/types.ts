@@ -8,6 +8,9 @@
  */
 export type AnalysisTask = ({
 id: string
+status: "queued"
+} | {
+id: string
 status: "resolving"
 } | {
 id: string

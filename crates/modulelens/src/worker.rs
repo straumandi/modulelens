@@ -50,14 +50,28 @@ impl Bounded for ImportList {
 
 /// Runs one worker operation, redacts its output and validates it against the expected Rust type.
 pub async fn request<T: DeserializeOwned + Bounded>(root: &Path, request: Value) -> Result<T> {
-    serde_json::from_value::<T>(run(root, request).await?)
+    serde_json::from_value::<T>(run(root, request, &tokio_util::sync::CancellationToken::new()).await?)
         .context(
             "The resolver returned data outside the worker protocol. Update ModuleLens so the worker and CLI match.",
         )?
         .bounded()
 }
 
-async fn run(root: &Path, mut request: Value) -> Result<Value> {
+pub async fn request_cancellable<T: DeserializeOwned + Bounded>(
+    root: &Path,
+    request: Value,
+    cancel: &tokio_util::sync::CancellationToken,
+) -> Result<T> {
+    serde_json::from_value::<T>(run(root, request, cancel).await?)
+        .context("The resolver returned data outside the worker protocol.")?
+        .bounded()
+}
+
+async fn run(
+    root: &Path,
+    mut request: Value,
+    cancel: &tokio_util::sync::CancellationToken,
+) -> Result<Value> {
     request["root"] = json!(root);
     let mut command = Command::new("node");
     command
@@ -68,34 +82,9 @@ async fn run(root: &Path, mut request: Value) -> Result<Value> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let mut child = command
-        .spawn()
-        .context("Node is required. Install a supported Node runtime and try again.")?;
-    let mut stdin = child.stdin.take().context("Cannot open worker input")?;
-    stdin.write_all(&serde_json::to_vec(&request)?).await?;
-    drop(stdin);
-    let stdout = child.stdout.take().context("Cannot read worker output")?;
-    let stderr = child
-        .stderr
-        .take()
-        .context("Cannot read worker diagnostics")?;
-    let read = async move {
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let mut stdout = stdout.take(2 * 1024 * 1024 + 1);
-        let mut stderr = stderr.take(64 * 1024);
-        tokio::try_join!(stdout.read_to_end(&mut out), stderr.read_to_end(&mut err))?;
-        Ok::<_, std::io::Error>((out, err))
-    };
-    let (out, _err) = tokio::time::timeout(Duration::from_secs(25), read)
+    let out = supervise(command, serde_json::to_vec(&request)?, cancel)
         .await
-        .context("Resolver timed out after 25 seconds; its worker was stopped.")??;
-    if out.len() > 2 * 1024 * 1024 {
-        bail!("Resolver output exceeded its size limit.");
-    }
-    let _status = tokio::time::timeout(Duration::from_secs(3), child.wait())
-        .await
-        .context("Resolver did not exit cleanly.")??;
+        .map_err(|e| anyhow::anyhow!(Redactor::for_project(root).redact(&e.to_string())))?;
     let envelope: Envelope = serde_json::from_slice(&out)
         .context("Invalid resolver protocol output. Project tooling may have written to stdout.")?;
     let (version, result) = match envelope {
@@ -117,9 +106,208 @@ async fn run(root: &Path, mut request: Value) -> Result<Value> {
     Ok(data)
 }
 
+/// Each worker owns a fresh process group on the supported Unix platforms. Never
+/// signal a PID discovered in project output. A detached process can escape this
+/// group: trusted project tooling is not a sandbox.
+struct ProcessGroup(i32);
+impl ProcessGroup {
+    fn stop(&mut self) -> Result<()> {
+        if self.0 == 0 {
+            return Ok(());
+        }
+        #[cfg(unix)]
+        {
+            // SAFETY: kill accepts any pid; negative pid addresses our owned group.
+            let result = unsafe { libc::kill(-self.0, libc::SIGKILL) };
+            if result != 0 {
+                let error = std::io::Error::last_os_error();
+                if error.raw_os_error() != Some(libc::ESRCH) {
+                    return Err(error).context("Cannot terminate resolver process group");
+                }
+            }
+        }
+        self.0 = 0;
+        Ok(())
+    }
+}
+impl Drop for ProcessGroup {
+    fn drop(&mut self) {
+        let _ = self.stop();
+    }
+}
+async fn bounded_read(
+    mut pipe: impl tokio::io::AsyncRead + Unpin,
+    limit: usize,
+) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    (&mut pipe)
+        .take((limit + 1) as u64)
+        .read_to_end(&mut bytes)
+        .await?;
+    if bytes.len() > limit {
+        bail!("Resolver stream exceeded its size limit ({limit} bytes).");
+    }
+    Ok(bytes)
+}
+async fn supervise(
+    mut command: Command,
+    input: Vec<u8>,
+    cancel: &tokio_util::sync::CancellationToken,
+) -> Result<Vec<u8>> {
+    #[cfg(unix)]
+    command.process_group(0);
+    let mut child = command.spawn().context(
+        "Cannot spawn resolver worker. Node is required; check the runtime and executable path.",
+    )?;
+    let mut group = ProcessGroup(child.id().context("Worker has no process identity")? as i32);
+    let mut stdin = child.stdin.take().context("Cannot open worker input")?;
+    let stdout = child.stdout.take().context("Cannot read worker output")?;
+    let stderr = child
+        .stderr
+        .take()
+        .context("Cannot read worker diagnostics")?;
+    let operation = async {
+        let write = async {
+            stdin.write_all(&input).await?;
+            drop(stdin);
+            Ok::<_, anyhow::Error>(())
+        };
+        let (_, out, err) = tokio::try_join!(
+            write,
+            bounded_read(stdout, 2 * 1024 * 1024),
+            bounded_read(stderr, 64 * 1024)
+        )?;
+        // Check status before interpreting even a valid success envelope.
+        let status = child.wait().await?;
+        if !status.success() {
+            let protocol_error = match serde_json::from_slice::<Envelope>(&out) {
+                Ok(Envelope::Failure {
+                    protocol_version: 1,
+                    error,
+                }) => error,
+                _ => String::new(),
+            };
+            let mut diagnostic = crate::privacy::terminal_safe(&format!(
+                "{protocol_error} {}",
+                String::from_utf8_lossy(&err)
+            ));
+            model_diagnostic(&mut diagnostic);
+            bail!("Resolver worker exited with {status}. {diagnostic}");
+        }
+        Ok(out)
+    };
+    let result = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(anyhow::anyhow!("Analysis cancelled.")),
+        result = tokio::time::timeout(Duration::from_secs(25), operation) => result.unwrap_or_else(|_| Err(anyhow::anyhow!("Resolver timed out after 25 seconds."))),
+    };
+    // Stop descendants even on successful EOF; cleanup must finish before the
+    // caller publishes a terminal state or releases its concurrency permit.
+    group.stop()?;
+    child.wait().await.context("Cannot reap resolver worker")?;
+    result
+}
+fn model_diagnostic(text: &mut String) {
+    crate::model::truncate(text, 2048);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture(script: &str) -> Command {
+        let mut command = Command::new("node");
+        command
+            .args(["--input-type=module", "-e", script])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        command
+    }
+    #[tokio::test]
+    async fn real_worker_crash_flood_eof_and_spawn_failure() {
+        let token = tokio_util::sync::CancellationToken::new();
+        let crash = supervise(
+            fixture("process.stderr.write('useful diagnostic'); process.exit(9)"),
+            vec![],
+            &token,
+        )
+        .await
+        .unwrap_err();
+        assert!(crash.to_string().contains("useful diagnostic"));
+        for script in [
+            "process.stdout.write('x'.repeat(3*1024*1024)); setInterval(()=>{},1000)",
+            "process.stderr.write('x'.repeat(128*1024)); setInterval(()=>{},1000)",
+        ] {
+            let error = tokio::time::timeout(
+                Duration::from_secs(5),
+                supervise(fixture(script), vec![], &token),
+            )
+            .await
+            .unwrap()
+            .unwrap_err();
+            assert!(error.to_string().contains("size limit"));
+        }
+        assert!(
+            supervise(fixture(""), vec![], &token)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        let error = supervise(Command::new("/missing/modulelens-node"), vec![], &token)
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("Cannot spawn"));
+    }
+    #[tokio::test]
+    async fn real_worker_cancellation_reaps_owned_descendants() {
+        let token = tokio_util::sync::CancellationToken::new();
+        let stopper = token.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            stopper.cancel();
+        });
+        let marker =
+            std::env::temp_dir().join(format!("modulelens-heartbeat-{}", uuid::Uuid::new_v4()));
+        let marker_json = serde_json::to_string(&marker).unwrap();
+        let descendant = format!(
+            "require('node:fs').writeFileSync({marker_json},'started'); setInterval(()=>require('node:fs').appendFileSync({marker_json},'x'),20)"
+        );
+        let script = format!(
+            "import {{spawn}} from 'node:child_process'; spawn(process.execPath,['-e',{}],{{stdio:'inherit'}}); setInterval(()=>{{}},1000)",
+            serde_json::to_string(&descendant).unwrap()
+        );
+        let error = tokio::time::timeout(
+            Duration::from_secs(5),
+            supervise(fixture(&script), vec![], &token),
+        )
+        .await
+        .unwrap()
+        .unwrap_err();
+        assert_eq!(error.to_string(), "Analysis cancelled.");
+        let after = tokio::fs::read(&marker).await.unwrap();
+        assert!(after.starts_with(b"started"));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(
+            tokio::fs::read(&marker).await.unwrap(),
+            after,
+            "Descendant must stop before cancellation returns"
+        );
+        tokio::fs::remove_file(marker).await.unwrap();
+    }
+    #[tokio::test]
+    async fn real_worker_hang_has_deadline() {
+        let token = tokio_util::sync::CancellationToken::new();
+        let error = tokio::time::timeout(
+            Duration::from_secs(30),
+            supervise(fixture("setInterval(()=>{},1000)"), vec![], &token),
+        )
+        .await
+        .unwrap()
+        .unwrap_err();
+        assert!(error.to_string().contains("timed out"));
+    }
 
     #[test]
     fn worker_envelope_requires_exactly_one_outcome() {

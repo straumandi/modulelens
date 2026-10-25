@@ -48,6 +48,24 @@
             },
             "status": {
               "type": "string",
+              "const": "queued"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "status": {
+              "type": "string",
               "const": "resolving"
             }
           },

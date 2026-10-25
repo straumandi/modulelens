@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { parseRecordedExamples } from '../../packages/contracts';
+import { parseAnalysisTask, parseRecordedExamples } from '../../packages/contracts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const preview = (file: string) =>
@@ -582,3 +582,117 @@ for (const delayed of ['imports', 'analysis'] as const) {
     }
   });
 }
+
+test('late starts are cancelled and refresh keeps a visibly stale matching result', async ({
+  page,
+}) => {
+  const server = await startServer(true);
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let firstId = '';
+  let starts = 0;
+  const deleted: string[] = [];
+  await page.route('**/api/analyses', async (route) => {
+    const response = await route.fetch();
+    const body = parseAnalysisTask(await response.json());
+    starts++;
+    if (starts === 1) {
+      firstId = body.id;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await page.route(/\/api\/analyses\/[^/]+$/, async (route) => {
+    if (route.request().method() === 'DELETE')
+      deleted.push(route.request().url().split('/').at(-1) || '');
+    await route.continue();
+  });
+  try {
+    await page.goto(server.url);
+    await expect.poll(() => firstId).not.toBe('');
+    await page.getByRole('button', { name: '@modulelens/example-kit', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Different files. The same package.' }),
+    ).toBeVisible();
+    release!();
+    await expect.poll(() => deleted).toContain(firstId);
+    await expect(
+      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+    ).toBeHidden();
+    let finish: (() => void) | undefined;
+    const refresh = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route('**/api/analyses', async (route) => {
+      const response = await route.fetch();
+      await refresh;
+      await route.fulfill({ response });
+    });
+    await page.getByRole('button', { name: 'Re-run', exact: true }).click();
+    await expect(page.getByText('Stale · refreshing observations…', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Different files. The same package.' }),
+    ).toBeVisible();
+    await expect(page.getByText(/Request revision 1 · Observed/)).toBeVisible();
+    finish!();
+    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Request revision 2 · Observed/)).toBeVisible();
+  } finally {
+    release?.();
+    server.close();
+  }
+});
+
+test('cancellation failure remains actionable while resolving polls succeed', async ({ page }) => {
+  const server = await startServer(true);
+  let polls = 0;
+  await page.route(/\/api\/analyses\/[^/]+$/, (route) => {
+    if (route.request().method() === 'DELETE')
+      return route.fulfill({ status: 503, json: { error: 'Worker cleanup unavailable.' } });
+    polls++;
+    return route.fulfill({ json: { id: 'held', status: 'resolving' } });
+  });
+  try {
+    await page.goto(server.url);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Cancellation failed: Worker cleanup unavailable.',
+    );
+    const before = polls;
+    await expect.poll(() => polls).toBeGreaterThan(before + 1);
+    await expect(page.getByRole('alert')).toContainText('Retry Cancel');
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+  } finally {
+    server.close();
+  }
+});
+
+test('saved evidence never inherits a previous live observation time or revision', async ({
+  page,
+}) => {
+  const server = await startServer(true);
+  const examples = parseRecordedExamples(
+    JSON.parse(await fs.readFile('packages/contracts/demo.json', 'utf8')),
+  );
+  try {
+    await page.goto(server.url);
+    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Request revision 1 · Observed/)).toBeVisible();
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({
+        name: 'offline.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(examples.reports[0])),
+      });
+    await expect(page.getByText('Saved observations', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Request revision.*Observed/)).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+    ).toBeVisible();
+  } finally {
+    server.close();
+  }
+});

@@ -34,6 +34,7 @@ import {
   parseReport,
   parseSessionInfo,
   parseTrustGranted,
+  type AnalysisTask,
   type Context,
   type ImportItem,
   type Observation,
@@ -147,8 +148,20 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const [query, setQuery] = useState('');
   const [evidenceContext, setEvidenceContext] = useState<Context>('typescript');
   const [evidenceTab, setEvidenceTab] = useState<'configuration' | 'trace'>('configuration');
-  const [taskId, setTaskId] = useState('');
-  const [lastReport, setLastReport] = useState<Report | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [analysis, setAnalysis] = useState<{
+    key: string;
+    task: AnalysisTask | null;
+    error: Error | null;
+  }>({ key: '', task: null, error: null });
+  const [lastResult, setLastResult] = useState<{
+    key: string;
+    revision: number;
+    time: string;
+    report: Report;
+  } | null>(null);
+  const [cancelError, setCancelError] = useState('');
+  const cancelRef = useRef<() => void>(() => {});
   const [exportOpen, setExportOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [includeSource, setIncludeSource] = useState(false);
@@ -157,13 +170,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   // A reopened report replaces the live or recorded view until it is closed.
   const [saved, setSaved] = useState<{ report: Report; name: string } | null>(null);
   const savedMode = useRef(false);
-  const analysisEpoch = useRef(0);
   const active = live && !saved;
-  const cancelAnalysis = (id: string) => {
-    void api(`/analyses/${id}`, parseAnalysisTask, { method: 'DELETE' }).catch((error: unknown) =>
-      setOpenError(error instanceof Error ? error : new Error(String(error))),
-    );
-  };
   const [openError, setOpenError] = useState<Error | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -184,45 +191,98 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     mutationFn: () => api('/trust', parseTrustGranted, { method: 'POST', body: '{}' }),
     onSuccess: () => session.refetch(),
   });
-  const start = useMutation({
-    mutationFn: ({ item }: { item: ImportItem; epoch: number }) =>
-      api('/analyses', parseAnalysisTask, {
-        method: 'POST',
-        body: JSON.stringify({
-          importer: item.importer,
-          specifier: item.specifier,
-          contexts: selectedContexts,
-          mode: 'esm',
-        }),
-      }),
-    onSuccess: (data, { epoch }) => {
-      if (savedMode.current || epoch !== analysisEpoch.current) cancelAnalysis(data.id);
-      else setTaskId(data.id);
-    },
-  });
-  const task = useQuery({
-    queryKey: ['analysis', taskId],
-    queryFn: () => api(`/analyses/${taskId}`, parseAnalysisTask),
-    enabled: active && !!taskId,
-    refetchInterval: (q) =>
-      !q.state.error && (q.state.data?.status === 'resolving' || !q.state.data) ? 350 : false,
-    retry: false,
-  });
   const imports = live ? importsQuery.data?.imports || emptyImports : examples.imports;
   const selected =
     imports.find((i) => i.id === selectedId) ||
     imports.find((i) => i.importer === 'src/server.ts' && i.specifier === '@/lib/money') ||
     imports[0];
-  const startAnalysis = start.mutate;
+  const selectionKey = JSON.stringify([
+    selected?.importer,
+    selected?.specifier,
+    selectedContexts,
+    'esm',
+  ]);
   useEffect(() => {
-    if (active && selected && session.data?.trusted) {
-      startAnalysis({ item: selected, epoch: analysisEpoch.current });
-    }
-  }, [active, selected, selectedContexts, session.data?.trusted, startAnalysis]);
-  const completedReport = task.data?.status === 'completed' ? task.data.report : null;
-  useEffect(() => {
-    if (!saved && completedReport) setLastReport(completedReport);
-  }, [completedReport, saved]);
+    if (!active || !selected || !session.data?.trusted) return;
+    let disposed = false;
+    let cancelled = false;
+    let id = '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const publishError = (error: unknown) => {
+      if (!disposed)
+        setAnalysis({
+          key: selectionKey,
+          task: null,
+          error: error instanceof Error ? error : new Error(String(error)),
+        });
+      else
+        setToast(
+          'Superseded analysis cleanup failed. Close the local session to stop its workers.',
+        );
+    };
+    const cancel = async () => {
+      cancelled = true;
+      if (id) await api(`/analyses/${id}`, parseAnalysisTask, { method: 'DELETE' });
+    };
+    setCancelError('');
+    cancelRef.current = () => {
+      setCancelError('');
+      void cancel().catch((error: unknown) => {
+        if (!disposed)
+          setCancelError(
+            `Cancellation failed: ${error instanceof Error ? error.message : String(error)} Retry Cancel or close the local session.`,
+          );
+      });
+    };
+    setAnalysis({ key: selectionKey, task: null, error: null });
+    const poll = async (current: AnalysisTask): Promise<void> => {
+      if (disposed || savedMode.current) return;
+      setAnalysis({ key: selectionKey, task: current, error: null });
+      if (current.status === 'completed') {
+        if (
+          current.report.importer !== selected.importer ||
+          current.report.specifier !== selected.specifier ||
+          !sameContexts(current.report, selectedContexts)
+        ) {
+          throw new Error(
+            'The analysis result does not match the selected request. Re-run the analysis.',
+          );
+        }
+        setLastResult({
+          key: selectionKey,
+          revision,
+          time: new Date().toLocaleTimeString(),
+          report: current.report,
+        });
+      } else if (current.status === 'queued' || current.status === 'resolving') {
+        timer = setTimeout(() => {
+          void api(`/analyses/${id}`, parseAnalysisTask).then(poll).catch(publishError);
+        }, 350);
+      }
+    };
+    void api('/analyses', parseAnalysisTask, {
+      method: 'POST',
+      body: JSON.stringify({
+        importer: selected.importer,
+        specifier: selected.specifier,
+        contexts: selectedContexts,
+        mode: 'esm',
+      }),
+    })
+      .then(async (task) => {
+        id = task.id;
+        if (disposed || cancelled || savedMode.current) await cancel();
+        if (!disposed) await poll(task);
+      })
+      .catch(publishError);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      void cancel().catch(publishError);
+    };
+  }, [active, selected, selectedContexts, selectionKey, revision, session.data?.trusted]);
+  const currentTask = analysis.key === selectionKey ? analysis.task : null;
+  const lastReport = lastResult?.key === selectionKey ? lastResult.report : null;
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -254,14 +314,16 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             sameContexts(r, selectedContexts),
         );
   const busy =
-    !saved && live && (start.isPending || (!task.error && task.data?.status === 'resolving'));
+    active &&
+    !!selected &&
+    (!currentTask || currentTask.status === 'queued' || currentTask.status === 'resolving') &&
+    !analysis.error;
   const error =
     (!live && recorded.error) ||
     session.error ||
     importsQuery.error ||
-    start.error ||
-    task.error ||
-    (task.data?.status === 'failed' ? new Error(task.data.error) : null);
+    (analysis.key === selectionKey ? analysis.error : null) ||
+    (currentTask?.status === 'failed' ? new Error(currentTask.error) : null);
   const groups = useMemo(() => {
     const groups = new Map<string, ImportItem[]>();
     for (const item of imports.filter((i) =>
@@ -322,9 +384,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     try {
       const opened = await readReportFile(file);
       savedMode.current = true;
-      analysisEpoch.current++;
-      if (taskId) cancelAnalysis(taskId);
-      setTaskId('');
+      cancelRef.current();
       setSaved({ report: opened, name: file.name });
       setOpenError(null);
       setEvidenceContext(opened.observations[0]?.context ?? 'typescript');
@@ -456,7 +516,6 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                         savedMode.current = false;
                         setSaved(null);
                         setSelectedId(item.id);
-                        setTaskId('');
                       }}
                     >
                       <Code2 size={12} />
@@ -523,6 +582,12 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       Dismiss
                     </Button>
                   </div>
+                </div>
+              )}
+
+              {cancelError && (
+                <div className="error-box" role="alert">
+                  {cancelError}
                 </div>
               )}
               {error && !saved && (
@@ -598,9 +663,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                               ? 'This is a recorded example. Run locally to re-query your tools.'
                               : undefined
                           }
-                          onClick={() =>
-                            start.mutate({ item: selected, epoch: analysisEpoch.current })
-                          }
+                          onClick={() => setRevision((value) => value + 1)}
                         >
                           {busy ? (
                             <LoaderCircle size={12} className="spin" />
@@ -610,25 +673,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                           Re-run
                         </Button>
                         {busy && (
-                          <Button
-                            size="small"
-                            variant="ghost"
-                            onClick={() => {
-                              void (async () => {
-                                if (taskId)
-                                  await api(`/analyses/${taskId}`, parseAnalysisTask, {
-                                    method: 'DELETE',
-                                  });
-                                await task.refetch();
-                              })().catch((error: unknown) => {
-                                setToast(
-                                  error instanceof Error
-                                    ? error.message
-                                    : 'Cancellation failed. Retry the request.',
-                                );
-                              });
-                            }}
-                          >
+                          <Button size="small" variant="ghost" onClick={() => cancelRef.current()}>
                             Cancel
                           </Button>
                         )}
@@ -650,14 +695,24 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       <strong>Resolution across contexts</strong>
                       <span className="badge">
                         {busy
-                          ? 'Refreshing observations…'
+                          ? 'Stale · refreshing observations…'
                           : saved
                             ? 'Saved observations'
                             : live
-                              ? 'Live observations'
+                              ? lastResult?.revision === revision &&
+                                currentTask?.status === 'completed'
+                                ? 'Live observations'
+                                : 'Stale observations'
                               : 'Recorded observations'}
                       </span>
                     </div>
+                    {active && lastReport && lastResult && (
+                      <p className="muted" role="status">
+                        {report.importer} · {report.specifier} · Request revision{' '}
+                        {lastResult.revision + 1} · Observed {lastResult.time}. Re-run after
+                        configuration changes.
+                      </p>
+                    )}
                     <div className={cn('resolver-grid', `count-${report.observations.length}`)}>
                       {report.observations.map((observation) => (
                         <ResolverCard
@@ -717,7 +772,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   </p>
                 </div>
               )}
-              {task.data?.status === 'cancelled' && (
+              {currentTask?.status === 'cancelled' && (
                 <p className="muted" role="status" style={{ fontSize: 'var(--text-meta)' }}>
                   Analysis cancelled. You can re-run when ready.
                 </p>
