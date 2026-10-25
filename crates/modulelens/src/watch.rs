@@ -8,7 +8,7 @@ use crate::{
 use std::{
     collections::BTreeMap,
     hash::{DefaultHasher, Hasher},
-    io,
+    io::{self, Read},
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -95,23 +95,43 @@ pub fn configuration(path: &str) -> bool {
         || name.ends_with(".jsonc")
         || name.contains(".config.")
 }
-fn fingerprint(path: &Path, key: &str, meta: &std::fs::Metadata) -> Fingerprint {
+fn configuration_digest(path: &Path) -> io::Result<Option<u64>> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other(
+            "Watch configuration must be a regular file.",
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.take(HASHED_MAX + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > HASHED_MAX {
+        return Ok(None);
+    }
+    let mut hasher = DefaultHasher::new();
+    hasher.write(&bytes);
+    Ok(Some(hasher.finish()))
+}
+fn fingerprint(path: &Path, key: &str, meta: &std::fs::Metadata) -> io::Result<Fingerprint> {
     if meta.file_type().is_symlink() {
-        return Fingerprint::Link(std::fs::read_link(path).unwrap_or_default());
+        return std::fs::read_link(path).map(Fingerprint::Link);
     }
     #[cfg(unix)]
     let inode = std::os::unix::fs::MetadataExt::ino(meta);
     #[cfg(not(unix))]
     let inode = 0;
-    let digest = (configuration(key) && meta.len() <= HASHED_MAX)
-        .then(|| std::fs::read(path).ok())
-        .flatten()
-        .map(|bytes| {
-            let mut hasher = DefaultHasher::new();
-            hasher.write(&bytes);
-            hasher.finish()
-        });
-    Fingerprint::File {
+    let digest = if configuration(key) && meta.len() <= HASHED_MAX {
+        configuration_digest(path)?
+    } else {
+        None
+    };
+    Ok(Fingerprint::File {
         len: meta.len(),
         modified: meta
             .modified()
@@ -120,7 +140,7 @@ fn fingerprint(path: &Path, key: &str, meta: &std::fs::Metadata) -> Fingerprint 
             .map_or(0, |d| d.as_nanos()),
         inode,
         digest,
-    }
+    })
 }
 
 /// Records the observed files under `root`. Fails only when the project root itself cannot
@@ -129,6 +149,7 @@ pub fn observe(root: &Path, cancel: &CancellationToken) -> io::Result<Snapshot> 
     let mut snapshot = Snapshot::default();
     let mut pending = vec![(root.to_path_buf(), String::new(), 0usize)];
     let mut first = true;
+    let mut visited = 0;
     'walk: while let Some((dir, prefix, depth)) = pending.pop() {
         let entries = match std::fs::read_dir(&dir) {
             Ok(entries) => entries,
@@ -143,6 +164,12 @@ pub fn observe(root: &Path, cancel: &CancellationToken) -> io::Result<Snapshot> 
             if cancel.is_cancelled() {
                 return Err(io::Error::new(io::ErrorKind::Interrupted, "Watch stopped."));
             }
+            // Bound the traversal itself, including irrelevant files and empty directories.
+            if visited >= ENTRIES_MAX {
+                snapshot.limited = true;
+                break 'walk;
+            }
+            visited += 1;
             let Ok(entry) = entry else {
                 snapshot.limited = true;
                 continue;
@@ -152,6 +179,7 @@ pub fn observe(root: &Path, cancel: &CancellationToken) -> io::Result<Snapshot> 
                 continue;
             }
             let Ok(meta) = entry.metadata() else {
+                snapshot.limited = true;
                 continue;
             };
             let key = format!("{prefix}{name}");
@@ -169,21 +197,31 @@ pub fn observe(root: &Path, cancel: &CancellationToken) -> io::Result<Snapshot> 
             if !meta.file_type().is_symlink() && !relevant(&name) {
                 continue;
             }
-            if snapshot.entries.len() >= ENTRIES_MAX {
+            if !meta.is_file() && !meta.file_type().is_symlink() {
                 snapshot.limited = true;
-                break 'walk;
+                continue;
             }
-            snapshot
-                .entries
-                .insert(key.clone(), fingerprint(&entry.path(), &key, &meta));
+            match fingerprint(&entry.path(), &key, &meta) {
+                Ok(value) => {
+                    snapshot.entries.insert(key, value);
+                }
+                Err(_) => snapshot.limited = true,
+            }
         }
     }
     for marker in DEPENDENCY_MARKERS {
         let path = root.join(marker);
         if let Ok(meta) = std::fs::symlink_metadata(&path) {
-            snapshot
-                .entries
-                .insert((*marker).to_owned(), fingerprint(&path, marker, &meta));
+            if !meta.is_file() && !meta.file_type().is_symlink() {
+                snapshot.limited = true;
+                continue;
+            }
+            match fingerprint(&path, marker, &meta) {
+                Ok(value) => {
+                    snapshot.entries.insert((*marker).to_owned(), value);
+                }
+                Err(_) => snapshot.limited = true,
+            }
         }
     }
     Ok(snapshot)
@@ -369,6 +407,12 @@ impl Watch {
             if let Some(change) = diff(&current, &latest) {
                 self.generation.fetch_add(1, Ordering::SeqCst);
                 self.watching(&latest, Some(change));
+            } else if latest.limited != current.limited {
+                let last_change = match self.status() {
+                    WatchStatus::Watching { last_change, .. } => last_change,
+                    _ => None,
+                };
+                self.watching(&latest, last_change);
             }
             current = latest;
         }
@@ -474,6 +518,20 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    #[test]
+    fn traversal_budget_includes_irrelevant_entries_and_configuration_reads_are_bounded() {
+        let root = project();
+        for i in 0..ENTRIES_MAX {
+            fs::write(root.join(format!("ignored-{i}.txt")), "").unwrap();
+        }
+        assert!(snap(&root).limited);
+        let path = root.join("large.config.json");
+        let file = fs::File::create(&path).unwrap();
+        file.set_len(HASHED_MAX + 1).unwrap();
+        assert_eq!(configuration_digest(&path).unwrap(), None);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     /// `cargo test --release benchmark_observe -- --ignored --nocapture`
     #[test]
     #[ignore = "benchmark; run explicitly"]
@@ -561,6 +619,32 @@ mod tests {
         // Re-enabling refreshes once because the edit above was not observed.
         watch.enable().await;
         assert_eq!(watch.generation(), 3);
+        watch.disable().await;
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn coverage_changes_are_published_without_a_source_change() {
+        let root = project();
+        let watch = Watch::new(root.clone(), fast());
+        watch.enable().await;
+        wait_for(&watch, |s| {
+            matches!(s, WatchStatus::Watching { limited: false, .. })
+        })
+        .await;
+        let deep = (0..=DEPTH_MAX + 1).fold(root.join("empty"), |p, _| p.join("nested"));
+        fs::create_dir_all(deep).unwrap();
+        wait_for(&watch, |s| {
+            matches!(s, WatchStatus::Watching { limited: true, .. })
+        })
+        .await;
+        assert_eq!(watch.generation(), 1);
+        fs::remove_dir_all(root.join("empty")).unwrap();
+        wait_for(&watch, |s| {
+            matches!(s, WatchStatus::Watching { limited: false, .. })
+        })
+        .await;
+        assert_eq!(watch.generation(), 1);
         watch.disable().await;
         fs::remove_dir_all(root).unwrap();
     }

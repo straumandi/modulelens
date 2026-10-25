@@ -204,12 +204,6 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     enabled: active,
     retry: false,
   });
-  const importsQuery = useQuery({
-    queryKey: ['imports'],
-    queryFn: () => api('/imports', parseImportList),
-    enabled: active && session.data?.trusted === true,
-    retry: false,
-  });
   const trust = useMutation({
     mutationFn: () => api('/trust', parseTrustGranted, { method: 'POST', body: '{}' }),
     onSuccess: () => session.refetch(),
@@ -233,18 +227,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const watchStatus = watchQuery.data;
   const watching = watchStatus?.state === 'watching' || watchStatus?.state === 'starting';
   const generation = watchStatus?.generation ?? 0;
-  const seenGeneration = useRef<number | null>(null);
-  const refetchImports = importsQuery.refetch;
-  useEffect(() => {
-    if (!watchStatus) return;
-    const previous = seenGeneration.current;
-    seenGeneration.current = watchStatus.generation;
-    if (previous === null || previous === watchStatus.generation) return;
-    // The project changed: rediscover imports and re-query the selected import. The previous
-    // result stays visible, labelled stale, until the new generation's result arrives.
-    void refetchImports();
-    setRevision((value) => value + 1);
-  }, [watchStatus, refetchImports]);
+  const importsQuery = useQuery({
+    queryKey: ['imports', generation],
+    queryFn: ({ signal }) => api('/imports', parseImportList, { signal }),
+    enabled: active && session.data?.trusted === true,
+    placeholderData: (previous) => previous,
+    gcTime: 0,
+    retry: false,
+  });
   const imports = live ? importsQuery.data?.imports || emptyImports : examples.imports;
   const selected =
     imports.find((i) => i.id === selectedId) ||
@@ -335,7 +325,15 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       clearTimeout(timer);
       void cancel().catch(publishError);
     };
-  }, [active, selected, selectedContexts, selectionKey, revision, session.data?.trusted]);
+  }, [
+    active,
+    selected,
+    selectedContexts,
+    selectionKey,
+    revision,
+    generation,
+    session.data?.trusted,
+  ]);
   const currentTask = analysis.key === selectionKey ? analysis.task : null;
   const missingSelection =
     live && !!selectedId && !!importsQuery.data && !imports.some((i) => i.id === selectedId);

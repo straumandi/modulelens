@@ -60,6 +60,7 @@ async function session(root, trusted = true, args = ['--watch']) {
   const request = async (url, options = {}) => {
     const response = await fetch(server.origin + '/api' + url, {
       ...options,
+      signal: AbortSignal.timeout(5000),
       headers: {
         Authorization: 'Bearer ' + server.token,
         'Content-Type': 'application/json',
@@ -201,6 +202,31 @@ test('a deleted project root stops watching visibly and shutdown ends the sessio
     s.server.child.kill();
   }
 });
+
+test(
+  'special configuration files do not block watching, disable or shutdown',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const fixture = project();
+    for (const name of ['blocked.config.json', 'node_modules/.modules.yaml']) {
+      const made = spawnSync('mkfifo', [path.join(fixture.root, name)], { timeout: 5000 });
+      assert.equal(made.status, 0);
+    }
+    const s = await session(fixture.root);
+    try {
+      const status = await s.waitFor((w) => w.state === 'watching', 'special files to be skipped');
+      assert.equal(status.limited, true);
+      const off = await s.request('/watch', { method: 'POST', body: '{"enabled":false}' });
+      assert.equal(off.body.state, 'off');
+      const exited = new Promise((resolve) => s.server.child.once('exit', resolve));
+      s.server.close();
+      assert.equal(await exited, 0);
+    } finally {
+      s.server.child.kill('SIGKILL');
+      fixture.close();
+    }
+  },
+);
 
 test('watching needs a trusted project and well-formed requests', async () => {
   const fixture = project();

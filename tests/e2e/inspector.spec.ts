@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { parseAnalysisTask, parseRecordedExamples } from '../../packages/contracts';
+import {
+  parseAnalysisTask,
+  parseRecordedExamples,
+  parseWatchStatus,
+} from '../../packages/contracts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const preview = (file: string) =>
@@ -70,6 +74,66 @@ test('recorded results, scope changes, search, evidence, and privacy-aware expor
   await expect(page.getByText('No matching literal imports.')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+for (const delayed of ['imports', 'watch'] as const) {
+  test(`watch catches up after a late initial ${delayed} response`, async ({ page }) => {
+    const project = await watchedProject();
+    const server = await startServer(true, {}, project.root, ['--watch']);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let seen!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      seen = resolve;
+    });
+    let first = true;
+    await page.route(`**/api/${delayed}`, async (route) => {
+      if (!first) return route.continue();
+      first = false;
+      if (delayed === 'imports') {
+        const response = await route.fetch();
+        seen();
+        await held;
+        await route.fulfill({ response });
+      } else {
+        seen();
+        await held;
+        await route.continue();
+      }
+    });
+    try {
+      await page.goto(server.url);
+      await requested;
+      if (delayed === 'watch') await expect(page.locator('.resolver-card')).toHaveCount(3);
+      if (delayed === 'imports')
+        await fs.rename(
+          path.join(project.root, 'src/main.ts'),
+          path.join(project.root, 'src/new.ts'),
+        );
+      else await project.put('tsconfig.json', { compilerOptions: { moduleResolution: 'Bundler' } });
+      await expect
+        .poll(async () => {
+          const response = await fetch(server.origin + '/api/watch', {
+            headers: { Authorization: `Bearer ${server.token}` },
+          });
+          return parseWatchStatus(await response.json()).generation;
+        })
+        .toBe(2);
+      release();
+      if (delayed === 'imports') {
+        await expect(page.getByText('src/new.ts', { exact: true })).toBeVisible();
+        await expect(page.getByText('src/main.ts', { exact: true })).toHaveCount(0);
+      }
+      await expect(page.getByText(/in project generation 2\./)).toBeVisible();
+      await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    } finally {
+      release();
+      server.close();
+      await project.close();
+    }
+  });
+}
 
 for (const theme of ['dark', 'light'] as const) {
   test(`${theme} theme is accessible and captured for review`, async ({ page }) => {
