@@ -1009,6 +1009,36 @@ button svg {
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+.observation-meta {
+  margin: -4px 0 14px;
+  font-size: var(--text-meta);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.watch-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.watch-status {
+  flex: 1 1 260px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.sidebar-note {
+  margin: 6px 10px;
+  font-size: var(--text-meta);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 .toast {
   position: fixed;
   bottom: 24px;

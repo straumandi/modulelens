@@ -10,7 +10,15 @@
 | Vite context        | The project's installed Vite **7.3.7**, client development ESM. Other versions are reported as unsupported instead of approximated. | 7.3.7                                                                                 |
 | Node context        | Native ESM and CommonJS resolution from the importing file, using the `node` on `PATH` without inherited `NODE_OPTIONS`             | Same as Node above                                                                    |
 
-**Not supported:** Windows, Intel macOS, musl Linux, build/SSR/test-runner resolution, custom Node loaders or conditions, editor state, computed dynamic imports, watch mode and automatic fixes. Combinations outside the verified column may work, but they have not been checked.
+**Not supported:** Windows, Intel macOS, musl Linux, build/SSR/test-runner resolution, custom Node loaders or conditions, editor state, computed dynamic imports and automatic fixes. Combinations outside the verified column may work, but they have not been checked.
+
+## Watch mode
+
+`modulelens open <project> --trust --watch`, or **Watch project** in the inspector, observes the project once a second without running project code:
+
+- **Observed:** source and JSON files (`.ts .tsx .mts .cts .js .jsx .mjs .cjs .json .jsonc`), tool configs such as `vite.config.*`, every `package.json` and `tsconfig*.json` in the tree, lockfiles (`pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock`, `bun.lockb`) and package-manager install markers (`node_modules/.modules.yaml`, `.package-lock.json`, `.pnpm/lock.yaml`, `.yarn-state.yml`, `.yarn-integrity`). Symlinks are recorded by target and never followed.
+- **Not observed:** hidden files and folders, `node_modules` contents, `dist`, `build`, `out`, `target`, `coverage`, `generated` and `__generated__`, directories deeper than 16 levels, and anything after the first 20 000 entries (the status then says the watch is partial). An installed package edited in place, or a workspace package linked from outside the project folder, needs **Re-run**.
+- **Refresh:** a burst of changes settles into one project generation (300 ms of quiet, at most 3 s). Each generation re-scans imports and re-runs the selected analysis; earlier results stay visible and are labelled stale until the new one arrives. A failed refresh keeps the previous result and its diagnostics. Turning watching on always refreshes once, because changes made while it was off were not observed.
 
 ## Troubleshooting
 

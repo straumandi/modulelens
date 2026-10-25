@@ -257,7 +257,7 @@ function Site() {
                 n: '01',
                 Icon: Code2,
                 title: 'Ask the actual tools.',
-                body: 'Query the installed compiler, Vite client environment, and native Node resolver. Keep each version and context beside its answer.',
+                body: 'Query the installed compiler, Vite client environment, and native Node resolver. Keep each version beside its answer, and watch the project to re-ask them after every change.',
               },
               {
                 n: '02',

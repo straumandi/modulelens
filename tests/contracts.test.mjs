@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   validateAnalysisTask,
+  validateWatchStatus,
   validateImportList,
   validateRecordedExamples,
   validateReport,
@@ -104,14 +105,16 @@ test('analysis states are an exhaustive discriminated union', () => {
   const report = sample();
   for (const valid of [
     { status: 'resolving', id: 'a' },
-    { status: 'completed', id: 'a', report },
+    { status: 'completed', id: 'a', generation: 0, report },
     { status: 'failed', id: 'a', error: 'Resolver timed out.' },
     { status: 'cancelled', id: 'a' },
   ])
     assert.ok(validateAnalysisTask(valid), JSON.stringify(valid));
   for (const invalid of [
     { status: 'completed', id: 'a' },
-    { status: 'completed', id: 'a', report: { ...report, schemaVersion: 2 } },
+    { status: 'completed', id: 'a', report },
+    { status: 'completed', id: 'a', generation: -1, report },
+    { status: 'completed', id: 'a', generation: 0, report: { ...report, schemaVersion: 2 } },
     { status: 'failed', id: 'a' },
     { status: 'resolving', id: 'a', report: null, error: null },
     { status: 'paused', id: 'a' },
@@ -121,6 +124,38 @@ test('analysis states are an exhaustive discriminated union', () => {
 });
 
 // Response limits apply while reading, before parsing or retaining the entire body.
+
+test('watch states are an exhaustive discriminated union with bounded changes', () => {
+  for (const valid of [
+    { state: 'off', generation: 0 },
+    { state: 'starting', generation: 1 },
+    { state: 'watching', generation: 2, observed: 3, limited: false, lastChange: null },
+    {
+      state: 'watching',
+      generation: 3,
+      observed: 3,
+      limited: true,
+      lastChange: { paths: ['src/a.ts'], total: 1, configuration: false },
+    },
+    { state: 'failed', generation: 3, error: 'Watching stopped.' },
+  ])
+    assert.ok(validateWatchStatus(valid), JSON.stringify(valid));
+  for (const invalid of [
+    { state: 'paused', generation: 0 },
+    { state: 'off' },
+    { state: 'failed', generation: 1 },
+    { state: 'watching', generation: 1, observed: 1, limited: false, lastChange: { paths: [] } },
+    {
+      state: 'watching',
+      generation: 1,
+      observed: 1,
+      limited: false,
+      lastChange: { paths: Array(17).fill('a'), total: 17, configuration: false },
+    },
+    { state: 'off', generation: 0, root: '/home/user/project' },
+  ])
+    assert.equal(validateWatchStatus(invalid), false, JSON.stringify(invalid));
+});
 
 test('response reader cancels an oversized stream before consuming the rest', async () => {
   let reads = 0;

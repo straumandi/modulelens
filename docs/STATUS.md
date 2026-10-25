@@ -13,12 +13,13 @@ The application, release packaging and generated contracts are on `main`. No rel
 - Six example imports and 42 recorded scope combinations generated through the real adapters and Rust engine.
 - Source setup documentation, contribution guidance, CI checks, and a manual-only Pages workflow.
 - CLI `doctor`, `explain --output` and offline `report` reopening; the inspector reopens saved reports as visibly offline evidence.
+- Watch mode (`open --watch` or **Watch project**): bounded polling of source, config, package and lockfiles, debounced project generations, stale-to-current labelling and visible watcher failures.
 - Release archives for macOS arm64 and Linux x64 (binary, UI, adapter, demo with installed tools, CycloneDX inventory, checksums), a packaged smoke test in CI, and an owner-triggered draft-release workflow. See [releasing](RELEASING.md).
 
 ## Verified locally
 
 - `pnpm check` (Rust unit tests, real-adapter tests including the native resolver corpus, API and trust integration tests, CLI acceptance tests for option validation, saved-report round trips and `doctor`, generated-contract checks) and `pnpm check:ui` pass in CI on `ubuntu-24.04` and locally on macOS arm64.
-- Playwright journeys cover recorded interactions and export, both themes, mobile, a live trust-gated session, saved-report reopening, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
+- Playwright journeys cover recorded interactions and export, both themes, mobile, a live trust-gated session, saved-report reopening, watch-mode stale-to-current refreshes, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
 - Rust formatting and clippy, TypeScript checks, frontend formatting, and both production builds.
 - Fixture matrix: TypeScript 5.9.3 and Vite 7.3.7, on Linux x64 (CI, Node 24) and macOS arm64 (local, Node 22.21). See [compatibility](COMPATIBILITY.md).
 
@@ -26,9 +27,8 @@ The application, release packaging and generated contracts are on `main`. No rel
 
 1. Review the actual UI and select the default theme. Both nongreen themes remain available until that choice is settled.
 2. Validate additional real projects, platform/version combinations, package manager layouts, and resolver edge cases.
-3. Improve request lifecycle behavior under rapid scope/import changes and broaden failure/cancellation coverage.
-4. Reserve the package names and decide on npm launcher distribution before offering one-command installation.
-5. Add watch mode, persistent history, and additional adapters only after the initial investigation flow is reliable.
-6. Publish the repository and project site when the owner decides the preview is ready.
+3. Reserve the package names and decide on npm launcher distribution before offering one-command installation.
+4. Add persistent history and additional adapters only after the initial investigation flow is reliable.
+5. Publish the repository and project site when the owner decides the preview is ready.
 
 See [the target implementation plan](IMPLEMENTATION_PLAN.md) for the broader architecture and [publishing](PUBLISHING.md) for Pages setup. Build, SSR, test-runner, custom-loader, and editor-state resolution remain outside this preview.

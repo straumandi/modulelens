@@ -24,6 +24,12 @@
     },
     "trust": {
       "$ref": "#/$defs/TrustGranted"
+    },
+    "watch": {
+      "$ref": "#/$defs/WatchStatus"
+    },
+    "watchRequest": {
+      "$ref": "#/$defs/WatchRequest"
     }
   },
   "required": [
@@ -33,7 +39,9 @@
     "analysis",
     "error",
     "recordedExamples",
-    "capabilities"
+    "capabilities",
+    "watch",
+    "watchRequest"
   ],
   "$defs": {
     "AnalysisTask": {
@@ -78,6 +86,12 @@
         {
           "type": "object",
           "properties": {
+            "generation": {
+              "description": "Watch generation the project tools were queried in.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
             "id": {
               "type": "string",
               "maxLength": 64
@@ -94,6 +108,7 @@
           "required": [
             "status",
             "id",
+            "generation",
             "report"
           ]
         },
@@ -285,6 +300,12 @@
       "description": "Bounded literal-import discovery. `limited` means the scan stopped at its file budget.",
       "type": "object",
       "properties": {
+        "generation": {
+          "description": "Watch generation the scan started in (local sessions only; 0 before any watch).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
         "imports": {
           "type": "array",
           "items": {
@@ -610,6 +631,154 @@
       "additionalProperties": false,
       "required": [
         "trusted"
+      ]
+    },
+    "WatchChange": {
+      "description": "Files that changed in the last settled burst. Paths are project-relative.",
+      "type": "object",
+      "properties": {
+        "configuration": {
+          "description": "A package, tsconfig, Vite/tool config, lockfile, install marker or symlink changed.",
+          "type": "boolean"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "maxItems": 16
+        },
+        "total": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paths",
+        "total",
+        "configuration"
+      ]
+    },
+    "WatchRequest": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ]
+    },
+    "WatchStatus": {
+      "description": "Watch mode for the session's project. `generation` advances once per settled change and\nevery time watching is turned on, because changes made while it was off were not observed.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "generation": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "state": {
+              "type": "string",
+              "const": "off"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "generation": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "state": {
+              "type": "string",
+              "const": "starting"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "generation": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "lastChange": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WatchChange"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "limited": {
+              "type": "boolean"
+            },
+            "observed": {
+              "description": "Observed files; the walk stops at its budget and then reports `limited`.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "state": {
+              "type": "string",
+              "const": "watching"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "generation",
+            "observed",
+            "limited"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "generation": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "state": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "generation",
+            "error"
+          ]
+        }
       ]
     }
   }

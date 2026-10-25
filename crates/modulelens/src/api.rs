@@ -48,6 +48,12 @@ pub struct ImportList {
     #[schemars(length(max = IMPORTS_MAX))]
     pub imports: Vec<ImportItem>,
     pub limited: bool,
+    /// Watch generation the scan started in (local sessions only; 0 before any watch).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub generation: u64,
+}
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -100,6 +106,8 @@ pub enum AnalysisTask {
     Completed {
         #[schemars(length(max = 64))]
         id: String,
+        /// Watch generation the project tools were queried in.
+        generation: u64,
         report: Box<Report>,
     },
     Failed {
@@ -112,6 +120,46 @@ pub enum AnalysisTask {
         #[schemars(length(max = 64))]
         id: String,
     },
+}
+/// Files that changed in the last settled burst. Paths are project-relative.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WatchChange {
+    #[schemars(length(max = 16), inner(length(max = PATH_MAX)))]
+    pub paths: Vec<String>,
+    pub total: u32,
+    /// A package, tsconfig, Vite/tool config, lockfile, install marker or symlink changed.
+    pub configuration: bool,
+}
+/// Watch mode for the session's project. `generation` advances once per settled change and
+/// every time watching is turned on, because changes made while it was off were not observed.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "lowercase", deny_unknown_fields)]
+pub enum WatchStatus {
+    Off {
+        generation: u64,
+    },
+    Starting {
+        generation: u64,
+    },
+    #[serde(rename_all = "camelCase")]
+    Watching {
+        generation: u64,
+        /// Observed files; the walk stops at its budget and then reports `limited`.
+        observed: u32,
+        limited: bool,
+        last_change: Option<WatchChange>,
+    },
+    Failed {
+        generation: u64,
+        #[schemars(length(max = 4096))]
+        error: String,
+    },
+}
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WatchRequest {
+    pub enabled: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -191,6 +239,8 @@ pub struct ApiContract {
     pub error: ApiError,
     pub recorded_examples: RecordedExamples,
     pub capabilities: Capabilities,
+    pub watch: WatchStatus,
+    pub watch_request: WatchRequest,
 }
 
 #[cfg(test)]
@@ -236,6 +286,7 @@ mod tests {
             skipped_count: 0,
             imports: vec![item("ok".into()), item("x".repeat(SPECIFIER_MAX + 1))],
             limited: false,
+            generation: 0,
         }
         .bounded();
         assert_eq!(list.imports.len(), 1);
@@ -245,6 +296,7 @@ mod tests {
             skipped_count: 0,
             imports: (0..IMPORTS_MAX + 5).map(|i| item(i.to_string())).collect(),
             limited: false,
+            generation: 0,
         }
         .bounded();
         assert_eq!(full.imports.len(), IMPORTS_MAX);

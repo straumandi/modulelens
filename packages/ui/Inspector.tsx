@@ -1,6 +1,6 @@
 import { CreatorCredit } from './CreatorCredit';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -23,6 +23,8 @@ import {
   ShieldCheck,
   Terminal,
   ExternalLink,
+  Eye,
+  EyeOff,
   X,
 } from 'lucide-react';
 import {
@@ -34,6 +36,7 @@ import {
   parseReport,
   parseSessionInfo,
   parseTrustGranted,
+  parseWatchStatus,
   type AnalysisTask,
   type Context,
   type ImportItem,
@@ -41,10 +44,11 @@ import {
   type RecordedExamples,
   type Report,
   type ResolverStatus,
+  type WatchStatus,
 } from '../contracts';
 import rawExamples from '../contracts/demo.json';
 import { readJson } from '../contracts/response.mjs';
-import { Button, Heading, Mark, Modal, cn } from './primitives';
+import { Button, Heading, Mark, Modal, cn, plural } from './primitives';
 import { ThemeButton } from './theme';
 import { contextNames as names, contextSymbols as symbols } from './contexts';
 
@@ -138,6 +142,21 @@ function StatusIcon({ status, size = 13 }: { status: ResolverStatus; size?: numb
   );
 }
 
+/** One short sentence for the watch status line; it only changes when the state does. */
+function watchMessage(status: WatchStatus | undefined): string {
+  if (!status || status.state === 'off') return 'Off. Results refresh when you select Re-run.';
+  if (status.state === 'starting') return 'Taking the first snapshot of the project…';
+  if (status.state === 'failed') return status.error;
+  const scope = status.limited
+    ? `Watching the first ${plural(status.observed, 'file', 'files')}; the rest of this large project needs Re-run.`
+    : `Watching ${plural(status.observed, 'source, config and lock file', 'source, config and lock files')}.`;
+  const change = status.lastChange;
+  if (!change) return `${scope} Changes re-run the trusted project tools.`;
+  const more =
+    change.total > 1 ? ` and ${plural(change.total - 1, 'other file', 'other files')}` : '';
+  return `${change.configuration ? 'Configuration' : 'Source'} changed: ${change.paths[0]}${more}. ${scope}`;
+}
+
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const live = !!credential && !embedded;
   const WorkspaceTag = embedded ? 'section' : 'main';
@@ -157,11 +176,15 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const [lastResult, setLastResult] = useState<{
     key: string;
     revision: number;
+    generation: number;
     time: string;
     report: Report;
   } | null>(null);
   const [cancelError, setCancelError] = useState('');
   const cancelRef = useRef<() => void>(() => {});
+  // Focus returns to Re-run once a cancelled analysis settles, instead of falling to the page.
+  const rerunRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [includeSource, setIncludeSource] = useState(false);
@@ -191,6 +214,37 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     mutationFn: () => api('/trust', parseTrustGranted, { method: 'POST', body: '{}' }),
     onSuccess: () => session.refetch(),
   });
+  const queryClient = useQueryClient();
+  const watchQuery = useQuery({
+    queryKey: ['watch'],
+    queryFn: () => api('/watch', parseWatchStatus),
+    enabled: active && session.data?.trusted === true,
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.state === 'watching' || query.state.data?.state === 'starting'
+        ? 1000
+        : false,
+  });
+  const watchToggle = useMutation({
+    mutationFn: (enabled: boolean) =>
+      api('/watch', parseWatchStatus, { method: 'POST', body: JSON.stringify({ enabled }) }),
+    onSuccess: (status) => queryClient.setQueryData(['watch'], status),
+  });
+  const watchStatus = watchQuery.data;
+  const watching = watchStatus?.state === 'watching' || watchStatus?.state === 'starting';
+  const generation = watchStatus?.generation ?? 0;
+  const seenGeneration = useRef<number | null>(null);
+  const refetchImports = importsQuery.refetch;
+  useEffect(() => {
+    if (!watchStatus) return;
+    const previous = seenGeneration.current;
+    seenGeneration.current = watchStatus.generation;
+    if (previous === null || previous === watchStatus.generation) return;
+    // The project changed: rediscover imports and re-query the selected import. The previous
+    // result stays visible, labelled stale, until the new generation's result arrives.
+    void refetchImports();
+    setRevision((value) => value + 1);
+  }, [watchStatus, refetchImports]);
   const imports = live ? importsQuery.data?.imports || emptyImports : examples.imports;
   const selected =
     imports.find((i) => i.id === selectedId) ||
@@ -251,6 +305,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         setLastResult({
           key: selectionKey,
           revision,
+          generation: current.generation,
           time: new Date().toLocaleTimeString(),
           report: current.report,
         });
@@ -282,6 +337,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     };
   }, [active, selected, selectedContexts, selectionKey, revision, session.data?.trusted]);
   const currentTask = analysis.key === selectionKey ? analysis.task : null;
+  const missingSelection =
+    live && !!selectedId && !!importsQuery.data && !imports.some((i) => i.id === selectedId);
   const lastReport = lastResult?.key === selectionKey ? lastResult.report : null;
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -318,6 +375,16 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     !!selected &&
     (!currentTask || currentTask.status === 'queued' || currentTask.status === 'resolving') &&
     !analysis.error;
+  useEffect(() => {
+    if (busy || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    rerunRef.current?.focus();
+  }, [busy]);
+  const upToDate =
+    live &&
+    lastResult?.revision === revision &&
+    currentTask?.status === 'completed' &&
+    (!watching || lastResult.generation >= generation);
   const error =
     (!live && recorded.error) ||
     session.error ||
@@ -499,6 +566,17 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               <span>Source imports</span>
               <span>{imports.length}</span>
             </div>
+            {missingSelection && selected && (
+              <p role="status" className="muted sidebar-note">
+                The import you chose is no longer in the project. Showing{' '}
+                <span className="mono">{selected.specifier}</span> instead.
+              </p>
+            )}
+            {live && importsQuery.isFetching && importsQuery.data && (
+              <p role="status" className="muted sidebar-note">
+                Rediscovering imports…
+              </p>
+            )}
             {live && importsQuery.data?.limited && (
               <p role="status" className="muted">
                 Discovery stopped at a scan limit. Query an import directly if it is missing.
@@ -591,6 +669,28 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             </div>
           ) : (
             <>
+              {active && session.data?.trusted && (
+                <div className="watch-bar">
+                  <Button
+                    size="small"
+                    variant={watching ? 'primary' : 'secondary'}
+                    aria-pressed={watching}
+                    aria-describedby="watch-status"
+                    disabled={watchToggle.isPending || !watchStatus}
+                    onClick={() => watchToggle.mutate(!watching)}
+                  >
+                    {watching ? <Eye size={12} /> : <EyeOff size={12} />}
+                    Watch project
+                  </Button>
+                  <span id="watch-status" className="watch-status" role="status">
+                    {watchToggle.error
+                      ? `Watch could not be changed: ${watchToggle.error.message}`
+                      : watchQuery.error
+                        ? `Watch status is unavailable: ${watchQuery.error.message}`
+                        : watchMessage(watchStatus)}
+                  </span>
+                </div>
+              )}
               {openError && (
                 <div className="error-box" role="alert">
                   {openError.message}
@@ -616,9 +716,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                       onClick={() => {
                         void session.refetch();
                         void importsQuery.refetch();
+                        setRevision((value) => value + 1);
                       }}
                     >
-                      Retry connection
+                      Retry
                     </Button>
                   </div>
                 </div>
@@ -673,6 +774,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                           </button>
                         ))}
                         <Button
+                          ref={rerunRef}
                           size="small"
                           disabled={!live || busy}
                           title={
@@ -690,8 +792,15 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                           Re-run
                         </Button>
                         {busy && (
-                          <Button size="small" variant="ghost" onClick={() => cancelRef.current()}>
-                            Cancel
+                          <Button
+                            size="small"
+                            variant="ghost"
+                            onClick={() => {
+                              restoreFocus.current = true;
+                              cancelRef.current();
+                            }}
+                          >
+                            Cancel analysis
                           </Button>
                         )}
                       </div>
@@ -716,18 +825,19 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                           : saved
                             ? 'Saved observations'
                             : live
-                              ? lastResult?.revision === revision &&
-                                currentTask?.status === 'completed'
+                              ? upToDate
                                 ? 'Live observations'
                                 : 'Stale observations'
                               : 'Recorded observations'}
                       </span>
                     </div>
                     {active && lastReport && lastResult && (
-                      <p className="muted" role="status">
+                      <p className="muted observation-meta" role="status">
                         {report.importer} · {report.specifier} · Request revision{' '}
-                        {lastResult.revision + 1} · Observed {lastResult.time}. Re-run after
-                        configuration changes.
+                        {lastResult.revision + 1} · Observed {lastResult.time}
+                        {watching
+                          ? ` in project generation ${lastResult.generation}. Refreshes when the project changes.`
+                          : '. Re-run after changes, or turn on Watch project.'}
                       </p>
                     )}
                     <div className={cn('resolver-grid', `count-${report.observations.length}`)}>
@@ -1013,10 +1123,13 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           pnpm build:web
           <br />
           cargo run -- open /path/to/project
+          <br />
+          cargo run -- open /path/to/project --trust --watch
         </div>
         <p className="muted" style={{ fontSize: 'var(--text-meta)' }}>
           TypeScript 5.9, Vite 7 client resolution, and the selected Node ESM/CommonJS mode are the
-          initial tested contexts. No installable npm release exists yet.
+          tested contexts. Add --watch to refresh results when source, config, package or lock files
+          change. No installable npm release exists yet.
         </p>
         <Button asChild variant="primary">
           <a
@@ -1028,11 +1141,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           </a>
         </Button>
       </Modal>
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      {/* The live region stays mounted so screen readers announce each new message. */}
+      <div className="toast-region" role="status" aria-live="polite">
+        {toast && <div className="toast">{toast}</div>}
+      </div>
     </div>
   );
 }
@@ -1051,7 +1163,7 @@ function ResolverCard({
       data-selected={selected}
       aria-pressed={selected}
       onClick={onSelect}
-      aria-label={`Inspect ${names[o.context]} evidence: ${statuses[o.status]}`}
+      aria-label={`Inspect ${names[o.context]} evidence: ${statuses[o.status]}, ${o.target ? `resolves to ${o.target}` : 'no target found'}`}
     >
       <span className="resolver-name">
         <ContextIcon context={o.context} />
