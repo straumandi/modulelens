@@ -555,6 +555,7 @@ dependencies = [
  "anyhow",
  "axum",
  "clap",
+ "libc",
  "proptest",
  "schemars",
  "serde",

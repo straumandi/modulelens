@@ -68,7 +68,7 @@ test('local API requires credentials, validates origin, gates trust, and resolve
     let result;
     for (let i = 0; i < 60; i++) {
       result = valid(validateAnalysisTask, await (await request('/analyses/' + id)).json());
-      if (result.status !== 'resolving') break;
+      if (!['queued', 'resolving'].includes(result.status)) break;
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.equal(result.status, 'completed', JSON.stringify(result));
@@ -91,7 +91,7 @@ test('local API requires credentials, validates origin, gates trust, and resolve
         validateAnalysisTask,
         await (await request('/analyses/' + traversal.id)).json(),
       );
-      if (invalid.status !== 'resolving') break;
+      if (!['queued', 'resolving'].includes(invalid.status)) break;
       await new Promise((r) => setTimeout(r, 50));
     }
     assert.equal(invalid.status, 'failed');
@@ -108,10 +108,17 @@ test('local API requires credentials, validates origin, gates trust, and resolve
         })
       ).json(),
     );
-    const stopped = valid(
+    let stopped = valid(
       validateAnalysisTask,
       await (await request('/analyses/' + pending.id, { method: 'DELETE' })).json(),
     );
+    for (let i = 0; i < 60 && ['queued', 'resolving'].includes(stopped.status); i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      stopped = valid(
+        validateAnalysisTask,
+        await (await request('/analyses/' + pending.id)).json(),
+      );
+    }
     assert.ok(['cancelled', 'completed', 'failed'].includes(stopped.status), stopped.status);
     assert.match(invalid.error, /inside the selected project/);
     const security = await fetch(server.origin);

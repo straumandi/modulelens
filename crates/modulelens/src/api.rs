@@ -61,6 +61,10 @@ impl ImportList {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "lowercase", deny_unknown_fields)]
 pub enum AnalysisTask {
+    Queued {
+        #[schemars(length(max = 64))]
+        id: String,
+    },
     Resolving {
         #[schemars(length(max = 64))]
         id: String,
