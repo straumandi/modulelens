@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security reporting status
+    url: https://github.com/straumandi/modulelens/blob/main/SECURITY.md
+    about: Private intake is unverified; read the status and never post vulnerability details publicly.
+  - name: Compatibility and troubleshooting
+    url: https://github.com/straumandi/modulelens/blob/main/docs/COMPATIBILITY.md
+    about: Supported versions and fixes for common setup problems.

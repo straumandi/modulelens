@@ -1,5 +1,13 @@
 # Third-party notices
 
+ModuleLens itself is MIT licensed (see `LICENSE`). Its own logo, banner, screenshots and fixtures are original to this project.
+
+## Bundled in release archives
+
+Each archive's `sbom.cdx.json` (CycloneDX) lists every bundled component with its license: the Rust crates compiled into the binary, the browser UI bundle (React and its dependencies), and the demo project's TypeScript and Vite with their dependencies. For `0.1.0` on macOS arm64 that is 135 components under permissive licenses (MIT, Apache-2.0, dual MIT/Apache-2.0, BSD-3-Clause, ISC, 0BSD, Unicode-3.0, BSL-1.0 alternatives). Packages under `share/modulelens/demo/node_modules` keep their own license files, for example TypeScript's `LICENSE.txt` and `ThirdPartyNoticeText.txt`.
+
+## Included in the source
+
 The inline GitHub mark in `packages/ui/CreatorCredit.tsx` comes from [Primer Octicons mark-github-16](https://github.com/primer/octicons/blob/main/icons/mark-github-16.svg), source blob `0e55a8ef2db1913cb35f81ae09ffdb58b5422319`. It identifies the creator's GitHub profile; no endorsement is implied.
 
 MIT License

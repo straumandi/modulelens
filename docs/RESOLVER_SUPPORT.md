@@ -19,8 +19,8 @@ claim that every such runtime is a verified resolver runtime.
 
 The native corpus ran on **macOS arm64** with all three Node versions, installed
 TypeScript 5.9.3/Vite 7.3.7, pnpm 11.25.0's symlinked virtual store and purpose-built
-nested node_modules/workspace-link layouts. CI is pinned to Node 24.22.1. Linux
-x64 is a required launch gate, **pending this branch's actual CI run**. Native
+nested node_modules/workspace-link layouts. CI runs the same corpus on Linux x64 (`ubuntu-24.04`), pinned to Node 24.22.1; Node
+22.21.0 and 26.3.0 are not yet observed on Linux. Native
 Windows, Yarn PnP, additional npm/pnpm versions and other tool versions are not
 established by these local runs. Flat/nested node_modules are controlled fixtures,
 not a claim that all package managers/install configurations were tested.
@@ -46,9 +46,9 @@ are adapter failures, not broken-import diagnoses. Vite resources close in final
 Tests cover read-only config loading, importer traversal/symlink containment,
 conditional/blocked exports, ESM existence, CJS, browser conditions, workspace links,
 duplicates, virtual/external IDs, absent dependencies, unsupported tools, config/
-plugin failures, special paths and discovery bounds. The lifecycle failure/hang/
-flood/cancellation expansion is the separate #7 PR; this sibling does not claim
-those unmerged changes. Existing API trust/auth and redaction tests remain required.
+plugin failures, special paths and discovery bounds. Lifecycle failure/hang/
+flood/cancellation coverage lives in the API, trust, CLI and browser suites.
+Existing API trust/auth and redaction tests remain required.
 
 ## Discovery boundary
 

@@ -7,7 +7,8 @@ function run(command, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
-for (const script of ['check:policy', 'format:check', 'lint', 'typecheck']) run(pnpm, [script]);
+for (const script of ['check:policy', 'check:docs', 'format:check', 'lint', 'typecheck'])
+  run(pnpm, [script]);
 run('cargo', ['fmt', '--all', '--check']);
 run('cargo', ['clippy', '--locked', '--all-targets', '--all-features', '--', '-D', 'warnings']);
 run('cargo', ['test', '--locked', '--all-features']);

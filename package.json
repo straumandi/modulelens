@@ -19,6 +19,7 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings apps packages tests scripts tools playwright.config.ts",
+    "check:docs": "node tools/check-docs.mjs",
     "check:policy": "node tools/check-policy.mjs && node --test tools/*.test.mjs",
     "contracts:generate": "node tools/check-contracts.mjs --write",
     "check:contracts": "node tools/check-contracts.mjs",

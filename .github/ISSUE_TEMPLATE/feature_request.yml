@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement grounded in a real import problem.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The import problem
+      description: What were you trying to understand, and in which contexts (TypeScript, Vite client, Node ESM/CJS, something else)?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: The outcome you want. Note any real tool whose behavior ModuleLens would need to observe.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Example and versions
+      description: A minimal redacted example and the tool versions involved. Remove secrets, private source and personal paths.
