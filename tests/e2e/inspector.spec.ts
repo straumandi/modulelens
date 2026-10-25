@@ -773,6 +773,8 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       const status = page.locator('#watch-status');
       await expect(status).toContainText('Watching 5 source, config and lock files.');
+      // Discovery order follows the filesystem, so choose the aliased import explicitly.
+      await page.getByRole('button', { name: '@/lib/money', exact: true }).click();
       await page.getByRole('button', { name: 'TypeScript', exact: true }).click();
       await page.getByRole('button', { name: 'Vite · client', exact: true }).click();
       await expect(
