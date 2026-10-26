@@ -6,6 +6,9 @@
   justify-content: center;
   gap: 0.625rem;
   min-height: 44px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  text-align: center;
   padding: 0.5rem 0.875rem;
   border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
   border-radius: 999px;

@@ -1,5 +1,5 @@
 import logo from '../../assets/logo.svg';
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import * as Dialog from '@radix-ui/react-dialog';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -38,11 +38,26 @@ export function Modal({
   description: string;
   children: React.ReactNode;
 }) {
+  // These dialogs open from buttons outside a Radix Trigger, so remember the focused element
+  // when opening and return to it. Layout effects run before Radix moves focus into the dialog.
+  const returnTo = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open && document.activeElement instanceof HTMLElement)
+      returnTo.current = document.activeElement;
+  }, [open]);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="dialog">
+        <Dialog.Content
+          className="dialog"
+          onCloseAutoFocus={(event) => {
+            if (returnTo.current?.isConnected) {
+              event.preventDefault();
+              returnTo.current.focus();
+            }
+          }}
+        >
           <Dialog.Title className="dialog-title">{title}</Dialog.Title>
           <Dialog.Description className="dialog-description">{description}</Dialog.Description>
           {children}

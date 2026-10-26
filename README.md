@@ -197,6 +197,7 @@ There are existing tools in this area: [AreTheTypesWrong](https://github.com/are
 pnpm check        # policy, format, lint, types, Rust, contracts, adapters, API, docs links
 pnpm exec playwright install chromium
 pnpm check:ui     # browser journeys in both themes, with axe
+pnpm test:visual  # pixel baselines in the pinned Playwright container (needs Docker)
 pnpm check:security   # needs: node tools/install-security.mjs
 pnpm package && pnpm smoke:package   # build and verify a release archive for this host
 ```
