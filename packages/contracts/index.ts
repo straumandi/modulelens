@@ -10,6 +10,7 @@ import type {
   Report,
   SessionInfo,
   TrustGranted,
+  WatchStatus,
 } from './generated/types';
 import {
   type Validator,
@@ -20,6 +21,7 @@ import {
   validateReport,
   validateSessionInfo,
   validateTrustGranted,
+  validateWatchStatus,
 } from './generated/validators.js';
 
 export type * from './generated/types';
@@ -71,6 +73,8 @@ export function parseAnalysisTask(data: unknown): AnalysisTask {
   }
   return parse(validateAnalysisTask, 'The analysis response', data);
 }
+export const parseWatchStatus = (data: unknown): WatchStatus =>
+  parse(validateWatchStatus, 'The watch status', data);
 export const parseRecordedExamples = (data: unknown): RecordedExamples =>
   parse(validateRecordedExamples, 'The recorded example', data);
 /** Error bodies are optional context; a malformed one yields null rather than a second error. */

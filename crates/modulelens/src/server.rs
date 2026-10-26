@@ -1,6 +1,9 @@
 use crate::{
-    api::{AnalysisTask, ApiError, ImportList, SessionInfo, TrustGranted},
+    api::{
+        AnalysisTask, ApiError, ImportList, SessionInfo, TrustGranted, WatchRequest, WatchStatus,
+    },
     model::{self, Context as ResolverContext, Mode, NAME_MAX, Resolution, explain},
+    watch::{Timing, Watch},
     worker,
 };
 use anyhow::{Context, Result};
@@ -35,6 +38,7 @@ struct Inner {
     trusted: AtomicBool,
     jobs: Mutex<HashMap<String, Job>>,
     workers: Arc<Semaphore>,
+    watch: Arc<Watch>,
 }
 #[derive(Clone)]
 struct Job {
@@ -65,13 +69,26 @@ fn error(code: StatusCode, message: impl ToString) -> Rejection {
     )
 }
 
-pub async fn serve(root: PathBuf, trusted: bool, port: u16, no_browser: bool) -> Result<()> {
+pub struct Options {
+    pub trusted: bool,
+    pub watch: bool,
+    pub port: u16,
+    pub no_browser: bool,
+}
+pub async fn serve(root: PathBuf, options: Options) -> Result<()> {
+    let Options {
+        trusted,
+        watch,
+        port,
+        no_browser,
+    } = options;
     let assets = crate::assets::Assets::locate()?;
     let dist = assets.web_ui()?.to_path_buf();
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     let host = listener.local_addr()?.to_string();
     let token = uuid::Uuid::new_v4().to_string();
     let state = AppState(Arc::new(Inner {
+        watch: Watch::new(root.clone(), Timing::default()),
         root,
         token: token.clone(),
         host: host.clone(),
@@ -79,12 +96,16 @@ pub async fn serve(root: PathBuf, trusted: bool, port: u16, no_browser: bool) ->
         jobs: Mutex::new(HashMap::new()),
         workers: Arc::new(Semaphore::new(2)),
     }));
+    if watch {
+        state.0.watch.enable().await;
+    }
     let api = Router::new()
         .route("/session", get(session))
         .route("/trust", post(trust))
         .route("/imports", get(imports))
         .route("/analyses", post(start))
         .route("/analyses/{id}", get(task).delete(cancel))
+        .route("/watch", get(watch_status).post(set_watch))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .route_layer(middleware::from_fn_with_state(state.clone(), authorize));
     let app = Router::new()
@@ -94,11 +115,16 @@ pub async fn serve(root: PathBuf, trusted: bool, port: u16, no_browser: bool) ->
         .with_state(state.clone());
     let url = format!("http://{host}/#session={token}");
     println!(
-        "\n  ModuleLens · local session\n\n  Open  {url}\n\n  Project tooling: {}\n  Press Ctrl+C to close the session.\n",
+        "\n  ModuleLens · local session\n\n  Open  {url}\n\n  Project tooling: {}\n  Watch mode:      {}\n  Press Ctrl+C to close the session.\n",
         if trusted {
             "trusted for this session"
         } else {
             "awaiting your trust action"
+        },
+        if watch {
+            "on · source, config, package and lockfile changes re-run trusted tools"
+        } else {
+            "off · turn it on in the inspector or pass --watch"
         }
     );
     if !no_browser {
@@ -107,6 +133,7 @@ pub async fn serve(root: PathBuf, trusted: bool, port: u16, no_browser: bool) ->
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {
             let _ = tokio::signal::ctrl_c().await;
+            state.0.watch.disable().await;
             for job in state.0.jobs.lock().await.values() {
                 job.cancel.cancel();
             }
@@ -279,10 +306,27 @@ async fn imports(State(state): State<AppState>) -> ApiResult<ImportList> {
             "Workers are busy; retry import discovery shortly.",
         )
     })?;
-    worker::request(&state.0.root, json!({"operation":"scan"}))
+    let generation = state.0.watch.generation();
+    worker::request::<ImportList>(&state.0.root, json!({"operation":"scan"}))
         .await
-        .map(Json)
+        .map(|list| Json(ImportList { generation, ..list }))
         .map_err(|e| error(StatusCode::UNPROCESSABLE_ENTITY, e))
+}
+async fn watch_status(State(state): State<AppState>) -> Json<WatchStatus> {
+    Json(state.0.watch.status())
+}
+/// Watching only reads file metadata, but every refresh it triggers re-runs trusted tooling.
+async fn set_watch(
+    State(state): State<AppState>,
+    request: std::result::Result<Json<WatchRequest>, JsonRejection>,
+) -> ApiResult<WatchStatus> {
+    let Json(request) = request.map_err(rejected)?;
+    if request.enabled {
+        trusted(&state)?;
+        Ok(Json(state.0.watch.enable().await))
+    } else {
+        Ok(Json(state.0.watch.disable().await))
+    }
 }
 /// Maps body rejections to the API error contract instead of axum's plain-text bodies.
 fn rejected(rejection: JsonRejection) -> Rejection {
@@ -296,7 +340,7 @@ fn rejected(rejection: JsonRejection) -> Rejection {
         _ => {
             let mut detail = crate::privacy::terminal_safe(&rejection.body_text());
             model::truncate(&mut detail, 512);
-            format!("The analysis request is malformed. {detail}")
+            format!("The request is malformed. {detail}")
         }
     };
     error(status, message)
@@ -347,11 +391,13 @@ async fn start(
             if let Some(job) = state.0.jobs.lock().await.get_mut(&task_id) {
                 job.task = AnalysisTask::Resolving { id: id.clone() };
             }
+            let generation = state.0.watch.generation();
             let result: Result<Resolution> = worker::request_cancellable(&state.0.root,json!({"operation":"explain","importer":request.importer,"specifier":request.specifier,"contexts":request.contexts,"mode":request.mode}), &token).await;
             match result {
                 Ok(_) if token.is_cancelled() => AnalysisTask::Cancelled { id },
                 Ok(resolution) => AnalysisTask::Completed {
                     id,
+                    generation,
                     report: Box::new(explain(resolution)),
                 },
                 Err(e) if token.is_cancelled() && e.to_string() == "Analysis cancelled." => {
@@ -410,6 +456,7 @@ mod tests {
             trusted: AtomicBool::new(true),
             jobs: Mutex::new(HashMap::new()),
             workers: Arc::new(Semaphore::new(0)),
+            watch: Watch::new(PathBuf::from("."), Timing::default()),
         }));
         for _ in 0..JOBS_MAX {
             let accepted = start(

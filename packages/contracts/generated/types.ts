@@ -13,6 +13,10 @@ status: "queued"
 id: string
 status: "resolving"
 } | {
+/**
+ * Watch generation the project tools were queried in.
+ */
+generation: number
 id: string
 report: Report
 status: "completed"
@@ -70,6 +74,33 @@ export type ToolStatus = ("available" | "missing" | "unsupported")
  * via the `definition` "SkipReason".
  */
 export type SkipReason = ("computed" | "unsupported" | "oversized" | "syntax")
+/**
+ * Watch mode for the session's project. `generation` advances once per settled change and
+ * every time watching is turned on, because changes made while it was off were not observed.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "WatchStatus".
+ */
+export type WatchStatus = ({
+generation: number
+state: "off"
+} | {
+generation: number
+state: "starting"
+} | {
+generation: number
+lastChange?: (WatchChange | null)
+limited: boolean
+/**
+ * Observed files; the walk stops at its budget and then reports `limited`.
+ */
+observed: number
+state: "watching"
+} | {
+error: string
+generation: number
+state: "failed"
+})
 
 /**
  * Schema root that names every API payload so generators emit each one.
@@ -82,6 +113,8 @@ imports: ImportList
 recordedExamples: RecordedExamples
 session: SessionInfo
 trust: TrustGranted
+watch: WatchStatus
+watchRequest: WatchRequest
 }
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
@@ -186,6 +219,10 @@ error: string
  */
 export interface ImportList {
 /**
+ * Watch generation the scan started in (local sessions only; 0 before any watch).
+ */
+generation?: number
+/**
  * @maxItems 1000
  */
 imports: ImportItem[]
@@ -249,4 +286,28 @@ version: string
  */
 export interface TrustGranted {
 trusted: boolean
+}
+/**
+ * Files that changed in the last settled burst. Paths are project-relative.
+ * 
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "WatchChange".
+ */
+export interface WatchChange {
+/**
+ * A package, tsconfig, Vite/tool config, lockfile, install marker or symlink changed.
+ */
+configuration: boolean
+/**
+ * @maxItems 16
+ */
+paths: string[]
+total: number
+}
+/**
+ * This interface was referenced by `ApiContract`'s JSON-Schema
+ * via the `definition` "WatchRequest".
+ */
+export interface WatchRequest {
+enabled: boolean
 }

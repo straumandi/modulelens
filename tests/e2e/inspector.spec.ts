@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { parseAnalysisTask, parseRecordedExamples } from '../../packages/contracts';
+import {
+  parseAnalysisTask,
+  parseRecordedExamples,
+  parseWatchStatus,
+} from '../../packages/contracts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const preview = (file: string) =>
@@ -70,6 +74,66 @@ test('recorded results, scope changes, search, evidence, and privacy-aware expor
   await expect(page.getByText('No matching literal imports.')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+for (const delayed of ['imports', 'watch'] as const) {
+  test(`watch catches up after a late initial ${delayed} response`, async ({ page }) => {
+    const project = await watchedProject();
+    const server = await startServer(true, {}, project.root, ['--watch']);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let seen!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      seen = resolve;
+    });
+    let first = true;
+    await page.route(`**/api/${delayed}`, async (route) => {
+      if (!first) return route.continue();
+      first = false;
+      if (delayed === 'imports') {
+        const response = await route.fetch();
+        seen();
+        await held;
+        await route.fulfill({ response });
+      } else {
+        seen();
+        await held;
+        await route.continue();
+      }
+    });
+    try {
+      await page.goto(server.url);
+      await requested;
+      if (delayed === 'watch') await expect(page.locator('.resolver-card')).toHaveCount(3);
+      if (delayed === 'imports')
+        await fs.rename(
+          path.join(project.root, 'src/main.ts'),
+          path.join(project.root, 'src/new.ts'),
+        );
+      else await project.put('tsconfig.json', { compilerOptions: { moduleResolution: 'Bundler' } });
+      await expect
+        .poll(async () => {
+          const response = await fetch(server.origin + '/api/watch', {
+            headers: { Authorization: `Bearer ${server.token}` },
+          });
+          return parseWatchStatus(await response.json()).generation;
+        })
+        .toBe(2);
+      release();
+      if (delayed === 'imports') {
+        await expect(page.getByText('src/new.ts', { exact: true })).toBeVisible();
+        await expect(page.getByText('src/main.ts', { exact: true })).toHaveCount(0);
+      }
+      await expect(page.getByText(/in project generation 2\./)).toBeVisible();
+      await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    } finally {
+      release();
+      server.close();
+      await project.close();
+    }
+  });
+}
 
 for (const theme of ['dark', 'light'] as const) {
   test(`${theme} theme is accessible and captured for review`, async ({ page }) => {
@@ -656,14 +720,14 @@ test('cancellation failure remains actionable while resolving polls succeed', as
   });
   try {
     await page.goto(server.url);
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Cancel analysis', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(
       'Cancellation failed: Worker cleanup unavailable.',
     );
     const before = polls;
     await expect.poll(() => polls).toBeGreaterThan(before + 1);
     await expect(page.getByRole('alert')).toContainText('Retry Cancel');
-    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Cancel analysis', exact: true })).toBeEnabled();
   } finally {
     server.close();
   }
@@ -733,3 +797,113 @@ test('live discovery exposes skipped forms and scan limits without invented impo
     server.close();
   }
 });
+
+/** A writable copy of a small aliased project; the installed resolvers are linked from the demo. */
+async function watchedProject() {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'modulelens-watch-ui-')));
+  const put = async (name: string, content: unknown) => {
+    await fs.mkdir(path.dirname(path.join(root, name)), { recursive: true });
+    await fs.writeFile(
+      path.join(root, name),
+      typeof content === 'string' ? content : JSON.stringify(content),
+    );
+  };
+  await put('package.json', { name: 'watched-ui', type: 'module' });
+  await put('tsconfig.json', {
+    compilerOptions: { moduleResolution: 'Bundler', baseUrl: '.', paths: { '@/*': ['src/*'] } },
+  });
+  await put('src/main.ts', "import { money } from '@/lib/money';\n");
+  await put('src/other.ts', "import { money } from './lib/money';\n");
+  await put('src/lib/money.ts', 'export const money = 1;\n');
+  await fs.mkdir(path.join(root, 'node_modules'));
+  for (const name of ['typescript', 'vite'])
+    await fs.symlink(
+      await fs.realpath(path.join(workspace, 'fixtures/demo/node_modules', name)),
+      path.join(root, 'node_modules', name),
+    );
+  return { root, put, close: () => fs.rm(root, { recursive: true, force: true }) };
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`watch mode marks results stale, refreshes them and survives a renamed import (${theme})`, async ({
+    page,
+  }) => {
+    const project = await watchedProject();
+    const server = await startServer(true, {}, project.root, ['--watch']);
+    await page.addInitScript((theme) => localStorage.setItem('modulelens-theme', theme), theme);
+    try {
+      await page.goto(server.url);
+      const toggle = page.getByRole('button', { name: 'Watch project' });
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      const status = page.locator('#watch-status');
+      await expect(status).toContainText('Watching 5 source, config and lock files.');
+      // Discovery order follows the filesystem, so choose the aliased import explicitly.
+      await page.getByRole('button', { name: '@/lib/money', exact: true }).click();
+      await page.getByRole('button', { name: 'TypeScript', exact: true }).click();
+      await page.getByRole('button', { name: 'Vite · client', exact: true }).click();
+      await expect(
+        page.getByRole('button', { name: /Inspect Node · ESM evidence: Unresolved/ }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'TypeScript', exact: true }).click();
+      await expect(
+        page.getByRole('button', { name: /Inspect TypeScript evidence: Resolved/ }),
+      ).toBeVisible();
+      await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+      await expect(page.getByText(/in project generation 1\./)).toBeVisible();
+
+      // Hold the refreshed analysis so the stale state is observable.
+      let finish: (() => void) | undefined;
+      const held = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      await page.route('**/api/analyses', async (route) => {
+        const response = await route.fetch();
+        await held;
+        await route.fulfill({ response });
+      });
+      await project.put('tsconfig.json', { compilerOptions: { moduleResolution: 'Bundler' } });
+      await expect(status).toContainText('Configuration changed: tsconfig.json.');
+      await expect(
+        page.getByText('Stale · refreshing observations…', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: /Inspect TypeScript evidence: Resolved/ }),
+      ).toBeVisible();
+      const audit = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(audit.violations).toEqual([]);
+      await page.screenshot({ path: preview(`watch-stale-${theme}.png`), fullPage: true });
+      finish!();
+      await expect(
+        page.getByRole('button', { name: /Inspect TypeScript evidence: Unresolved/ }),
+      ).toBeVisible();
+      await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+      await expect(page.getByText(/in project generation 2\./)).toBeVisible();
+
+      // The selected file disappears: the sidebar says so instead of silently switching.
+      await page.getByRole('button', { name: './lib/money', exact: true }).click();
+      await fs.rename(
+        path.join(project.root, 'src/other.ts'),
+        path.join(project.root, 'src/renamed.ts'),
+      );
+      await expect(status).toContainText('Source changed: src/other.ts and 1 other file.');
+      await expect(
+        page.getByText('The import you chose is no longer in the project.'),
+      ).toBeVisible();
+      await expect(page.getByText('src/renamed.ts', { exact: true })).toBeVisible();
+
+      // Keyboard: turning watching off is announced and keeps the last result.
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(status).toHaveText('Off. Results refresh when you select Re-run.');
+      await expect(
+        page.getByText(/Re-run after changes, or turn on Watch project\./),
+      ).toBeVisible();
+    } finally {
+      server.close();
+      await project.close();
+    }
+  });
+}

@@ -4,6 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- Watch mode: `modulelens open --trust --watch` or **Watch project** in the inspector refreshes discovered imports and the selected analysis when source, config, package or lockfiles change. Results carry their project generation and stay visibly stale while a refresh runs.
+- Inspector accessibility: announced toasts, focus returns to Re-run after cancelling, resolver cards name their target, and a missing selected import is called out instead of silently replaced.
 - `explain --output` saves a versioned report atomically and never overwrites without `--force`; `--include-source` and `--include-trace` opt in to private detail.
 - `modulelens report` reopens a saved report offline, validated against the contract and labelled as saved evidence. The inspector's **Open report** does the same in the browser.
 - `modulelens doctor` reports TypeScript, Vite and Node availability for a project without running project code.

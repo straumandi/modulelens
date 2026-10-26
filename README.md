@@ -60,6 +60,9 @@ cargo run -- demo
 
 # Open your own project; review the trust screen before running tools
 cargo run -- open /path/to/your/project
+
+# Or trust it up front and refresh automatically when files change
+cargo run -- open /path/to/your/project --trust --watch
 ```
 
 The local service opens a session link in your browser. Use `--no-browser` to print the link without opening it. The service binds to `127.0.0.1`; its session credential is not part of exported reports.
@@ -106,7 +109,7 @@ cargo run -- doctor fixtures/demo
 | Command                           | What it does                                                                | Runs project tooling |
 | --------------------------------- | --------------------------------------------------------------------------- | -------------------- |
 | `demo`                            | Opens the bundled example with its installed TypeScript and Vite            | Bundled demo only    |
-| `open [project]`                  | Starts the local inspector for a project                                    | After you trust it   |
+| `open [project]`                  | Starts the local inspector (`--watch` refreshes on project changes)         | After you trust it   |
 | `explain --file … --import …`     | Explains one import (`--contexts`, `--mode esm\|cjs`, `--json`, `--output`) | With `--trust`       |
 | `scan [project]`                  | Lists literal imports (bounded)                                             | With `--trust`       |
 | `doctor [project]`                | Reports which resolver contexts can run                                     | No                   |
@@ -141,6 +144,7 @@ cargo run -- report money.json          # or --json
 - **Evidence-based explanations:** alias/runtime gaps, unresolved relevant contexts, expected declaration/runtime pairing, and partial analysis.
 - **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, reviewed JSON export, and offline reopening of saved reports.
 - **Two coordinated themes:** dark violet and light cobalt, an original split-prism identity, and layouts designed for phones, tablets, and desktops.
+- **Watch mode:** `open --trust --watch` or **Watch project** refreshes imports and the selected analysis after source, config, package or lockfile changes; older results stay labelled stale until the new project generation is observed. See [what is watched](docs/COMPATIBILITY.md#watch-mode).
 - **Trust and lifecycle:** explicit project trust, authenticated loopback API, strict Host/Origin checks, bounded worker output/deadlines, and analysis cancellation.
 - **Recorded explorer:** 42 fixture reports generated through the Rust engine and real resolvers, covering all nonempty context selections. Recorded examples are visibly labeled and do not inspect visitor files.
 - **Project site:** a matching static landing page and interactive recorded inspector, ready to build for GitHub Pages.

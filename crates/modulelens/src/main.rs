@@ -4,6 +4,7 @@ mod model;
 mod privacy;
 mod report_file;
 mod server;
+mod watch;
 mod worker;
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Parser, Subcommand};
@@ -20,7 +21,7 @@ use std::{
     version,
     about = "Follow an import. Find the disagreement.",
     long_about = "Compare real TypeScript, Vite client, and Node resolver outcomes.\nLocal by default. No source uploads. No automatic configuration changes.",
-    after_help = "START HERE\n  modulelens demo\n  modulelens doctor .\n  modulelens open .\n  modulelens explain --file src/server.ts --import '@/lib/money' --trust --output report.json\n  modulelens report report.json\n\nProject tools and Vite configuration can execute code. Use --trust only for projects you trust.\nRequires Node.js 22.16 or later on PATH to run the installed resolvers.\n\nEXIT CODES\n  0  completed without an actionable warning\n  1  a supported rule found a warning\n  2  invalid input, incomplete tool availability, or operational failure"
+    after_help = "START HERE\n  modulelens demo\n  modulelens doctor .\n  modulelens open .\n  modulelens open . --trust --watch\n  modulelens explain --file src/server.ts --import '@/lib/money' --trust --output report.json\n  modulelens report report.json\n\nProject tools and Vite configuration can execute code. Use --trust only for projects you trust.\nRequires Node.js 22.16 or later on PATH to run the installed resolvers.\n\nEXIT CODES\n  0  completed without an actionable warning\n  1  a supported rule found a warning\n  2  invalid input, incomplete tool availability, or operational failure"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -34,6 +35,9 @@ enum Commands {
         project: PathBuf,
         #[arg(long)]
         trust: bool,
+        /// Refresh imports and the selected analysis when source, config, package or lockfiles change
+        #[arg(long, requires = "trust")]
+        watch: bool,
         #[arg(long, default_value_t = 0)]
         port: u16,
         #[arg(long)]
@@ -271,10 +275,20 @@ async fn run(cli: Cli) -> Result<u8> {
         Commands::Open {
             project,
             trust,
+            watch,
             port,
             no_browser,
         } => {
-            server::serve(project_dir(&project)?, trust, port, no_browser).await?;
+            server::serve(
+                project_dir(&project)?,
+                server::Options {
+                    trusted: trust,
+                    watch,
+                    port,
+                    no_browser,
+                },
+            )
+            .await?;
             Ok(0)
         }
         Commands::Demo { port, no_browser } => {
@@ -282,9 +296,12 @@ async fn run(cli: Cli) -> Result<u8> {
                 assets::Assets::locate()?.demo.canonicalize().context(
                     "The bundled demo project is missing; reinstall the release archive.",
                 )?,
-                true,
-                port,
-                no_browser,
+                server::Options {
+                    trusted: true,
+                    watch: false,
+                    port,
+                    no_browser,
+                },
             )
             .await?;
             Ok(0)
