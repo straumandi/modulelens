@@ -4,14 +4,24 @@
 //
 //   pnpm test:visual            compare against tests/visual/__screenshots__
 //   pnpm test:visual --update   rewrite baselines; review every changed image before committing
-import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+//
+// The container is named and removed on exit, timeout and Ctrl+C/SIGTERM: a timeout that only
+// killed the Docker client once left an emulated container running for hours.
+// VISUAL_TIMEOUT_MINUTES (default 30) bounds a run; emulation under load can need more.
+import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 export const IMAGE =
   'mcr.microsoft.com/playwright@sha256:d65108d1a8095d8b0c4a5e32bf1807a40a5ce90ff0c78473e1116b1c243235e8'; // v1.64.1-noble linux/amd64
 const update = process.argv.includes('--update');
 const root = process.cwd();
+const product = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).name.replace(
+  '-workspace',
+  '',
+);
+const name = `${product}-visual-${process.pid}`;
+const minutes = Number(process.env.VISUAL_TIMEOUT_MINUTES ?? 30);
 const out = path.join(root, 'test-results/visual');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -33,11 +43,15 @@ const script = [
     : 'true',
   'exit ${status:-0}',
 ].join('\n');
-const result = spawnSync(
+const remove = () => spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });
+const started = Date.now();
+const child = spawn(
   'docker',
   [
     'run',
     '--rm',
+    '--name',
+    name,
     '--platform',
     'linux/amd64',
     '--ipc=host',
@@ -56,9 +70,25 @@ const result = spawnSync(
     '-c',
     script,
   ],
-  { stdio: 'inherit', timeout: 30 * 60_000 },
+  { stdio: 'inherit' },
 );
-if (result.error) throw result.error;
+const timer = setTimeout(() => {
+  console.error(`Visual run exceeded ${minutes} minutes; removing container ${name}.`);
+  remove();
+}, minutes * 60_000);
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    remove();
+    process.exit(130);
+  });
+const status = await new Promise((resolve) => {
+  child.once('error', (error) => resolve({ error }));
+  child.once('exit', (code) => resolve({ code }));
+});
+clearTimeout(timer);
+remove();
+if (status.error) throw status.error;
+console.log(`Visual run took ${Math.round((Date.now() - started) / 1000)} s.`);
 if (update && existsSync(path.join(out, '__screenshots__'))) {
   rmSync(path.join(root, 'tests/visual/__screenshots__'), { recursive: true, force: true });
   cpSync(path.join(out, '__screenshots__'), path.join(root, 'tests/visual/__screenshots__'), {
@@ -68,4 +98,4 @@ if (update && existsSync(path.join(out, '__screenshots__'))) {
     'Baselines updated. Review each changed image (git diff --stat tests/visual) before committing.',
   );
 }
-process.exit(result.status ?? 1);
+process.exit(status.code ?? 1);
