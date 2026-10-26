@@ -86,14 +86,14 @@ try {
   // home directory is not checked inside prebuilt third-party native addons (*.node): on CI it is
   // /home/runner/, which addons built on GitHub's own runners also contain.
   const checkout = Buffer.from(root.replace(/\/$/, ''));
-  const home = os.homedir().length > 1 ? Buffer.from(os.homedir() + '/') : null;
+  const buildHome = os.homedir().length > 1 ? Buffer.from(os.homedir() + '/') : null;
   for (const file of before) {
     const full = path.join(install, file);
     if (!fs.lstatSync(full).isFile()) continue;
     const bytes = fs.readFileSync(full);
     assert.equal(bytes.includes(checkout), false, `${file} embeds the build checkout path.`);
-    if (home && !file.endsWith('.node'))
-      assert.equal(bytes.includes(home), false, `${file} embeds the build home directory.`);
+    if (buildHome && !file.endsWith('.node'))
+      assert.equal(bytes.includes(buildHome), false, `${file} embeds the build home directory.`);
   }
   step(`checksum, layout and ${before.length} files; no build-machine paths in any file`);
 
