@@ -28,7 +28,7 @@ import './site.css';
 
 initTheme();
 const repo = 'https://github.com/straumandi/modulelens';
-const setup = 'pnpm install\npnpm build:web\ncargo run -- demo';
+const setup = 'pnpm install --frozen-lockfile\npnpm build:web\ncargo run -- demo';
 const examples = parseRecordedExamples(rawExamples);
 const recordedStory = examples.reports.find(
   (r) =>
@@ -296,13 +296,13 @@ function Site() {
               tooling and Vite configuration run only after project trust.
             </p>
             <div className="prerequisites">
-              <span>Rust stable</span>
+              <span>Rust 1.99.1</span>
               <span>Node 22.16+</span>
-              <span>pnpm</span>
+              <span>pnpm 11.25.0</span>
             </div>
             <p className="source-preview-note">
-              Early source preview. No published npm package or binary release yet. The repository
-              is private during incubation.
+              No release is published yet. Preview archives for macOS arm64 and Linux x64 need only
+              Node on PATH. The repository is private during incubation.
             </p>
             <a className="text-link" href={`${repo}#getting-started`}>
               Read the setup guide <ArrowUpRight size={14} />
@@ -333,7 +333,7 @@ function Site() {
             <pre role="region" tabIndex={0} aria-label="Setup commands">
               <span className="comment"># Open the real recorded fixture</span>
               {'\n'}
-              <span>$ </span>pnpm install{'\n'}
+              <span>$ </span>pnpm install --frozen-lockfile{'\n'}
               <span>$ </span>pnpm build:web{'\n'}
               <span>$ </span>cargo run -- demo{'\n\n'}
               <span className="comment"># Or inspect a project you trust</span>
