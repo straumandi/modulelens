@@ -15,8 +15,12 @@ const root = process.cwd();
 const out = path.join(root, 'test-results/visual');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+// The container runs as root; on Linux its output would stay root-owned and the next host
+// Playwright run could not clear test-results. Hand /out back to the invoking user on exit.
+const owner = process.getuid ? `${process.getuid()}:${process.getgid()}` : '';
 const script = [
   'set -eu',
+  owner ? `trap 'chown -R ${owner} /out' EXIT` : 'true',
   // Work on a copy so host node_modules (other OS/arch) and builds never mix in.
   "tar -C /src --exclude=./node_modules --exclude=./target --exclude='*/dist' --exclude=./test-results --exclude=./.git -cf - . | tar -C /work -xf -",
   'cd /work',
