@@ -37,3 +37,7 @@ Bring a small fixture with a confusing import, the actual tool/version/configura
 6. Format Rust with `cargo fmt --all` and supported frontend/docs files with `pnpm format`.
 
 Keep PRs focused on the resulting behavior, the evidence, and validation. A resolution target is not proof that a module loads. Vite plugins execute project code; maintain the trust boundary and never silently auto-install dependencies.
+
+## Speed and resource use
+
+Slow or resource-hungry tests, tools, packages and CI jobs are defects. If you notice one, measure it and fix it in your change or a linked follow-up PR, and record before/after timings. Clean up every container, server and process you start, including on timeout and interrupt. Never trade correctness, coverage or required checks for speed. See [the engineering standard](docs/engineering/STANDARD.md#speed-and-resource-use).
