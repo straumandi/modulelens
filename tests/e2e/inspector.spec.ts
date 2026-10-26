@@ -215,7 +215,7 @@ test('mobile layout stays within the viewport', async ({ page }) => {
   await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
 });
 
-test('live local session gates trust and queries actual project tools', async ({ page }) => {
+test('live local session gates trust and queries actual project tools @live', async ({ page }) => {
   const server = await startServer();
   try {
     await page.goto(server.url);
@@ -761,7 +761,7 @@ async function watchedProject() {
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`watch mode marks results stale, refreshes them and survives a renamed import (${theme})`, async ({
+  test(`watch mode marks results stale, refreshes them and survives a renamed import (${theme}) @live`, async ({
     page,
   }) => {
     const project = await watchedProject();
@@ -843,3 +843,107 @@ for (const theme of ['dark', 'light'] as const) {
     }
   });
 }
+
+test('reflow at 320 CSS pixels (400% zoom) keeps app and site usable without sideways scrolling', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const url of ['/', 'http://127.0.0.1:5174/modulelens/']) {
+    await page.goto(url);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url).toBe(
+      true,
+    );
+  }
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Export report', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const box = await dialog.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 320).toBe(true);
+});
+
+test('keyboard only: choose an import, inspect evidence, export and return focus', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to import inspection' })).toBeFocused();
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('example-kit');
+  // Tab from search to the first matching import and choose it.
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab');
+    if (
+      await page
+        .getByRole('button', { name: '@modulelens/example-kit', exact: true })
+        .evaluate((el) => el === document.activeElement)
+    )
+      break;
+  }
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: 'Different files. The same package.' }),
+  ).toBeVisible();
+  const exportButton = page.getByRole('button', { name: 'Export report', exact: true });
+  await exportButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(exportButton).toBeFocused();
+  // Open the help dialog with the keyboard; focus returns to its trigger as well.
+  const help = page.getByRole('button', { name: 'How to run ModuleLens locally' });
+  await help.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeFocused();
+});
+
+test('reduced motion: evidence navigation does not animate scrolling', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Inspect the evidence' }).click();
+  await expect(page.getByRole('heading', { name: 'Evidence', exact: true })).toBeFocused();
+  const transitions = await page.evaluate(
+    () =>
+      [...document.querySelectorAll<HTMLElement>('body *')].filter((el) => {
+        const s = getComputedStyle(el);
+        return (
+          parseFloat(s.animationDuration) > 0.01 &&
+          s.animationIterationCount === 'infinite' &&
+          !el.closest('.spin')
+        );
+      }).length,
+  );
+  expect(transitions).toBe(0);
+});
+
+test('a project without literal imports explains discovery and offers the CLI next step', async ({
+  page,
+}) => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'modulelens-empty-')));
+  await fs.writeFile(path.join(root, 'package.json'), '{"name":"empty"}');
+  await fs.mkdir(path.join(root, 'node_modules'));
+  await fs.symlink(
+    await fs.realpath(path.join(workspace, 'fixtures/demo/node_modules/typescript')),
+    path.join(root, 'node_modules/typescript'),
+  );
+  const server = await startServer(true, {}, root);
+  try {
+    await page.goto(server.url);
+    await expect(page.getByRole('heading', { name: 'No imports to inspect yet.' })).toBeVisible();
+    await expect(page.getByText(/No literal imports found\. Discovery reads/)).toBeVisible();
+    await expect(
+      page.getByText('modulelens explain --project . --file src/index.ts'),
+    ).toBeVisible();
+    const audit = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+  } finally {
+    server.close();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

@@ -4,6 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- Release UI states: a project without literal imports explains discovery and offers the CLI equivalent; empty search offers Clear search; a cancelled analysis offers Re-run. Closing Export or Help returns focus to the button that opened it, and the site reflows at 320 px.
+- Pixel-exact visual baselines for 17 app/site views and launch states in a digest-pinned Playwright container (`pnpm test:visual`), and live journeys against the packaged binary (`pnpm test:packaged-ui`), both in CI.
 - Watch mode: `modulelens open --trust --watch` or **Watch project** in the inspector refreshes discovered imports and the selected analysis when source, config, package or lockfiles change. Results carry their project generation and stay visibly stale while a refresh runs.
 - Inspector accessibility: announced toasts, focus returns to Re-run after cancelling, resolver cards name their target, and a missing selected import is called out instead of silently replaced.
 - `explain --output` saves a versioned report atomically and never overwrites without `--force`; `--include-source` and `--include-trace` opt in to private detail.

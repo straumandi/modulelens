@@ -1454,3 +1454,28 @@ button svg {
 :root[data-theme-switching] *::after {
   transition: none;
 }
+
+.sidebar-empty {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: 1.6;
+}
+.sidebar-empty p {
+  margin: 0;
+}
+.command-line {
+  display: block;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+  text-align: left;
+}

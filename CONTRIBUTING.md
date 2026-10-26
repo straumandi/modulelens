@@ -7,7 +7,7 @@ Thanks for helping. This guide gets you from a fresh clone to a reviewable chang
 1. Install Node 22.16+, pnpm 11 (`corepack enable` works), and Rust through `rustup`. The repository pins the exact toolchain in `rust-toolchain.toml`.
 2. `pnpm install --frozen-lockfile`
 3. `pnpm build:web`, then `cargo run -- demo` opens the bundled example.
-4. `pnpm check` runs the baseline. Run `pnpm exec playwright install chromium` once, then `pnpm check:ui` for browser journeys.
+4. `pnpm check` runs the baseline. Run `pnpm exec playwright install chromium` once, then `pnpm check:ui` for browser journeys. UI changes also run `pnpm test:visual` (Docker; see [visual testing](docs/VISUAL_TESTING.md)) and review any baseline diff.
 5. Optional: `node tools/install-security.mjs` installs the pinned scanners for `pnpm check:security`. CI always runs them.
 
 If a check fails on a clean clone, that is a bug. Please report it with the command output.

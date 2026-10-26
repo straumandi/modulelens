@@ -337,6 +337,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     };
   }, [active, selected, selectedContexts, selectionKey, revision, session.data?.trusted]);
   const currentTask = analysis.key === selectionKey ? analysis.task : null;
+  const noImports = live && !!importsQuery.data && importsQuery.data.imports.length === 0 && !query;
   const missingSelection =
     live && !!selectedId && !!importsQuery.data && !imports.some((i) => i.id === selectedId);
   const lastReport = lastResult?.key === selectionKey ? lastResult.report : null;
@@ -622,9 +623,24 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
               ))}
             </nav>
             {!groups.length && (
-              <p className="muted" style={{ fontSize: 'var(--text-meta)', padding: '0 10px' }}>
-                {query ? 'No matching literal imports.' : 'Your imports will appear here.'}
-              </p>
+              <div className="sidebar-empty" role="status">
+                {query ? (
+                  <>
+                    <p>No matching literal imports.</p>
+                    <button className="notice-link" onClick={() => setQuery('')}>
+                      Clear search
+                    </button>
+                  </>
+                ) : noImports ? (
+                  <p>
+                    No literal imports found. Discovery reads <span className="mono">.ts</span> and{' '}
+                    <span className="mono">.js</span> sources outside{' '}
+                    <span className="mono">node_modules</span>, build and hidden folders.
+                  </p>
+                ) : (
+                  <p>Your imports will appear here.</p>
+                )}
+              </div>
             )}
           </div>
           <div className="sidebar-bottom">
@@ -886,23 +902,51 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                 </>
               )}
               {!report && !busy && !error && (
-                <div className="empty-state">
+                <div
+                  className="empty-state"
+                  role={importsQuery.isPending && live ? 'status' : undefined}
+                >
                   <Search size={28} />
                   <Heading level={level(2)}>
                     {importsQuery.isPending && live
                       ? 'Discovering imports…'
-                      : 'Choose an import to inspect.'}
+                      : noImports
+                        ? 'No imports to inspect yet.'
+                        : 'Choose an import to inspect.'}
                   </Heading>
-                  <p>
-                    Start with an import in the sidebar. The comparison shows only the contexts you
-                    select.
-                  </p>
+                  {noImports ? (
+                    <>
+                      <p>
+                        Ask about one import directly from the terminal; it uses the same resolvers:
+                      </p>
+                      <code className="command-line">
+                        modulelens explain --project . --file src/index.ts --import
+                        &lt;specifier&gt;
+                      </code>
+                    </>
+                  ) : (
+                    <p>
+                      Start with an import in the sidebar. The comparison shows only the contexts
+                      you select.
+                    </p>
+                  )}
                 </div>
               )}
-              {active && currentTask?.status === 'cancelled' && (
+              {active && currentTask?.status === 'cancelled' && report && (
                 <p className="muted" role="status" style={{ fontSize: 'var(--text-meta)' }}>
-                  Analysis cancelled. You can re-run when ready.
+                  Analysis cancelled. The result above is from an earlier request; re-run when
+                  ready.
                 </p>
+              )}
+              {active && currentTask?.status === 'cancelled' && !report && (
+                <div className="empty-state" role="status">
+                  <CircleDashed size={26} />
+                  <Heading level={level(2)}>Analysis cancelled.</Heading>
+                  <p>No result was recorded for this request. Re-run when you are ready.</p>
+                  <Button size="small" onClick={() => setRevision((value) => value + 1)}>
+                    <RefreshCw size={12} /> Re-run
+                  </Button>
+                </div>
               )}
             </>
           )}
