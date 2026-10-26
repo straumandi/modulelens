@@ -30,6 +30,6 @@ The application, release packaging and generated contracts are on `main`. No rel
 2. Validate additional real projects, platform/version combinations, package manager layouts, and resolver edge cases.
 3. Reserve the package names and decide on npm launcher distribution before offering one-command installation.
 4. Add persistent history and additional adapters only after the initial investigation flow is reliable.
-5. Publish the repository and project site when the owner decides the preview is ready.
+5. Publish the repository, release and project site when the owner decides the preview is ready, following the [release readiness record and owner sequence](RELEASE_READINESS.md) (#13).
 
 See [the target implementation plan](IMPLEMENTATION_PLAN.md) for the broader architecture and [publishing](PUBLISHING.md) for Pages setup. Build, SSR, test-runner, custom-loader, and editor-state resolution remain outside this preview.

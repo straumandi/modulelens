@@ -364,6 +364,20 @@ test('project site explains the tool and contains a working recorded inspector',
   await page.screenshot({ path: preview('site-mobile.png'), fullPage: true });
 });
 
+test('project site uses only bundled recorded data', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto('http://127.0.0.1:5174/modulelens/');
+  await page.getByRole('link', { name: 'Explore the inspector' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Trace' }).click();
+  // No visitor source upload, hosted execution or local session: one origin and no API calls.
+  expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
+  expect(requests.filter((url) => new URL(url).pathname.includes('/api/'))).toEqual([]);
+});
+
 async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
     let min = Infinity;

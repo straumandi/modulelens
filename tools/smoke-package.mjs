@@ -81,7 +81,19 @@ try {
       false,
       'Binary embeds the build home.',
     );
-  step(`checksum, layout and ${before.length} files; no build-machine paths in the binary`);
+  // Every shipped file, not only the binary: a release audit found pnpm .bin shims in the demo
+  // carrying the build checkout path.
+  const leaks = [root.replace(/\/$/, ''), os.homedir().length > 1 ? os.homedir() + '/' : null]
+    .filter(Boolean)
+    .map((text) => Buffer.from(text));
+  for (const file of before) {
+    const full = path.join(install, file);
+    if (!fs.lstatSync(full).isFile()) continue;
+    const bytes = fs.readFileSync(full);
+    for (const leak of leaks)
+      assert.equal(bytes.includes(leak), false, `${file} embeds a build-machine path.`);
+  }
+  step(`checksum, layout and ${before.length} files; no build-machine paths in any file`);
 
   // Node is a documented prerequisite. Rust, pnpm, the checkout and asset overrides are not available.
   const nodeOnly = path.join(sandbox, 'node only');

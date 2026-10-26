@@ -103,9 +103,16 @@ export function closure(names, from, { flat = false } = {}) {
   return result;
 }
 
+// Package-manager shims under node_modules/.bin embed absolute build-machine paths (NODE_PATH,
+// cmd-shim targets) and are not needed: the adapter loads the tools as modules.
 function copy(from, to) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
-  fs.cpSync(from, to, { recursive: true, dereference: true, preserveTimestamps: false });
+  fs.cpSync(from, to, {
+    recursive: true,
+    dereference: true,
+    preserveTimestamps: false,
+    filter: (source) => path.basename(source) !== '.bin',
+  });
 }
 const purl = (ecosystem, name, version) =>
   `pkg:${ecosystem}/${name.startsWith('@') ? '%40' + name.slice(1) : name}@${version}`;
