@@ -16,7 +16,7 @@
 
 ## Runtime and cleanup
 
-A run takes about 6 minutes locally (352 s for 17 views on an Apple silicon Mac; tests 4.2 min, the rest image start, install and builds) and under 2 minutes in CI. The container is named `<product>-visual-<pid>` and removed when the run ends, fails, times out (`VISUAL_TIMEOUT_MINUTES`, default 30) or is interrupted; Playwright's own `globalTimeout` (20 minutes) fails a hung run first. Emulated amd64 under Docker Desktop occasionally hangs the Playwright runner before a browser starts; rerun instead of waiting. If Docker Desktop offers "Use Rosetta for x86_64/amd64 emulation", it is usually faster than QEMU. A pnpm store cache was measured (37 s cold, 36 s cached install) and not adopted.
+A run takes about 6 minutes locally (352 s for 17 views on an Apple silicon Mac; tests 4.2 min, the rest image start, install and builds) and under 2 minutes in CI. The container is named `<product>-visual-<uuid>` and identified for cleanup by Docker’s per-invocation container ID file. It is removed when the run ends, fails, times out (`VISUAL_TIMEOUT_MINUTES`, default 30) or is interrupted; Playwright's own `globalTimeout` (20 minutes) fails a hung run first. Emulated amd64 under Docker Desktop occasionally hangs the Playwright runner before a browser starts; rerun instead of waiting. If Docker Desktop offers "Use Rosetta for x86_64/amd64 emulation", it is usually faster than QEMU. A pnpm store cache was measured (37 s cold, 36 s cached install) and not adopted.
 
 ## Covered views
 
