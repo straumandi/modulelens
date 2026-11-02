@@ -68,8 +68,7 @@ test('recorded results, scope changes, search, evidence, and privacy-aware expor
       );
     }),
   ).toBe(true);
-  // Dialog teardown restores focus asynchronously; verify that boundary before testing
-  // the next keyboard action, so late restoration cannot steal the search focus.
+  // Wait for dialog focus restoration before sending the next shortcut.
   await expect(page.getByRole('button', { name: 'Export report', exact: true })).toBeFocused();
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('textbox', { name: 'Search imports' })).toBeFocused();
