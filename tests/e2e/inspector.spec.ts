@@ -68,6 +68,8 @@ test('recorded results, scope changes, search, evidence, and privacy-aware expor
       );
     }),
   ).toBe(true);
+  // Wait for dialog focus restoration before sending the next shortcut.
+  await expect(page.getByRole('button', { name: 'Export report', exact: true })).toBeFocused();
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('textbox', { name: 'Search imports' })).toBeFocused();
   await page.getByRole('textbox', { name: 'Search imports' }).fill('not-an-import');
