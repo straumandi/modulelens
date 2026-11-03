@@ -7,7 +7,7 @@ Vite configuration/plugins can execute code; this is not a sandbox.
 | Context    | Exact admitted versions  | Mode / native boundary                                                                                               |
 | ---------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | TypeScript | 5.9.3                    | import/require compiler resolution, nearest in-root tsconfig; extended configs must stay in root                     |
-| Vite       | 7.3.7                    | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable               |
+| Vite       | 7.3.7, 8.3.5             | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable               |
 | Node       | 22.21.0, 24.22.1, 26.3.0 | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve` |
 
 All adapters also require one of the admitted Node runtimes. Missing or unverified
@@ -24,6 +24,15 @@ nested node_modules/workspace-link layouts. CI runs the same corpus on Linux x64
 Windows, Yarn PnP, additional npm/pnpm versions and other tool versions are not
 established by these local runs. Flat/nested node_modules are controlled fixtures,
 not a claim that all package managers/install configurations were tested.
+
+## Vite 8
+
+Vite 8.3.5 was admitted on 3 November 2026 after the unchanged corpus (16 adapter and
+matrix tests, including virtual/external IDs and plugin/config failures) passed with the
+demo fixture on Vite 8.3.5: macOS arm64 on Node 22.21.0 and 26.3.0, and Linux x64 in CI on
+Node 24.22.1. The adapter calls the same `client.pluginContainer.resolveId` API on both
+majors. The recorded demo report (`packages/contracts/demo.json`) is still the earlier
+Vite 7.3.7 recording and says so in its evidence; 7.3.7 stays admitted.
 
 ## Corpus and oracles
 

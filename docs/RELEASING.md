@@ -18,7 +18,7 @@ modulelens-<version>-<target>/
   bin/modulelens
   share/modulelens/web/                 production browser UI
   share/modulelens/adapters/worker.mjs  resolver adapter (run by Node)
-  share/modulelens/demo/                demo project with its TypeScript 5.9.3 and Vite 7.3.7
+  share/modulelens/demo/                demo project with its TypeScript 5.9.3 and Vite 8.3.5
   sbom.cdx.json                         CycloneDX inventory: Rust crates, demo tools, UI bundle
   LICENSE  README.md  THIRD_PARTY_NOTICES.md
 ```

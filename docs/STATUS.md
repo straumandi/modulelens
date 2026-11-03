@@ -22,7 +22,7 @@ The application, release packaging and generated contracts are on `main`. No rel
 - Visual baselines (`pnpm test:visual`, [visual testing](VISUAL_TESTING.md)) in a pinned container, live journeys against the packaged binary, and a manual [accessibility record](ACCESSIBILITY.md).
 - Playwright journeys cover recorded interactions and export, both themes, mobile, a live trust-gated session, saved-report reopening, watch-mode stale-to-current refreshes, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
 - Rust formatting and clippy, TypeScript checks, frontend formatting, and both production builds.
-- Fixture matrix: TypeScript 5.9.3 and Vite 7.3.7, on Linux x64 (CI, Node 24) and macOS arm64 (local, Node 22.21). See [compatibility](COMPATIBILITY.md).
+- Fixture matrix: TypeScript 5.9.3 with Vite 7.3.7 and 8.3.5, on Linux x64 (CI, Node 24) and macOS arm64 (local; Vite 8.3.5 on Node 22.21 and 26.3). See [resolver support](RESOLVER_SUPPORT.md#vite-8). See [compatibility](COMPATIBILITY.md).
 
 ## Next milestones
 

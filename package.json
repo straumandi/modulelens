@@ -57,7 +57,7 @@
     "oxlint-tsgolint": "7.0.2005",
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",
-    "vite": "^7.3.7"
+    "vite": "^8.3.5"
   },
   "engines": {
     "node": ">=22.16"
