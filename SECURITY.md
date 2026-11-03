@@ -10,6 +10,11 @@ repository. The GitHub advisory form must not be treated as an available route.
 Public launch is blocked until the owner establishes a private channel and verifies
 receipt from a separate account.
 
+**Decided route (owner, 3 November 2026):** GitHub private vulnerability reporting.
+GitHub offers it only for public repositories, so it is enabled right after the
+visibility change and verified from a second account before the release is announced.
+Until that check passes, no route is verified.
+
 Do not post vulnerability details in issues, pull requests or discussions. Existing
 collaborators may use an already established private channel; this policy does not
 invent a contact address. A non-sensitive contact request alone can be filed through

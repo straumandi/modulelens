@@ -93,11 +93,12 @@ with that commit's CI run URLs and both platforms' smoke results.
 
 Each step needs Andi's explicit go-ahead. Stop at the first failure.
 
-1. **Decide prerequisites.** (a) Choose and verify a private security route from a
-   second account, then update SECURITY.md, SUPPORT.md and CODE_OF_CONDUCT.md. (b)
-   Decide on the institutional author e-mail (above). (c) Confirm the site audience and
-   that the account plan supports Pages for this repository, or publish the site only
-   after the repository is public.
+1. **Prerequisites (owner decisions of 3 November 2026).** (a) Security route: GitHub
+   private vulnerability reporting, enabled and verified in step 6. (b) Author e-mail:
+   rewrite authorship to `straumandi@gmail.com` before the visibility change. Rewriting
+   needs every open PR merged first and a force push only Andi starts. New commits already
+   use that address. (c) Site: GitHub Pages, published only after the repository is public
+   (step 8).
 2. **History scan.** Run `gitleaks git --redact` over the full history; rotate anything real.
 3. **Release PR.** Follow [releasing](RELEASING.md#release-procedure-owner): set the
    version, move the changelog notes, add the release check record section, merge
@@ -109,6 +110,8 @@ Each step needs Andi's explicit go-ahead. Stop at the first failure.
    assets, checksums and notes.
 6. **Visibility.** In repository settings, change visibility to public. Confirm the
    description and topics. Do not change visibility to work around a Pages limitation.
+   Then enable private vulnerability reporting (Settings → Security) and send a test
+   report from a second account; record receipt in SECURITY.md before announcing.
 7. **Publish the release.** Publish the reviewed draft.
 8. **Pages.** Select GitHub Actions as the Pages source and run _Publish project site
    (manual)_ with `publish_site=true` ([publishing](PUBLISHING.md)).
