@@ -3,8 +3,8 @@
   "mergeAuthority": "owner",
   "verification": "risk-based",
   "toolVersions": {
-    "oxlint": "1.88.0",
-    "oxlint-tsgolint": "7.0.2004",
+    "oxlint": "1.89.0",
+    "oxlint-tsgolint": "7.0.2005",
     "oxfmt": "0.73.0",
     "json-schema-to-typescript": "16.0.0",
     "ajv": "8.20.0"
