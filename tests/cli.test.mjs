@@ -276,6 +276,23 @@ test('doctor does not call malformed package-version metadata available', () => 
       assert.equal(tool.version, null);
       assert.match(tool.detail, /valid version metadata/);
     }
+    // Doctor applies the same exact Vite gate as analysis: a same-major patch is not admitted.
+    for (const [version, status] of [
+      ['7.3.7', 'available'],
+      ['8.3.5', 'available'],
+      ['7.4.0', 'unsupported'],
+      ['8.3.6', 'unsupported'],
+    ]) {
+      fs.writeFileSync(
+        path.join(dir, 'node_modules/vite/package.json'),
+        JSON.stringify({ name: 'vite', main: 'index.js', version }),
+      );
+      const result = cli(['doctor', dir, '--json']);
+      const vite = valid(validateCapabilities, JSON.parse(result.stdout)).tools.find(
+        (t) => t.context === 'vite',
+      );
+      assert.equal(vite.status, status, version);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

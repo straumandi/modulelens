@@ -14,7 +14,7 @@ const LIMIT = 2 * 1024 * 1024;
 export const supported = Object.freeze({
   node: ['22.21.0', '24.22.1', '26.3.0'],
   typescript: ['5.9.3'],
-  vite: ['7.3.7'],
+  vite: ['7.3.7', '8.3.5'],
 });
 export function capability(tool, version, mode = 'esm') {
   if (!supported.node.includes(process.versions.node))
@@ -55,9 +55,10 @@ const missingTool = (name) =>
   new Error(
     `${toolNames[name]} is not installed for this project. Install it as a project dependency to compare ${toolNames[name]} resolution, or exclude it from the comparison.`,
   );
-const viteSupported = (version) => Number(version.split('.')[0]) === 7;
+// Same exact gate as `capability`, so doctor never calls a version available that analysis refuses.
+const viteSupported = (version) => supported.vite.includes(version.replace(/^v/, ''));
 const viteUnsupported = (version) =>
-  `Vite ${version} is installed. This preview validates Vite 7 only; other versions need adapter verification.`;
+  `Vite ${version} is installed. This preview admits Vite ${supported.vite.join(' and ')} only; other versions need adapter verification.`;
 function installed(req, name) {
   const entry = req.resolve(name);
   let directory = path.dirname(entry);
