@@ -81,7 +81,21 @@ try {
       false,
       'Binary embeds the build home.',
     );
-  step(`checksum, layout and ${before.length} files; no build-machine paths in the binary`);
+  // Every shipped file, not only the binary: a release audit found pnpm .bin shims in the demo
+  // carrying the build checkout path. The checkout path is unique and checked everywhere. The
+  // home directory is not checked inside prebuilt third-party native addons (*.node): on CI it is
+  // /home/runner/, which addons built on GitHub's own runners also contain.
+  const checkout = Buffer.from(root.replace(/\/$/, ''));
+  const buildHome = os.homedir().length > 1 ? Buffer.from(os.homedir() + '/') : null;
+  for (const file of before) {
+    const full = path.join(install, file);
+    if (!fs.lstatSync(full).isFile()) continue;
+    const bytes = fs.readFileSync(full);
+    assert.equal(bytes.includes(checkout), false, `${file} embeds the build checkout path.`);
+    if (buildHome && !file.endsWith('.node'))
+      assert.equal(bytes.includes(buildHome), false, `${file} embeds the build home directory.`);
+  }
+  step(`checksum, layout and ${before.length} files; no build-machine paths in any file`);
 
   // Node is a documented prerequisite. Rust, pnpm, the checkout and asset overrides are not available.
   const nodeOnly = path.join(sandbox, 'node only');

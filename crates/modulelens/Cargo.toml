@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "Follow an import. Find the disagreement."
+repository = "https://github.com/straumandi/modulelens"
 
 [dependencies]
 anyhow = "1"

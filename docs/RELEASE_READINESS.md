@@ -1,0 +1,129 @@
+# v0.1 release readiness and owner publication sequence (#13)
+
+Prepared 26 October 2026 on `main` at `0d6bfaa`, whose Engineering quality run
+[40252247684](https://github.com/straumandi/modulelens/actions/runs/40252247684)
+succeeded. This record prepares publication. **It does not authorize it.** No
+visibility, release, package or Pages change was made. Every step in
+[the owner sequence](#owner-operated-sequence) waits for Andi's explicit decision.
+
+## Readiness at a glance
+
+| Area                     | State                                                                                                                                                                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launch issues #3–#12     | All closed through merged PRs (#27–#36)                                                                                                                                                                              |
+| Required PR gate         | Ruleset "Protect main" active: PR required, `quality-gate` check required, review threads resolved, no deletion or force push                                                                                        |
+| Secrets in history       | None found by pattern scan; full `gitleaks git` history scan **pending** (see below)                                                                                                                                 |
+| Personal data in history | **Owner decision:** an institutional e-mail address is the author of 30 commits                                                                                                                                      |
+| Release artifacts        | macOS arm64 archive audited; one path leak found and **fixed** in this PR; Linux x64 archive must be inspected from the release dry run                                                                              |
+| Static site              | Recorded fixture only, `/modulelens/` base path, one origin and no API calls (tested). **Follow-up:** setup copy still says "early source preview" and "Rust stable"; fixing it needs reviewed site visual baselines |
+| Private security intake  | **Blocked:** private-vulnerability-reporting API returns 404; no route verified. Launch blocker recorded in [SECURITY.md](../SECURITY.md)                                                                            |
+| Pages capability         | **Unconfirmed:** no Pages site exists and the account plan is not visible to the API token; private-repository Pages needs a paid plan                                                                               |
+| Package names            | No npm package or crate is planned for v0.1; GitHub release archives only                                                                                                                                            |
+
+## Audit: repository history
+
+Method: `git log --all -p` over all 62 commits on every fetched ref, searched for
+GitHub/npm/Slack/OpenAI/AWS token formats, private-key headers, bearer and session
+credentials (`Bearer <uuid>`, `#session=<uuid>`), password assignments, absolute
+home paths (`/Users/<name>`, `/home/<name>`) and e-mail addresses.
+
+- **Credentials:** none found.
+- **Paths:** only synthetic test values (`/home/al`, `/home/alex`, `/home/user/project`
+  in redaction and watch tests, `/Users/someone/project` in a link-check test).
+- **Author identities:** 20 commits use the GitHub no-reply address, 9 are Dependabot,
+  3 are an agent identity, and **30 commits use an institutional e-mail address**.
+  Making the repository public publishes these addresses. Options: accept it, or
+  rewrite authorship before the visibility change. A rewrite changes every later
+  commit ID and the history behind merged PRs, so decide before publication, not after.
+  Configure the no-reply address for future commits either way: the local git
+  identity on the preparing machine still uses the institutional address, including
+  for this PR's commit. RebuildLens and ResourceFitLens history show the same pattern.
+- **Limitation:** CI's `gitleaks dir` scans the current tree, not history, and the
+  pinned scanners are not installed on the machine that prepared this record. Before
+  the visibility change run `gitleaks git --redact` (pinned 8.30.1) over the full
+  history and attach the result here. A finding means rotating the secret, not only
+  deleting it.
+
+## Audit: release artifacts
+
+`pnpm package` + `pnpm smoke:package` on macOS 27 arm64 (Node 22.21.0): 501 files,
+8 smoke checks passed. The extracted archive was searched for the build checkout,
+home directory, credentials and session tokens.
+
+- **Found and fixed:** six pnpm shims under `share/modulelens/demo/node_modules/**/.bin`
+  carried the build checkout path in `NODE_PATH` and `cmd-shim-target` lines. The
+  adapter loads TypeScript and Vite as modules, so packaging now skips `.bin`, and
+  `smoke:package` scans **every** shipped file (it previously scanned only the binary)
+  for the checkout and home paths. Without the fix the new check fails on
+  `postcss/node_modules/.bin/nanoid`; with it all checks pass.
+- The archive contains the support documents, AGENTS.md and `docs/plans/*`. Whether
+  internal plans belong in a user archive is an owner choice; it is not a privacy leak.
+- Archives are not code-signed or notarized (macOS Gatekeeper may warn). Provenance is
+  SHA256SUMS plus the CycloneDX inventory; artifact attestations are unavailable for
+  private repositories.
+
+## Release candidate versus published scope
+
+The candidate's scope is the [compatibility matrix](COMPATIBILITY.md),
+[resolver support](RESOLVER_SUPPORT.md) and [status](STATUS.md): TypeScript 5.9.3 and
+Vite 7.3.7 fixtures; resolver runtimes Node 22.21.0, 24.22.1 or 26.3.0; macOS arm64
+and Linux x64 (glibc 2.39+) archives; watch mode; saved-report round trip; both
+themes. Out of scope and stated as such: build/SSR/Vitest/editor/custom-loader
+resolution, Windows, Intel macOS, npm/crate distribution, hosted analysis. The
+[release check record](RELEASE_CHECK.md) must get a new section for the tagged commit
+with that commit's CI run URLs and both platforms' smoke results.
+
+## Prepared materials
+
+- **Release notes draft:** [release-notes/v0.1.0.md](release-notes/v0.1.0.md), derived
+  from the `Unreleased` changelog. Move those notes under the version in the release PR.
+- **Repository description (current, accurate):** "Explain why an import works in your
+  editor but fails when you run it. Rust core, real resolver adapters, local browser UI."
+- **Proposed topics:** `typescript`, `vite`, `nodejs`, `module-resolution`, `developer-tools`,
+  `rust`, `cli`. Not applied; changing repository settings is the owner's action.
+- **Package metadata:** `Cargo.toml` now names the repository; license MIT; version
+  0.1.0 in `Cargo.toml` and `package.json`.
+- **Screenshots:** `assets/inspector-preview.webp`, `inspector-light.webp`,
+  `inspector-mobile.webp`, `site-preview.webp`, all from the recorded fixture.
+- **Concise demo:** `bin/modulelens demo` opens the recorded example. The core concept
+  in one line: the same `import '@/lib/money'` resolves for TypeScript and Vite but not
+  for direct Node ESM, and ModuleLens shows each tool's own evidence for why.
+
+## Owner-operated sequence
+
+Each step needs Andi's explicit go-ahead. Stop at the first failure.
+
+1. **Decide prerequisites.** (a) Choose and verify a private security route from a
+   second account, then update SECURITY.md, SUPPORT.md and CODE_OF_CONDUCT.md. (b)
+   Decide on the institutional author e-mail (above). (c) Confirm the site audience and
+   that the account plan supports Pages for this repository, or publish the site only
+   after the repository is public.
+2. **History scan.** Run `gitleaks git --redact` over the full history; rotate anything real.
+3. **Release PR.** Follow [releasing](RELEASING.md#release-procedure-owner): set the
+   version, move the changelog notes, add the release check record section, merge
+   through the gate.
+4. **Tag and dry run.** Tag `v0.1.0`, run _Release archives (manual)_ with `publish`
+   unchecked. Download both artifacts and inspect contents, inventories, checksums and
+   smoke logs; repeat the path/secret scan on the Linux archive.
+5. **Draft release.** Run the workflow again with `publish` checked; review the draft's
+   assets, checksums and notes.
+6. **Visibility.** In repository settings, change visibility to public. Confirm the
+   description and topics. Do not change visibility to work around a Pages limitation.
+7. **Publish the release.** Publish the reviewed draft.
+8. **Pages.** Select GitHub Actions as the Pages source and run _Publish project site
+   (manual)_ with `publish_site=true` ([publishing](PUBLISHING.md)).
+9. **Post-publication smoke.** From a clean machine or container and a signed-out
+   browser: download both archives from the public release, verify `SHA256SUMS`, follow
+   the README "From a release archive" steps (expect `explain` exit 1 with "The alias
+   stops before the runtime."), open the Pages URL and check its links, assets under
+   `/modulelens/`, both themes and a phone width. Attach the results to #13 and #15.
+
+### Rollback
+
+- Draft release: delete it.
+- Published release with a defect: return it to draft or delete it, then publish a fixed
+  patch version. Never replace assets under an existing version or move a published tag.
+- Pages: disable Pages or re-run the workflow from the previous good commit.
+- Visibility: switching back to private hides the repository but does not recall clones,
+  forks, caches or search indexes. Treat anything published as public permanently,
+  and rotate any secret that was exposed.
