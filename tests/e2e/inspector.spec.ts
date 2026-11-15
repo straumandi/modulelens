@@ -145,14 +145,14 @@ for (const theme of ['dark', 'light'] as const) {
       page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
     ).toBeVisible();
     const audit = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
       .analyze();
     expect(audit.violations).toEqual([]);
     await page.screenshot({ path: preview(`app-${theme}.png`), fullPage: true });
     await page.getByRole('button', { name: 'Export report', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Export preview' })).toBeVisible();
     const dialogAudit = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
       .analyze();
     expect(dialogAudit.violations).toEqual([]);
     await page.screenshot({ path: preview(`export-${theme}.png`) });
@@ -198,7 +198,7 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByText('Recorded in', { exact: true })).toBeVisible();
     await expect(page.locator('.import-button[aria-current]')).toHaveCount(0);
     const audit = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
       .analyze();
     expect(audit.violations).toEqual([]);
     await page.screenshot({ path: preview(`saved-report-${theme}.png`), fullPage: true });
@@ -276,7 +276,7 @@ test('mobile layout stays within the viewport', async ({ page }) => {
     page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Inspect Node · ESM evidence: Unresolved' }).click();
+  await page.getByRole('button', { name: /Node · ESM.*Unresolved/ }).click();
   await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
   await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
 });
@@ -294,7 +294,7 @@ test('live local session gates trust and queries actual project tools @live', as
     ).toBeVisible();
     await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
     expect(page.url()).not.toContain('session=');
-    await page.getByRole('button', { name: 'Inspect Node · ESM evidence: Unresolved' }).click();
+    await page.getByRole('button', { name: /Node · ESM.*Unresolved/ }).click();
     await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
   } finally {
     server.close();
@@ -362,7 +362,7 @@ test('project site explains the tool and contains a working recorded inspector',
     page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
   ).toBeVisible();
   const audit = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
   expect(audit.violations).toEqual([]);
   await page.screenshot({ path: preview('site-desktop.png'), fullPage: true });
@@ -504,10 +504,11 @@ for (const theme of ['light', 'dark'] as const) {
         expect(await logo.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(
           0,
         );
-        await page.getByRole('button', { name: 'Inspect Node · ESM evidence: Unresolved' }).click();
-        await expect(
-          page.getByRole('button', { name: 'Inspect Node · ESM evidence: Unresolved' }),
-        ).toHaveAttribute('aria-pressed', 'true');
+        await page.getByRole('button', { name: /Node · ESM.*Unresolved/ }).click();
+        await expect(page.getByRole('button', { name: /Node · ESM.*Unresolved/ })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
         await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
         const response = page.getByRole('region', { name: 'Resolver response value' });
         await expect(response).toBeVisible();
@@ -519,7 +520,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Inspect the evidence', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Evidence', exact: true })).toBeFocused();
         const audit = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
           .analyze();
         expect(audit.violations, `${surface}, ${theme}, ${width}px`).toEqual([]);
         await page.goto(surface === 'app' ? '/' : 'http://127.0.0.1:5174/modulelens/');
@@ -553,7 +554,7 @@ test('setup reports clipboard failure and leaves the commands available', async 
     });
   });
   await page.goto('http://127.0.0.1:5174/modulelens/');
-  await page.getByRole('button', { name: 'Copy setup commands' }).click();
+  await page.getByRole('button', { name: 'Copy commands for setup' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Clipboard unavailable.' }),
   ).toBeVisible();
@@ -862,13 +863,9 @@ for (const theme of ['dark', 'light'] as const) {
       await page.getByRole('button', { name: '@/lib/money', exact: true }).click();
       await page.getByRole('button', { name: 'TypeScript', exact: true }).click();
       await page.getByRole('button', { name: 'Vite · client', exact: true }).click();
-      await expect(
-        page.getByRole('button', { name: /Inspect Node · ESM evidence: Unresolved/ }),
-      ).toBeVisible();
+      await expect(page.getByRole('button', { name: /Node · ESM.*Unresolved/ })).toBeVisible();
       await page.getByRole('button', { name: 'TypeScript', exact: true }).click();
-      await expect(
-        page.getByRole('button', { name: /Inspect TypeScript evidence: Resolved/ }),
-      ).toBeVisible();
+      await expect(page.getByRole('button', { name: /TypeScript.*Resolved/ })).toBeVisible();
       await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
       await expect(page.getByText(/in project generation 1\./)).toBeVisible();
 
@@ -887,18 +884,14 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(
         page.getByText('Stale · refreshing observations…', { exact: true }),
       ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: /Inspect TypeScript evidence: Resolved/ }),
-      ).toBeVisible();
+      await expect(page.getByRole('button', { name: /TypeScript.*Resolved/ })).toBeVisible();
       const audit = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
         .analyze();
       expect(audit.violations).toEqual([]);
       await page.screenshot({ path: preview(`watch-stale-${theme}.png`), fullPage: true });
       finish!();
-      await expect(
-        page.getByRole('button', { name: /Inspect TypeScript evidence: Unresolved/ }),
-      ).toBeVisible();
+      await expect(page.getByRole('button', { name: /TypeScript.*Unresolved/ })).toBeVisible();
       await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
       await expect(page.getByText(/in project generation 2\./)).toBeVisible();
 
@@ -1024,7 +1017,7 @@ test('a project without literal imports explains discovery and offers the CLI ne
       page.getByText('modulelens explain --project . --file src/index.ts'),
     ).toBeVisible();
     const audit = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
       .analyze();
     expect(audit.violations).toEqual([]);
   } finally {

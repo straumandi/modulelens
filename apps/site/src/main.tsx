@@ -316,7 +316,9 @@ function Site() {
               <Button
                 size="small"
                 variant="ghost"
-                aria-label="Copy setup commands"
+                aria-label={
+                  copyState === 'copied' ? 'Copied setup commands' : 'Copy commands for setup'
+                }
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(setup);
