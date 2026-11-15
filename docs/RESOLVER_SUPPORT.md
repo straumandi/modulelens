@@ -7,7 +7,7 @@ Vite configuration/plugins can execute code; this is not a sandbox.
 | Context    | Exact admitted versions  | Mode / native boundary                                                                                               |
 | ---------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | TypeScript | 5.9.3                    | import/require compiler resolution, nearest in-root tsconfig; extended configs must stay in root                     |
-| Vite       | 7.3.7, 8.3.5             | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable               |
+| Vite       | 7.3.7, 8.3.5, 8.3.6      | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable               |
 | Node       | 22.21.0, 24.22.1, 26.3.0 | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve` |
 
 All adapters also require one of the admitted Node runtimes. Missing or unverified
@@ -33,6 +33,11 @@ demo fixture on Vite 8.3.5: macOS arm64 on Node 22.21.0 and 26.3.0, and Linux x6
 Node 24.22.1. The adapter calls the same `client.pluginContainer.resolveId` API on both
 majors. The recorded demo report (`packages/contracts/demo.json`) is still the earlier
 Vite 7.3.7 recording and says so in its evidence; 7.3.7 stays admitted.
+
+Vite 8.3.6 is admitted by the 15 November dependency review after running the
+same real adapter corpus on macOS arm64 / Node 22.21.0. Linux x64 evidence for
+this patch must come from this PR's fresh CI; the older 8.3.5 results do not prove it.
+The recorded demo remains unchanged. Unverified patches, including 8.3.7, stay rejected.
 
 ## Corpus and oracles
 
