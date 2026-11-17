@@ -1,5 +1,19 @@
 # v0.1 release readiness and owner publication sequence (#13)
 
+## Current candidate preparation - 15 November 2026
+
+Based on main `343c560`; the PR records the final tested head and fresh CI. Only publication preparation (#13) and release tracker #15 remain open for the agreed 0.1 scope. Exact supported Node runtimes and project TypeScript/Vite versions remain required.
+
+- Full fetched history: pinned Gitleaks 8.30.1 scanned 77 commits with `git --log-opts=--all --redact` and found no leaks. This covers fetched refs at this audit time, not future commits, unfetched refs or third-party services. The PR security workflow scans the current source tree; repeat the full-history audit on the final publication refs.
+- Package acceptance now checks **both** archive and inventory checksums, exact embedded/sidecar inventory bytes, product/version and source provenance, and every shipped file for this builder's checkout/home paths. ModuleLens preserves the documented exception for upstream native addons' generic build home; its unique checkout path is always checked.
+- Inventory properties `sourceCommit`, `sourceTree` and `sourceDirty` identify the source base and whether local changes were present. A dirty build is development evidence; the owner must use a clean reviewed commit for publication. Checksums and this metadata are not signatures or third-party attestations.
+- Repository settings were read, not changed: private, no Pages site, no topics. History rewriting, private security-intake verification, visibility, release publication and Pages remain owner-operated steps. The prior owner decision about author e-mail is preserved; no history was rewritten.
+- Final native archive, browser and CI evidence is linked in the PR and the [candidate plan](plans/V01_RELEASE_CANDIDATE.md). An unrun or failed check is still a blocker.
+
+## Earlier preparation record
+
+The following dated audit is retained for history; its open-issue counts, versions and pending scans are **not** the current candidate verdict. Use the current section and final PR evidence above.
+
 Prepared 26 October 2026 on `main` at `0d6bfaa`, whose Engineering quality run
 [40252247684](https://github.com/straumandi/modulelens/actions/runs/40252247684)
 succeeded. This record prepares publication. **It does not authorize it.** No

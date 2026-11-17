@@ -29,7 +29,7 @@ The binary finds its assets in `../share/modulelens` relative to its own resolve
 
 ### Prerequisites for users
 
-- **Node.js 22.16 or later on `PATH`.** ModuleLens runs a project's own installed TypeScript and Vite through Node; this is inherent to observing real resolver behavior, not a build tool requirement. No Rust, pnpm, npm or repository checkout is needed.
+- **One verified Node.js runtime on `PATH`: 22.21.0, 24.22.1 or 26.3.0.** ModuleLens runs a project's own installed TypeScript and Vite through Node; this is inherent to observing real resolver behavior, not a build tool requirement. No Rust, pnpm, npm or repository checkout is needed.
 - Linux archives are built on Ubuntu 24.04 and need its glibc (2.39) or newer.
 
 ### Install, verify and uninstall
@@ -91,3 +91,21 @@ Name availability (checked 23 October 2026): `modulelens` on npm and crates.io a
 - A published GitHub release with a defect: edit it back to a draft or delete it, and publish a fixed patch version. Never replace assets under an existing version or move a published tag; anyone who verified the old checksums would silently get different bytes.
 - npm, if used later: `npm deprecate modulelens@<version> "<reason>"`; `npm unpublish` only within npm's 72-hour window and only for an immediate safety problem.
 - crates.io, if used later: `cargo yank --version <version>` (prevents new lockfiles from selecting it; does not delete it).
+
+## Package integrity and source identity
+
+The smoke test verifies the archive **and** its `.cdx.json` sidecar against the
+same `SHA256SUMS` before extraction. It then requires the embedded inventory to
+match the sidecar exactly and checks the application name/version, target and
+source metadata. The inventory records `sourceCommit`, `sourceTree` and
+`sourceDirty`. When dirty is true, the commit/tree describe the base only; do
+not publish that archive. Build the final reviewed commit from a clean checkout. The manual release workflow enforces this with `LENS_RELEASE_CLEAN=1`; dirty development packages cannot pass that gate.
+
+Every extracted regular file is audited for the builder's checkout/home paths,
+including docs, examples and package-manager shims. The audit rejects symlinks
+and bounds file count, depth and bytes. This is a build-path check, not a general
+secret scanner or proof of arbitrary captured evidence. The separate pinned
+Gitleaks source/history scan remains required. Checksums verify integrity, not
+authenticity; these archives are not signed or notarized.
+
+ModuleLens keeps the existing home-path exception for upstream `.node` addons built on GitHub runners, which can contain the runner's generic home directory; its unique checkout path is still checked in every addon. The exact resolver matrix is in [resolver support](RESOLVER_SUPPORT.md).

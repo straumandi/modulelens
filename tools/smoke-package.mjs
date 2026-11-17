@@ -11,8 +11,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sha256 } from './package.mjs';
-import { fileDigests } from './release-helpers.mjs';
+import {
+  fileDigests,
+  verifyPackageChecksums,
+  verifyEmbeddedInventory,
+  auditPackagePaths,
+} from './release-helpers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const name = 'modulelens';
@@ -28,10 +32,8 @@ assert.ok(fs.existsSync(archive), 'Build an archive first: pnpm package');
 const base = path.basename(archive, '.tar.gz');
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
-// 1. Checksum before extraction or execution.
-const sums = fs.readFileSync(path.join(path.dirname(archive), `${base}.SHA256SUMS`), 'utf8');
-const expected = sums.match(new RegExp(`^([0-9a-f]{64})  ${base}\\.tar\\.gz$`, 'm'))?.[1];
-assert.equal(sha256(archive), expected, 'Archive checksum does not match SHA256SUMS.');
+// Verify both checksummed files before extraction or execution.
+const inventory = verifyPackageChecksums(archive);
 
 const sandbox = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `${name} smoke `)));
 const prefix = path.join(sandbox, 'Programme ünd Tools');
@@ -44,6 +46,11 @@ try {
   const extracted = spawnSync('tar', ['-xzf', archive, '-C', prefix], { encoding: 'utf8' });
   assert.equal(extracted.status, 0, extracted.stderr);
   const install = path.join(prefix, base);
+  auditPackagePaths(install, [root.replace(/\/$/, ''), os.homedir() + '/'], {
+    nativeAddonHome: os.homedir() + '/',
+  });
+  const provenance = verifyEmbeddedInventory(install, inventory, name, version);
+  console.log(`  Source ${provenance.sourceCommit} (dirty: ${provenance.sourceDirty})`);
   const bin = path.join(install, 'bin', name);
   const listing = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).sort();
   const before = listing(install);
@@ -73,29 +80,10 @@ try {
     false,
     'Archive contains macOS metadata files.',
   );
-  const binary = fs.readFileSync(bin);
-  assert.equal(binary.includes(Buffer.from(root)), false, 'Binary embeds the build checkout path.');
-  if (os.homedir().length > 1)
-    assert.equal(
-      binary.includes(Buffer.from(os.homedir() + '/')),
-      false,
-      'Binary embeds the build home.',
-    );
-  // Every shipped file, not only the binary: a release audit found pnpm .bin shims in the demo
-  // carrying the build checkout path. The checkout path is unique and checked everywhere. The
-  // home directory is not checked inside prebuilt third-party native addons (*.node): on CI it is
-  // /home/runner/, which addons built on GitHub's own runners also contain.
-  const checkout = Buffer.from(root.replace(/\/$/, ''));
-  const buildHome = os.homedir().length > 1 ? Buffer.from(os.homedir() + '/') : null;
-  for (const file of before) {
-    const full = path.join(install, file);
-    if (!fs.lstatSync(full).isFile()) continue;
-    const bytes = fs.readFileSync(full);
-    assert.equal(bytes.includes(checkout), false, `${file} embeds the build checkout path.`);
-    if (buildHome && !file.endsWith('.node'))
-      assert.equal(bytes.includes(buildHome), false, `${file} embeds the build home directory.`);
-  }
-  step(`checksum, layout and ${before.length} files; no build-machine paths in any file`);
+
+  step(
+    `archive/inventory integrity, provenance and ${before.length} entries; build-path audit passed`,
+  );
 
   // Node is a documented prerequisite. Rust, pnpm, the checkout and asset overrides are not available.
   const nodeOnly = path.join(sandbox, 'node only');

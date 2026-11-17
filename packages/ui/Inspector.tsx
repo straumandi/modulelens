@@ -1208,7 +1208,6 @@ function ResolverCard({
       data-selected={selected}
       aria-pressed={selected}
       onClick={onSelect}
-      aria-label={`Inspect ${names[o.context]} evidence: ${statuses[o.status]}, ${o.target ? `resolves to ${o.target}` : 'no target found'}`}
     >
       <span className="resolver-name">
         <ContextIcon context={o.context} />
