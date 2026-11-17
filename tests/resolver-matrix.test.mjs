@@ -38,7 +38,8 @@ function fixture() {
 test('exact capability matrix rejects unverified tools/modes before executing them', async () => {
   assert.match(capability('typescript', '6.0.0'), /Unsupported typescript/);
   assert.match(capability('vite', '7.3.8'), /Unsupported vite/);
-  assert.match(capability('vite', '8.3.6'), /Unsupported vite/);
+  assert.match(capability('vite', '8.3.7'), /Unsupported vite/);
+  assert.equal(capability('vite', '8.3.6'), null);
   assert.equal(capability('vite', '8.3.5'), null);
   assert.equal(capability('vite', '7.3.7'), null);
   assert.match(capability('vite', '7.3.7', 'cjs'), /ESM mode only/);

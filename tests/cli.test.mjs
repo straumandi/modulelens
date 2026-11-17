@@ -281,7 +281,8 @@ test('doctor does not call malformed package-version metadata available', () => 
       ['7.3.7', 'available'],
       ['8.3.5', 'available'],
       ['7.4.0', 'unsupported'],
-      ['8.3.6', 'unsupported'],
+      ['8.3.6', 'available'],
+      ['8.3.7', 'unsupported'],
     ]) {
       fs.writeFileSync(
         path.join(dir, 'node_modules/vite/package.json'),
