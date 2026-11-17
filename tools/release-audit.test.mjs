@@ -170,3 +170,12 @@ test('source metadata distinguishes clean, modified, untracked and ignored files
     assert.equal(sourceProvenance(root).dirty, true);
     assert.throws(() => sourceProvenance(root, { requireClean: true }), /clean source checkout/);
   }));
+
+test('shipped docs never name the Linux runner home that the package audit forbids', () =>
+  fixture((root) => {
+    // On GitHub's Linux runners the smoke audit forbids the home directory in every shipped file.
+    for (const file of fs.readdirSync('.'))
+      if (file === 'LICENSE' || file.endsWith('.md')) fs.copyFileSync(file, path.join(root, file));
+    fs.cpSync('docs', path.join(root, 'docs'), { recursive: true });
+    auditPackagePaths(root, ['/home/runner/']);
+  }));

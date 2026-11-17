@@ -108,4 +108,4 @@ secret scanner or proof of arbitrary captured evidence. The separate pinned
 Gitleaks source/history scan remains required. Checksums verify integrity, not
 authenticity; these archives are not signed or notarized.
 
-ModuleLens keeps the existing home-path exception for upstream `.node` addons built on GitHub runners, which can contain the same generic `/home/runner/`; its unique checkout path is still checked in every addon. The exact resolver matrix is in [resolver support](RESOLVER_SUPPORT.md).
+ModuleLens keeps the existing home-path exception for upstream `.node` addons built on GitHub runners, which can contain the runner's generic home directory; its unique checkout path is still checked in every addon. The exact resolver matrix is in [resolver support](RESOLVER_SUPPORT.md).
