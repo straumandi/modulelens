@@ -248,12 +248,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   ]);
   useEffect(() => {
     if (!active || !selected || !session.data?.trusted) return;
-    let disposed = false;
-    let cancelled = false;
-    let id = '';
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const lifecycle: {
+      disposed: boolean;
+      cancelled: boolean;
+      id: string;
+      timer?: ReturnType<typeof setTimeout>;
+    } = { disposed: false, cancelled: false, id: '' };
     const publishError = (error: unknown) => {
-      if (!disposed)
+      if (!lifecycle.disposed)
         setAnalysis({
           key: selectionKey,
           task: null,
@@ -265,14 +267,15 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         );
     };
     const cancel = async () => {
-      cancelled = true;
-      if (id) await api(`/analyses/${id}`, parseAnalysisTask, { method: 'DELETE' });
+      lifecycle.cancelled = true;
+      if (lifecycle.id)
+        await api(`/analyses/${lifecycle.id}`, parseAnalysisTask, { method: 'DELETE' });
     };
     setCancelError('');
     cancelRef.current = () => {
       setCancelError('');
       void cancel().catch((error: unknown) => {
-        if (!disposed)
+        if (!lifecycle.disposed)
           setCancelError(
             `Cancellation failed: ${error instanceof Error ? error.message : String(error)} Retry Cancel or close the local session.`,
           );
@@ -280,7 +283,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     };
     setAnalysis({ key: selectionKey, task: null, error: null });
     const poll = async (current: AnalysisTask): Promise<void> => {
-      if (disposed || savedMode.current) return;
+      if (lifecycle.disposed || savedMode.current) return;
       setAnalysis({ key: selectionKey, task: current, error: null });
       if (current.status === 'completed') {
         if (
@@ -300,8 +303,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           report: current.report,
         });
       } else if (current.status === 'queued' || current.status === 'resolving') {
-        timer = setTimeout(() => {
-          void api(`/analyses/${id}`, parseAnalysisTask).then(poll).catch(publishError);
+        lifecycle.timer = setTimeout(() => {
+          void api(`/analyses/${lifecycle.id}`, parseAnalysisTask).then(poll).catch(publishError);
         }, 350);
       }
     };
@@ -315,14 +318,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       }),
     })
       .then(async (task) => {
-        id = task.id;
-        if (disposed || cancelled || savedMode.current) await cancel();
-        if (!disposed) await poll(task);
+        lifecycle.id = task.id;
+        if (lifecycle.disposed || lifecycle.cancelled || savedMode.current) await cancel();
+        if (!lifecycle.disposed) await poll(task);
       })
       .catch(publishError);
     return () => {
-      disposed = true;
-      clearTimeout(timer);
+      lifecycle.disposed = true;
+      clearTimeout(lifecycle.timer);
       void cancel().catch(publishError);
     };
   }, [
