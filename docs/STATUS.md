@@ -5,7 +5,7 @@ The application, release packaging and generated contracts are on `main`. No rel
 ## Implemented
 
 - Rust CLI, explanation rules, JSON reports/schema, and an authenticated loopback Axum service.
-- Real project TypeScript, Vite 7 client, and native Node ESM/CommonJS resolver adapters. Target modules are not executed to find their paths.
+- Real project TypeScript, Vite client (7.3.7 and 8.3.5), and native Node ESM/CommonJS resolver adapters. Target modules are not executed to find their paths.
 - Trust-gated import discovery and analysis, worker deadlines/output limits, cancellation, Host/Origin validation, and session authorization.
 - [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract bounds, redaction of secret environment values and home paths, terminal sanitizing, and an export preview of the exact JSON shared.
 - React/TypeScript inspector with searchable imports, selected contexts, resolver evidence, source excerpts, keyboard navigation, and reviewed export with source/trace excluded by default.
