@@ -2,13 +2,13 @@
 
 ## What is supported
 
-| Component           | Supported                                                                                                                                        | Verified (see [release check record](RELEASE_CHECK.md))                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Platform            | macOS on Apple Silicon (`aarch64-apple-darwin`); Linux x64 with glibc 2.39+ (`x86_64-unknown-linux-gnu`)                                         | macOS 15 and Ubuntu 24.04 CI runners; macOS arm64 locally                             |
-| Node.js (on `PATH`) | Resolver runtime exactly 22.21.0, 24.22.1 or 26.3.0; other versions return an unverified-runtime diagnostic                                      | Node 24.22.1 (CI), all three on macOS arm64 ([resolver support](RESOLVER_SUPPORT.md)) |
-| TypeScript context  | The project's installed `typescript` **5.9.3**; other versions are reported as unsupported                                                       | 5.9.3                                                                                 |
-| Vite context        | The project's installed Vite **7.3.7** or **8.3.5**, client development ESM. Other versions are reported as unsupported instead of approximated. | 7.3.7, 8.3.5                                                                          |
-| Node context        | Native ESM and CommonJS resolution from the importing file, using the `node` on `PATH` without inherited `NODE_OPTIONS`                          | Same as Node above                                                                    |
+| Component           | Supported                                                                                                                                                              | Verified (see [release check record](RELEASE_CHECK.md))                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Platform            | macOS on Apple Silicon (`aarch64-apple-darwin`); Linux x64 with glibc 2.39+ (`x86_64-unknown-linux-gnu`)                                                               | macOS 15 and Ubuntu 24.04 CI runners; macOS arm64 locally                             |
+| Node.js (on `PATH`) | Resolver runtime exactly 22.21.0, 24.22.1 or 26.3.0; other versions return an unverified-runtime diagnostic                                                            | Node 24.22.1 (CI), all three on macOS arm64 ([resolver support](RESOLVER_SUPPORT.md)) |
+| TypeScript context  | The project's installed `typescript` **5.9.3**; other versions are reported as unsupported                                                                             | 5.9.3                                                                                 |
+| Vite context        | The project's installed Vite **7.3.7**, **8.3.5**, **8.3.6** or **8.3.8**, client development ESM. Other versions are reported as unsupported instead of approximated. | 7.3.7, 8.3.5, 8.3.6, 8.3.8                                                            |
+| Node context        | Native ESM and CommonJS resolution from the importing file, using the `node` on `PATH` without inherited `NODE_OPTIONS`                                                | Same as Node above                                                                    |
 
 **Not supported:** Windows, Intel macOS, musl Linux, build/SSR/test-runner resolution, custom Node loaders or conditions, editor state, computed dynamic imports and automatic fixes. Combinations outside the verified column may work, but they have not been checked.
 
