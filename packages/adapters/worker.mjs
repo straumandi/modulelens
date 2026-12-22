@@ -321,7 +321,8 @@ async function viteResolve(root, importer, specifier, req, mode) {
     const { createServer } = await import(pathToFileURL(tool.entry).href);
     const options = {
       root,
-      server: { middlewareMode: true, watch: null, hmr: false },
+      // `hmr: false` alone still opens Vite's websocket port (24678) on every interface.
+      server: { middlewareMode: true, watch: null, hmr: false, ws: false },
       appType: 'custom',
       logLevel: 'silent',
       optimizeDeps: { noDiscovery: true, include: [] },

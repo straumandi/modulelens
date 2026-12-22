@@ -279,3 +279,24 @@ test('ESM importer URL preserves spaces/non-ASCII/hash and nonexistent files are
     f.close();
   }
 });
+test('Vite resolution opens no network port in the project process', async () => {
+  const f = fixture();
+  try {
+    f.put(
+      'vite.config.mjs',
+      `export default { plugins: [{
+        name: 'port-probe',
+        enforce: 'pre',
+        resolveId(id) {
+          if (id !== 'virtual:ports') return;
+          const servers = process.getActiveResourcesInfo().filter((r) => r === 'TCPServerWrap');
+          return '\\0listening:' + servers.length;
+        },
+      }] };`,
+    );
+    const { observations } = await f.ask('virtual:ports', ['vite']);
+    assert.match(JSON.stringify(observations[0]), /listening:0/);
+  } finally {
+    f.close();
+  }
+});
