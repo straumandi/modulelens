@@ -140,7 +140,7 @@ cargo run -- report money.json          # or --json
 
 ## What works today
 
-- **Actual resolver APIs:** TypeScript compiler resolution, Vite 7.3.7, 8.3.5, 8.3.6 and 8.3.8 client environment, and native Node ESM/CommonJS resolution from the selected importer.
+- **Actual resolver APIs:** TypeScript compiler resolution, Vite 7.3.7, 7.3.8, 8.3.5, 8.3.6 and 8.3.8 client environment, and native Node ESM/CommonJS resolution from the selected importer.
 - **Evidence-based explanations:** alias/runtime gaps, unresolved relevant contexts, expected declaration/runtime pairing, and partial analysis.
 - **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, reviewed JSON export, and offline reopening of saved reports.
 - **Two coordinated themes:** dark violet and light cobalt, an original split-prism identity, and layouts designed for phones, tablets, and desktops.

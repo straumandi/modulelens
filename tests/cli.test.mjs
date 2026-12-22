@@ -279,6 +279,7 @@ test('doctor does not call malformed package-version metadata available', () => 
     // Doctor applies the same exact Vite gate as analysis: a same-major patch is not admitted.
     for (const [version, status] of [
       ['7.3.7', 'available'],
+      ['7.3.8', 'available'],
       ['8.3.5', 'available'],
       ['7.4.0', 'unsupported'],
       ['8.3.6', 'available'],

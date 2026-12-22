@@ -14,7 +14,7 @@ const LIMIT = 2 * 1024 * 1024;
 export const supported = Object.freeze({
   node: ['22.21.0', '24.22.1', '26.3.0'],
   typescript: ['5.9.3'],
-  vite: ['7.3.7', '8.3.5', '8.3.6', '8.3.8'],
+  vite: ['7.3.7', '7.3.8', '8.3.5', '8.3.6', '8.3.8'],
 });
 export function capability(tool, version, mode = 'esm') {
   if (!supported.node.includes(process.versions.node))
