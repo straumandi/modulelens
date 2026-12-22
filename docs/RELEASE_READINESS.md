@@ -9,6 +9,11 @@ Based on main `343c560`; the PR records the final tested head and fresh CI. Only
 - Inventory properties `sourceCommit`, `sourceTree` and `sourceDirty` identify the source base and whether local changes were present. A dirty build is development evidence; the owner must use a clean reviewed commit for publication. Checksums and this metadata are not signatures or third-party attestations.
 - Repository settings were read, not changed: private, no Pages site, no topics. History rewriting, private security-intake verification, visibility, release publication and Pages remain owner-operated steps. The prior owner decision about author e-mail is preserved; no history was rewritten.
 - Final native archive, browser and CI evidence is linked in the PR and the [candidate plan](plans/V01_RELEASE_CANDIDATE.md). An unrun or failed check is still a blocker.
+- **22 November 2026 reconciliation:**
+  - The static-site setup copy follow-up from the 26 October audit is resolved on `main`: `apps/site/src/main.tsx` shows the pinned checkout toolchain (`Rust 1.99.1`, `Node 22.16+`, `pnpm 11.25.0`) and states that preview archives for macOS arm64 and Linux x64 require only Node on `PATH`, while the embedded interactive explorer remains explicitly labelled as a recorded fixture (Vite 7.3.7 / TypeScript 5.9.3).
+  - Open Dependabot draft PR #47 (`build(deps-dev): bump typescript from 5.9.3 to 7.0.2`) remains **held back** and should be closed by the owner: the frontend checker is already on TypeScript 7.0.2 on `main`, while PR #47 only bumps `fixtures/demo` from 5.9.3 to 7.0.2, which intentionally fails `tests/contracts.test.mjs` because the resolver adapter explicitly admits only TypeScript 5.9.3 for v0.1 (see [TYPESCRIPT_UPDATE_REVIEW.md](plans/TYPESCRIPT_UPDATE_REVIEW.md)). Admitting TypeScript 7 in the resolver adapter is separate post-v0.1 feature work.
+  - Release notes ([release-notes/v0.1.0.md](release-notes/v0.1.0.md)), [COMPATIBILITY.md](COMPATIBILITY.md), [STATUS.md](STATUS.md) and [RELEASE_CHECK.md](RELEASE_CHECK.md) are aligned with the admitted Vite scope and the current candidate verification record.
+- **21 December 2026 update:** advisories published after 22 November made `main` fail its own `security` gate. The [security update](plans/DEPENDENCY_REVIEW_20261221.md) must merge before the release: it replaces the vulnerable `serde_json` in the binary and moves the bundled demo to Vite 8.3.8. The 22 November record in [RELEASE_CHECK.md](RELEASE_CHECK.md) describes the older dependency set; record fresh results for the tagged commit. Vite 7.3.8, the patched Vite 7, is not admitted yet.
 
 ## Earlier preparation record
 
@@ -80,7 +85,7 @@ home directory, credentials and session tokens.
 
 The candidate's scope is the [compatibility matrix](COMPATIBILITY.md),
 [resolver support](RESOLVER_SUPPORT.md) and [status](STATUS.md): TypeScript 5.9.3 and
-Vite 7.3.7 fixtures; resolver runtimes Node 22.21.0, 24.22.1 or 26.3.0; macOS arm64
+Vite 7.3.7 / 8.3.5 / 8.3.6 / 8.3.8 fixtures; resolver runtimes Node 22.21.0, 24.22.1 or 26.3.0; macOS arm64
 and Linux x64 (glibc 2.39+) archives; watch mode; saved-report round trip; both
 themes. Out of scope and stated as such: build/SSR/Vitest/editor/custom-loader
 resolution, Windows, Intel macOS, npm/crate distribution, hosted analysis. The

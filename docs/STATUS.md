@@ -5,7 +5,7 @@ The application, release packaging and generated contracts are on `main`. No rel
 ## Implemented
 
 - Rust CLI, explanation rules, JSON reports/schema, and an authenticated loopback Axum service.
-- Real project TypeScript, Vite 7 client, and native Node ESM/CommonJS resolver adapters. Target modules are not executed to find their paths.
+- Real project TypeScript, Vite client (7.3.7, 8.3.5, 8.3.6 and 8.3.8), and native Node ESM/CommonJS resolver adapters. Target modules are not executed to find their paths.
 - Trust-gated import discovery and analysis, worker deadlines/output limits, cancellation, Host/Origin validation, and session authorization.
 - [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract bounds, redaction of secret environment values and home paths, terminal sanitizing, and an export preview of the exact JSON shared.
 - React/TypeScript inspector with searchable imports, selected contexts, resolver evidence, source excerpts, keyboard navigation, and reviewed export with source/trace excluded by default.
@@ -22,7 +22,7 @@ The application, release packaging and generated contracts are on `main`. No rel
 - Visual baselines (`pnpm test:visual`, [visual testing](VISUAL_TESTING.md)) in a pinned container, live journeys against the packaged binary, and a manual [accessibility record](ACCESSIBILITY.md).
 - Playwright journeys cover recorded interactions and export, both themes, mobile, a live trust-gated session, saved-report reopening, watch-mode stale-to-current refreshes, and the project site. Automated axe checks passed on the inspected app themes and site; this is not a comprehensive accessibility certification.
 - Rust formatting and clippy, TypeScript checks, frontend formatting, and both production builds.
-- Fixture matrix: TypeScript 5.9.3 with Vite 7.3.7 and 8.3.5, on Linux x64 (CI, Node 24) and macOS arm64 (local; Vite 8.3.5 on Node 22.21 and 26.3). See [resolver support](RESOLVER_SUPPORT.md#vite-8). See [compatibility](COMPATIBILITY.md).
+- Fixture matrix: TypeScript 5.9.3 with Vite 7.3.7, 8.3.5, 8.3.6 and 8.3.8, on Linux x64 (CI, Node 24) and macOS arm64 (local; Vite 8.3.5 and 8.3.8 on Node 22.21 and 26.3, 8.3.6 on Node 22.21). See [resolver support](RESOLVER_SUPPORT.md#vite-8). See [compatibility](COMPATIBILITY.md).
 
 ## Next milestones
 
