@@ -1,6 +1,6 @@
 # Implementation status
 
-The application, release packaging and generated contracts are on `main`. No release, npm package or crate has been published. The repository remains private, and Pages publication remains a manual owner decision. The exact verified environment is in the [release check record](RELEASE_CHECK.md).
+The application, release packaging and generated contracts are on `main`. This describes version 0.1.0. There is no npm package or crate, and Pages publication is a manual owner step. The exact verified environment is in the [release check record](RELEASE_CHECK.md).
 
 ## Implemented
 
