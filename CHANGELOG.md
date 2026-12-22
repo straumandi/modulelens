@@ -4,7 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
-- Vite context: Vite **8.3.5** is admitted alongside 7.3.7 after the real resolver corpus passed on it. The demo fixture now uses 8.3.5; other Vite versions remain unsupported.
+- Vite context: Vite **8.3.5**, **8.3.6** and **8.3.8** are admitted alongside 7.3.7 after the real resolver corpus passed on each. The bundled demo uses 8.3.8, which contains the fix for the critical Vite dev-server advisory GHSA-p4f5-76q4-ffq7; other Vite versions remain unsupported.
+- `serde_json` 1.0.157 fixes three advisories in JSON parsing (RUSTSEC-2026-0649, -0650, -0659).
 - Release UI states: a project without literal imports explains discovery and offers the CLI equivalent; empty search offers Clear search; a cancelled analysis offers Re-run. Closing Export or Help returns focus to the button that opened it, and the site reflows at 320 px.
 - Pixel-exact visual baselines for 17 app/site views and launch states in a digest-pinned Playwright container (`pnpm test:visual`), and live journeys against the packaged binary (`pnpm test:packaged-ui`), both in CI.
 - Watch mode: `modulelens open --trust --watch` or **Watch project** in the inspector refreshes discovered imports and the selected analysis when source, config, package or lockfiles change. Results carry their project generation and stay visibly stale while a refresh runs.
