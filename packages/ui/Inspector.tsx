@@ -1160,21 +1160,18 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         open={helpOpen}
         onOpenChange={setHelpOpen}
         title="Bring your own import."
-        description="This source preview runs locally. Build the checkout, then open a project. The inspector will ask before running its installed tools."
+        description="ModuleLens runs locally. Open a project from the terminal; the inspector will ask before running its installed tools."
       >
         <div role="region" aria-label="Command example" className="command-example" tabIndex={0}>
-          pnpm install
+          bin/modulelens open /path/to/project
           <br />
-          pnpm build:web
-          <br />
-          cargo run -- open /path/to/project
-          <br />
-          cargo run -- open /path/to/project --trust --watch
+          bin/modulelens open /path/to/project --trust --watch
         </div>
         <p className="muted" style={{ fontSize: 'var(--text-meta)' }}>
-          TypeScript 5.9, Vite 7 client resolution, and the selected Node ESM/CommonJS mode are the
-          tested contexts. Add --watch to refresh results when source, config, package or lock files
-          change. No installable npm release exists yet.
+          TypeScript 5.9, Vite 7 and 8 client resolution, and the selected Node ESM/CommonJS mode
+          are the tested contexts. Add --watch to refresh results when source, config, package or
+          lock files change. There is no npm package; the setup guide covers archives and source
+          builds.
         </p>
         <Button asChild variant="primary">
           <a

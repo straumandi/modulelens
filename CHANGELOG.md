@@ -4,6 +4,10 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-22
+
+First public release. Summary: [release notes](docs/release-notes/v0.1.0.md).
+
 - Fixed: while resolving in the Vite context, ModuleLens let Vite open its websocket port (24678) on all network interfaces. Resolution now opens no network port.
 - Vite context: Vite **7.3.8**, **8.3.5**, **8.3.6** and **8.3.8** are admitted alongside 7.3.7 after the real resolver corpus passed on each. The bundled demo uses 8.3.8, which contains the fix for the critical Vite dev-server advisory GHSA-p4f5-76q4-ffq7; other Vite versions remain unsupported.
 - `serde_json` 1.0.157 fixes three advisories in JSON parsing (RUSTSEC-2026-0649, -0650, -0659).

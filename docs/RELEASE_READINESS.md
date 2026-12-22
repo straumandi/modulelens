@@ -14,6 +14,8 @@ Based on main `343c560`; the PR records the final tested head and fresh CI. Only
   - Open Dependabot draft PR #47 (`build(deps-dev): bump typescript from 5.9.3 to 7.0.2`) remains **held back** and should be closed by the owner: the frontend checker is already on TypeScript 7.0.2 on `main`, while PR #47 only bumps `fixtures/demo` from 5.9.3 to 7.0.2, which intentionally fails `tests/contracts.test.mjs` because the resolver adapter explicitly admits only TypeScript 5.9.3 for v0.1 (see [TYPESCRIPT_UPDATE_REVIEW.md](plans/TYPESCRIPT_UPDATE_REVIEW.md)). Admitting TypeScript 7 in the resolver adapter is separate post-v0.1 feature work.
   - Release notes ([release-notes/v0.1.0.md](release-notes/v0.1.0.md)), [COMPATIBILITY.md](COMPATIBILITY.md), [STATUS.md](STATUS.md) and [RELEASE_CHECK.md](RELEASE_CHECK.md) are aligned with the admitted Vite scope and the current candidate verification record.
 - **21 December 2026 update:** advisories published after 22 November made `main` fail its own `security` gate. The [security update](plans/DEPENDENCY_REVIEW_20261221.md) must merge before the release: it replaces the vulnerable `serde_json` in the binary and moves the bundled demo to Vite 8.3.8. The 22 November record in [RELEASE_CHECK.md](RELEASE_CHECK.md) describes the older dependency set; record fresh results for the tagged commit. Vite 7.3.8, the patched Vite 7, is admitted as well (see [resolver support](RESOLVER_SUPPORT.md#vite-versions)).
+- **22 December 2026 owner decisions:** keep the existing repository and its full history, and leave the institutional author e-mail in old commits. This replaces the 3 November decision to rewrite authorship; no history is rewritten. Pinned Gitleaks 8.30.1 over mirror clones with every ref, including pull request refs, found no leaks in 160 commits on 22 December with `main` at `3cc49ba`. Repeat it after this PR merges, right before the visibility change.
+- **0.1.0 release PR:** the documents and site in the tagged commit describe the published release. They are accurate once the repository is public, private vulnerability reporting is enabled and the draft release is published, so do those together, in the order below. The PR does not tag, publish or change visibility.
 
 ## Earlier preparation record
 
@@ -114,9 +116,7 @@ Each step needs Andi's explicit go-ahead. Stop at the first failure.
 
 1. **Prerequisites (owner decisions of 3 November 2026).** (a) Security route: GitHub
    private vulnerability reporting, enabled and verified in step 6. (b) Author e-mail:
-   rewrite authorship to `straumandi@gmail.com` before the visibility change. Rewriting
-   needs every open PR merged first and a force push only Andi starts. New commits already
-   use that address. (c) Site: GitHub Pages, published only after the repository is public
+   kept as is, no rewrite (22 December 2026). (c) Site: GitHub Pages, published only after the repository is public
    (step 8).
 2. **History scan.** Run `gitleaks git --redact` over the full history; rotate anything real.
 3. **Release PR.** Follow [releasing](RELEASING.md#release-procedure-owner): set the

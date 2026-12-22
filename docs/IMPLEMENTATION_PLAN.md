@@ -1,6 +1,6 @@
 # ModuleLens implementation plan
 
-Status: the initial source preview is implemented. This document retains the broader target architecture; see [STATUS.md](STATUS.md) for implemented capabilities and remaining work.
+Status: version 0.1.0 is implemented. This document retains the broader target architecture; see [STATUS.md](STATUS.md) for implemented capabilities and remaining work.
 
 ## 1. Product contract
 
@@ -12,11 +12,10 @@ The first complete application consists of a CLI, a local browser interface, a l
 
 ## 2. Choices made with the project owner
 
-| Decision              | Selected direction        | Consequence                                                                             |
-| --------------------- | ------------------------- | --------------------------------------------------------------------------------------- |
-| Application shape     | Rust + local browser UI   | A Rust process serves the app and manages analysis; users open their normal browser     |
-| Interface             | Focused devtool           | Import list, resolution comparison, and evidence panel take priority over a large graph |
-| Repository visibility | Private during incubation | The owner decides when useful functionality is ready to make public                     |
+| Decision          | Selected direction      | Consequence                                                                             |
+| ----------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| Application shape | Rust + local browser UI | A Rust process serves the app and manages analysis; users open their normal browser     |
+| Interface         | Focused devtool         | Import list, resolution comparison, and evidence panel take priority over a large graph |
 
 These choices were selected explicitly during planning. The following stack details are recommendations to validate during bootstrap, rather than claims of installed dependencies.
 
@@ -289,7 +288,7 @@ Check packaging independently on clean environments. Keep a documented supported
 
 The first complete release requires dependable declared contexts, a usable UI, local reports, cancellation, explicit failure states, installation documentation, and a clear compatibility matrix. Graph exploration, accounts, cloud sharing, and universal framework support are not required.
 
-Keep the repository private during incubation. Reaching a milestone does not authorize a visibility change; the owner chooses when there is enough useful functionality to publish.
+Reaching a milestone does not authorize a visibility change; the owner chooses when there is enough useful functionality to publish.
 
 Choices to revisit with the owner after the first working slice:
 

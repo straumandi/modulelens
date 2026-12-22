@@ -292,8 +292,8 @@ function Site() {
               <em>import mystery.</em>
             </h2>
             <p>
-              Build the checkout and try the bundled example, or open a project you trust. Installed
-              tooling and Vite configuration run only after project trust.
+              Download an archive or build the checkout, try the bundled example, or open a project
+              you trust. Installed tooling and Vite configuration run only after project trust.
             </p>
             <div className="prerequisites">
               <span>Rust 1.99.1</span>
@@ -301,9 +301,11 @@ function Site() {
               <span>pnpm 11.25.0</span>
             </div>
             <p className="source-preview-note">
-              No release is published yet. Preview archives for macOS arm64 and Linux x64 need only
-              Node on PATH. The repository is private during incubation.
+              Archives for macOS (Apple Silicon) and Linux x64 need only Node on PATH.
             </p>
+            <a className="text-link" href={`${repo}/releases/tag/v0.1.0`}>
+              Download 0.1.0 <ArrowUpRight size={16} />
+            </a>{' '}
             <a className="text-link" href={`${repo}#getting-started`}>
               Read the setup guide <ArrowUpRight size={14} />
             </a>
@@ -365,8 +367,8 @@ function Site() {
                 'It does not load application modules to discover resolution targets. It does run installed tooling and Vite configuration, which can execute project/plugin code. The local UI asks you to trust the project first.',
               ],
               [
-                'What is supported in this preview?',
-                'The fixture is tested with TypeScript 5.9, Vite 7 client development resolution, and native Node ESM/CommonJS resolution. Build, SSR, custom runtime loaders, and editor-observed state are not covered yet.',
+                'What is supported?',
+                'It is tested with TypeScript 5.9, Vite 7 and 8 client development resolution, and native Node ESM/CommonJS resolution. Build, SSR, custom runtime loaders, and editor-observed state are not covered yet.',
               ],
               [
                 'Is every different target a problem?',

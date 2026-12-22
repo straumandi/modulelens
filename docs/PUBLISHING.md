@@ -1,6 +1,6 @@
 # Project site publication
 
-The repository stays private during incubation. The static site is built and reviewable locally; publishing it is separate from building it or merging application code.
+The static site is built and reviewable locally; publishing it is separate from building it or merging application code.
 
 ```sh
 pnpm dev:site
