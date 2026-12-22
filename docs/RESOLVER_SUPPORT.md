@@ -4,11 +4,11 @@ Adapters use the installed native tools, relative to the selected importer. They
 never evaluate the target module. Trusted TypeScript/Vite packages and executable
 Vite configuration/plugins can execute code; this is not a sandbox.
 
-| Context    | Exact admitted versions    | Mode / native boundary                                                                                               |
-| ---------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| TypeScript | 5.9.3                      | import/require compiler resolution, nearest in-root tsconfig; extended configs must stay in root                     |
-| Vite       | 7.3.7, 8.3.5, 8.3.6, 8.3.8 | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable               |
-| Node       | 22.21.0, 24.22.1, 26.3.0   | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve` |
+| Context    | Exact admitted versions           | Mode / native boundary                                                                                               |
+| ---------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | 5.9.3                             | import/require compiler resolution, nearest in-root tsconfig; extended configs must stay in root                     |
+| Vite       | 7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8 | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable               |
+| Node       | 22.21.0, 24.22.1, 26.3.0          | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve` |
 
 All adapters also require one of the admitted Node runtimes. Missing or unverified
 tool versions yield unsupported evidence before loading their implementation.
@@ -25,7 +25,7 @@ Windows, Yarn PnP, additional npm/pnpm versions and other tool versions are not
 established by these local runs. Flat/nested node_modules are controlled fixtures,
 not a claim that all package managers/install configurations were tested.
 
-## Vite 8
+## Vite versions
 
 Vite 8.3.5 was admitted on 3 November 2026 after the unchanged corpus (16 adapter and
 matrix tests, including virtual/external IDs and plugin/config failures) passed with the
@@ -41,11 +41,16 @@ The recorded demo remains unchanged.
 
 Vite 8.3.8 is admitted by the 21 December security update after the same corpus passed
 with the demo fixture on 8.3.8: macOS arm64 on Node 22.21.0 and 26.3.0. Linux x64
-evidence comes from that PR's CI. It is the only admitted version that contains the fix
-for GHSA-p4f5-76q4-ffq7 (fixed in 7.3.8 and 8.3.7), so prefer it. The older versions stay
-admitted because existing projects still use them; admission is about verified resolver
-behavior, not a security recommendation. Unverified versions, including 7.3.8, 8.3.7 and
-8.4.x, stay rejected.
+evidence comes from that PR's CI. It contains the fix for GHSA-p4f5-76q4-ffq7.
+
+Vite 7.3.8 carries the same fix for Vite 7. It was admitted on 22 December after the
+unchanged corpus passed with the demo fixture temporarily on 7.3.8, on macOS arm64 with
+Node 22.21.0 and 26.3.0. `tests/resolver-matrix-vite7.test.mjs` now repeats the resolver
+matrix on 7.3.8 in every `pnpm check`, including Linux x64 CI.
+
+Prefer 7.3.8 or 8.3.8. The older versions stay admitted because existing projects still
+use them; admission is about verified resolver behavior, not a security recommendation.
+Unverified versions, including 7.4.x, 8.3.7 and 8.4.x, stay rejected.
 
 ## Corpus and oracles
 

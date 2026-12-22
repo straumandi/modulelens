@@ -9,6 +9,16 @@ import { spawnSync } from 'node:child_process';
 import { handle, capability } from '../packages/adapters/worker.mjs';
 const workspace = fileURLToPath(new URL('..', import.meta.url));
 const demo = path.join(workspace, 'fixtures/demo');
+const tools = {
+  typescript: path.join(demo, 'node_modules/typescript'),
+  vite: path.join(
+    workspace,
+    process.env.MODULELENS_MATRIX_VITE ?? 'fixtures/demo/node_modules/vite',
+  ),
+};
+const viteVersion = JSON.parse(
+  fs.readFileSync(path.join(tools.vite, 'package.json'), 'utf8'),
+).version;
 function fixture() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens matrix ü ')));
   const put = (name, content) => {
@@ -24,12 +34,9 @@ function fixture() {
   put('tsconfig.json', {
     compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext', target: 'ES2022' },
   });
-  for (const name of ['typescript', 'vite']) {
+  for (const [name, dir] of Object.entries(tools)) {
     fs.mkdirSync(path.join(root, 'node_modules'), { recursive: true });
-    fs.symlinkSync(
-      fs.realpathSync(path.join(demo, 'node_modules', name)),
-      path.join(root, 'node_modules', name),
-    );
+    fs.symlinkSync(fs.realpathSync(dir), path.join(root, 'node_modules', name));
   }
   const ask = (specifier, contexts = ['typescript', 'vite', 'node'], extra = {}) =>
     handle({ root, importer: 'src/main.ts', specifier, contexts, ...extra });
@@ -37,12 +44,14 @@ function fixture() {
 }
 test('exact capability matrix rejects unverified tools/modes before executing them', async () => {
   assert.match(capability('typescript', '6.0.0'), /Unsupported typescript/);
-  assert.match(capability('vite', '7.3.8'), /Unsupported vite/);
+  assert.match(capability('vite', '7.3.6'), /Unsupported vite/);
+  assert.match(capability('vite', '7.4.0'), /Unsupported vite/);
   assert.match(capability('vite', '8.3.7'), /Unsupported vite/);
   assert.match(capability('vite', '8.4.0'), /Unsupported vite/);
   assert.equal(capability('vite', '8.3.8'), null);
   assert.equal(capability('vite', '8.3.6'), null);
   assert.equal(capability('vite', '8.3.5'), null);
+  assert.equal(capability('vite', '7.3.8'), null);
   assert.equal(capability('vite', '7.3.7'), null);
   assert.match(capability('vite', '7.3.7', 'cjs'), /ESM mode only/);
   const f = fixture();
@@ -166,6 +175,9 @@ test('Vite virtual/external IDs and plugin/config failures preserve actual capab
     const virtual = (await f.ask('virtual:demo', ['vite'])).observations[0];
     assert.equal(virtual.status, 'resolved');
     assert.equal(virtual.target, 'virtual:virtual:demo');
+    // Proves which installed Vite answered, so the Vite 7 run cannot silently test Vite 8.
+    assert.equal(virtual.version, viteVersion);
+    if (process.env.MODULELENS_MATRIX_VITE) assert.equal(viteVersion, '7.3.8');
     assert.ok(virtual.evidence.some((e) => e.value.includes('Virtual ID')));
     const external = (await f.ask('external:demo', ['vite'])).observations[0];
     assert.equal(external.target, 'https://example.invalid/demo.mjs');
