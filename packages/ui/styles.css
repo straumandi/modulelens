@@ -31,7 +31,7 @@
   --error: #f6a0b5;
   --error-wash: #342431;
   --shadow: 0 28px 90px #0004;
-  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

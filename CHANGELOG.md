@@ -4,6 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- The inspector shows code in the system's code font on macOS instead of the browser's fallback.
+
 ## 0.1.1 - 2026-12-23
 
 Summary: [release notes](docs/release-notes/v0.1.1.md).
