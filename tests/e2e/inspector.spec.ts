@@ -356,10 +356,7 @@ test('project site explains the tool and contains a working recorded inspector',
     'href',
     /\/releases\/latest$/,
   );
-  await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
-    'pnpm install --frozen-lockfile',
-  );
-  await page.getByRole('link', { name: 'Explore the inspector' }).click();
+  await page.getByRole('link', { name: 'Try it in the browser' }).click();
   await expect(
     page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
   ).toBeVisible();
@@ -377,7 +374,7 @@ test('project site uses only bundled recorded data', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
   await page.goto('http://127.0.0.1:5174/modulelens/');
-  await page.getByRole('link', { name: 'Explore the inspector' }).click();
+  await page.getByRole('link', { name: 'Try it in the browser' }).click();
   await expect(
     page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
   ).toBeVisible();
@@ -385,6 +382,50 @@ test('project site uses only bundled recorded data', async ({ page }) => {
   // No visitor source upload, hosted execution or local session: one origin and no API calls.
   expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
   expect(requests.filter((url) => new URL(url).pathname.includes('/api/'))).toEqual([]);
+});
+
+test('the opening example answers for every import line', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/modulelens/');
+  const example = page.getByRole('figure', { name: 'Four imports' });
+  const answers = example.getByRole('list').last();
+  const answer = (tool: string) => answers.getByRole('listitem').filter({ hasText: tool });
+  await expect(example.getByRole('button')).toHaveCount(4);
+  await expect(answer('TypeScript')).toContainText('Found src/lib/money.ts');
+  await expect(answer('Node')).toContainText('Not found');
+  await example.getByRole('button', { name: '@modulelens/example-kit' }).press('Enter');
+  await expect(
+    example.getByRole('heading', { name: 'Where is @modulelens/example-kit?' }),
+  ).toBeVisible();
+  await expect(answer('TypeScript')).toContainText('../example-kit/index.d.ts');
+  await expect(answer('Node')).toContainText('../example-kit/index.mjs');
+  await expect(example.getByText('Different files. The same package.')).toBeVisible();
+  // A tool that was not asked must not look like a tool that found nothing.
+  await example.getByRole('button', { name: 'node:path' }).click();
+  await expect(answer('TypeScript')).toContainText('Not checked');
+  await expect(answer('TypeScript')).not.toContainText('Not found');
+});
+
+test('install commands and agent setup work with the keyboard', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/modulelens/');
+  const install = page.getByRole('region', { name: 'Install commands' });
+  await page.getByRole('tab', { name: 'macOS' }).click();
+  await expect(install).toContainText('/modulelens/releases/download/v');
+  await expect(install).toContainText('aarch64-apple-darwin');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Linux' })).toBeFocused();
+  await expect(install).toContainText('x86_64-unknown-linux-gnu');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'From source' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(install).toContainText('pnpm install --frozen-lockfile');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'macOS' })).toBeFocused();
+  const agents = page.getByRole('region', { name: 'Agent setup' });
+  await expect(agents).toContainText('claude mcp add modulelens -- modulelens mcp');
+  await page.getByRole('tab', { name: 'Codex' }).click();
+  await expect(agents).toContainText('codex mcp add modulelens -- modulelens mcp');
 });
 
 async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
@@ -535,7 +576,7 @@ for (const theme of ['light', 'dark'] as const) {
           await page.screenshot({ path: preview(`inspector-${theme}.png`), fullPage: true });
         }
         if (surface === 'site' && width === 1280) {
-          const hero = await page.locator('.hero').boundingBox();
+          const hero = await page.locator('.s-hero').boundingBox();
           if (!hero) throw new Error('Expected the resolution story hero.');
           await page.screenshot({
             path: preview(`hero-${theme}.png`),
@@ -556,12 +597,12 @@ test('setup reports clipboard failure and leaves the commands available', async 
     });
   });
   await page.goto('http://127.0.0.1:5174/modulelens/');
-  await page.getByRole('button', { name: 'Copy commands for setup' }).click();
+  await page.getByRole('button', { name: 'Copy install commands' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Clipboard unavailable.' }),
+    page.getByRole('status').filter({ hasText: 'Select the text to copy it' }),
   ).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
-    'cargo run -- demo',
+  await expect(page.getByRole('region', { name: 'Install commands' })).toContainText(
+    'modulelens demo',
   );
 });
 
