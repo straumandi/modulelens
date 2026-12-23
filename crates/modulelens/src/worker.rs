@@ -263,13 +263,20 @@ mod tests {
     #[tokio::test]
     async fn real_worker_cancellation_reaps_owned_descendants() {
         let token = tokio_util::sync::CancellationToken::new();
-        let stopper = token.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            stopper.cancel();
-        });
         let marker =
             std::env::temp_dir().join(format!("modulelens-heartbeat-{}", uuid::Uuid::new_v4()));
+        // Cancel only once the descendant has proven that it runs: starting two Node
+        // processes takes longer than any fixed delay on a busy machine.
+        let (stopper, started) = (token.clone(), marker.clone());
+        tokio::spawn(async move {
+            while !tokio::fs::read(&started)
+                .await
+                .is_ok_and(|bytes| bytes.starts_with(b"started"))
+            {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            stopper.cancel();
+        });
         let marker_json = serde_json::to_string(&marker).unwrap();
         let descendant = format!(
             "require('node:fs').writeFileSync({marker_json},'started'); setInterval(()=>require('node:fs').appendFileSync({marker_json},'x'),20)"
@@ -279,7 +286,7 @@ mod tests {
             serde_json::to_string(&descendant).unwrap()
         );
         let error = tokio::time::timeout(
-            Duration::from_secs(5),
+            Duration::from_secs(20),
             supervise(fixture(&script), vec![], &token),
         )
         .await
