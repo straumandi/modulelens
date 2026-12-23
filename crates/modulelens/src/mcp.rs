@@ -39,9 +39,40 @@ fn standard_formats(schema: &mut schemars::Schema) {
     for property in properties.into_iter().flat_map(|p| p.values_mut()) {
         if let Some(property) = property.as_object_mut() {
             property.remove("format");
+            // An optional argument is left out; `null` is not a value of its type.
+            if property.get("default").is_some_and(Value::is_null) {
+                property.remove("default");
+            }
+            split_nullable(property);
         }
     }
 }
+/// Rewrites `"type": ["string", "null"]` as two branches with one type each: some clients
+/// cannot read a list of types.
+fn split_nullable(schema: &mut serde_json::Map<String, Value>) {
+    let Some(types) = schema.get("type").and_then(Value::as_array) else {
+        return;
+    };
+    let [kind, null] = types.as_slice() else {
+        return;
+    };
+    if null != "null" {
+        return;
+    }
+    let mut value = serde_json::Map::from_iter([("type".to_owned(), kind.clone())]);
+    schema.remove("type");
+    // Limits such as `minimum` belong to the branch that has the type.
+    for key in schema.keys().cloned().collect::<Vec<_>>() {
+        if !matches!(key.as_str(), "description" | "title" | "default") {
+            value.extend(schema.remove(&key).map(|limit| (key, limit)));
+        }
+    }
+    schema.insert(
+        "anyOf".to_owned(),
+        serde_json::json!([value, { "type": "null" }]),
+    );
+}
+
 /// Display-safe text with a length limit; a shortened value ends in a visible marker.
 fn clip(text: &str) -> String {
     let mut text = terminal_safe(text);
@@ -63,15 +94,22 @@ struct ReadReport {
 #[schemars(transform = standard_formats)]
 struct ListImports {
     /// Only imports in this file or folder, relative to the project, for example `src/server.ts`.
+    #[serde(default)]
+    #[schemars(with = "String")]
     path: Option<String>,
     /// Only specifiers that contain this text, for example `@/`.
+    #[serde(default)]
+    #[schemars(with = "String")]
     contains: Option<String>,
     /// How many imports to return. Default 50.
     #[schemars(range(min = 1, max = 200))]
+    #[serde(default)]
+    #[schemars(with = "usize")]
     limit: Option<usize>,
 }
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(transform = standard_formats)]
 struct ExplainImport {
     /// The importing file, relative to the project, for example `src/server.ts`.
     file: String,
@@ -80,12 +118,17 @@ struct ExplainImport {
     /// The resolvers that matter for this file. Default: all three. Use typescript and vite for
     /// browser code, typescript and node for code that Node runs directly.
     #[schemars(length(min = 1, max = 3))]
+    #[serde(default)]
+    #[schemars(with = "Vec<Context>")]
     contexts: Option<Vec<Context>>,
     /// `cjs` asks about `require()`. Default: from the file extension, otherwise `esm`.
+    #[serde(default)]
+    #[schemars(with = "Mode")]
     mode: Option<Mode>,
 }
 
 #[derive(Serialize, JsonSchema)]
+#[schemars(transform = standard_formats)]
 struct Tool {
     context: Context,
     status: ToolStatus,
