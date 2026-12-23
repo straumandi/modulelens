@@ -4,6 +4,10 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-24
+
+Summary: [release notes](docs/release-notes/v0.1.2.md).
+
 - Every release of Node 22 (from 22.16.0), 24 and 26 now runs. `doctor` reports a release that was not tested as `unverified`, and every answer names it, as for untested patch releases. Other major versions, older releases and prereleases are still refused.
 - The inspector shows code in the system's code font on macOS instead of the browser's fallback.
 

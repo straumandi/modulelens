@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#getting-started">Get started</a> · <a href="#what-works-today">Current capabilities</a> · <a href="docs/COMPATIBILITY.md">Compatibility</a> · <a href="SUPPORT.md">Support</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-> **Version 0.1.1.** [Download](https://github.com/straumandi/modulelens/releases/tag/v0.1.1) a self-contained archive for macOS on Apple Silicon or Linux x64. There is no npm package or crate.
+> **Version 0.1.2.** [Download](https://github.com/straumandi/modulelens/releases/tag/v0.1.2) a self-contained archive for macOS on Apple Silicon or Linux x64. There is no npm package or crate.
 
 ## One import. Three contexts.
 
@@ -26,14 +26,14 @@ Different targets are not automatically defects: declarations and runtime JavaSc
 
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI, the resolver adapter and a demo project. You need only a [verified Node runtime](docs/RESOLVER_SUPPORT.md) (22.21, 22.24, 24.22, 24.24, 26.3 or 26.15; versions after 0.1.1 also run with other releases of Node 22, 24 and 26) on `PATH`, which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
+Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI, the resolver adapter and a demo project. You need only Node 22 (from 22.16), 24 or 26 on `PATH` ([tested releases](docs/RESOLVER_SUPPORT.md)), which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
 
 Download, verify and extract:
 
 ```sh
-# macOS on Apple Silicon. On Linux x64 use modulelens-0.1.1-x86_64-unknown-linux-gnu and sha256sum -c.
-name=modulelens-0.1.1-aarch64-apple-darwin
-curl -fLO "https://github.com/straumandi/modulelens/releases/download/v0.1.1/$name.{tar.gz,cdx.json,SHA256SUMS}"
+# macOS on Apple Silicon. On Linux x64 use modulelens-0.1.2-x86_64-unknown-linux-gnu and sha256sum -c.
+name=modulelens-0.1.2-aarch64-apple-darwin
+curl -fLO "https://github.com/straumandi/modulelens/releases/download/v0.1.2/$name.{tar.gz,cdx.json,SHA256SUMS}"
 shasum -a 256 -c "$name.SHA256SUMS"
 tar -xzf "$name.tar.gz"
 cd "$name"
@@ -50,7 +50,7 @@ bin/modulelens explain --project share/modulelens/demo \
 
 The second command prints TypeScript and Vite resolving `src/lib/money.ts` while direct Node ESM finds no target, followed by **"The alias stops before the runtime."** It exits with code **1**, because a supported rule found a warning. Then point it at your own project: `bin/modulelens open /path/to/project`.
 
-The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine modulelens-0.1.1-aarch64-apple-darwin.tar.gz` and extract again.
+The archives are not signed or notarized by Apple. If you download with a browser instead of `curl`, macOS blocks the program with "Not Opened". After the checksum passes, run `xattr -d com.apple.quarantine modulelens-0.1.2-aarch64-apple-darwin.tar.gz` and extract again.
 
 Uninstall by deleting the extracted directory. See [releasing](docs/RELEASING.md) for the archive layout, inventory and verification details, [compatibility and troubleshooting](docs/COMPATIBILITY.md) for supported versions and common errors, and the [release check record](docs/RELEASE_CHECK.md) for exactly what was verified.
 
