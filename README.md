@@ -175,7 +175,7 @@ pnpm demo:record
 pnpm build
 ```
 
-The site build is `apps/site/dist`. Its default base is `/modulelens/`; set `PAGES_BASE` when hosting elsewhere. The manual Pages workflow requires an explicit publication choice. A private repository can still produce a publicly accessible Pages site, and private-repository Pages availability depends on the GitHub plan. See [publishing](docs/PUBLISHING.md) before enabling it.
+The site build is `apps/site/dist`. Its default base is `/modulelens/`; set `PAGES_BASE` when hosting elsewhere. The manual Pages workflow requires an explicit publication choice. See [publishing](docs/PUBLISHING.md).
 
 ## Architecture
 

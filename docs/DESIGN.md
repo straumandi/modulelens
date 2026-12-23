@@ -18,7 +18,7 @@ Expected declaration/runtime differences are informative rather than alarming. M
 
 The site introduces one recorded import branching independently into TypeScript, Vite and Node contexts. These are parallel questions, not a resolver execution pipeline. Versions and outcomes come from the actual fixture. A working recorded inspector follows the introduction; it cannot inspect visitor repositories.
 
-The setup section gives working source-checkout commands, prerequisites and clear clipboard-failure feedback. Support limits and trust boundaries are visible in the page. Do not add unpublished npm commands, fictional download counts or claims that resolution proves application execution. The repository remains private during incubation; publishing requires a separate owner decision.
+The setup section gives working source-checkout commands, prerequisites and clear clipboard-failure feedback. Support limits and trust boundaries are visible in the page. Do not add unpublished npm commands, fictional download counts or claims that resolution proves application execution. Publishing a release or the site requires a separate owner decision.
 
 The README leads with the problem, a real comparison and a working setup path. Screenshots are actual browser captures of the current app and site. The CLI retains its concise import/context/finding/next-step structure; piped output and NO_COLOR remain plain and JSON stays machine-readable.
 
