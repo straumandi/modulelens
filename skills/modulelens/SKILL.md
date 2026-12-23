@@ -20,6 +20,8 @@ If the binary is missing, tell the user and point to the install steps: https://
 
 `doctor` does not run project code. It reports whether each tool is found, but 0.1.0 can still refuse its exact version later. The versions that work are listed in [resolver support](https://github.com/straumandi/modulelens/blob/main/docs/RESOLVER_SUPPORT.md); read the page for the installed release.
 
+If your client offers the `check_project` tool of the ModuleLens MCP server, call that instead. If `explain_import` is offered as well, the user has already trusted this project: use it for step 2 and continue with step 3. Its answer names the rule `rule` and the resolvers `resolvers`. If it is not offered, only the user can turn it on.
+
 ## 2. Explain one import
 
 ```sh

@@ -1,5 +1,6 @@
 mod api;
 mod assets;
+mod mcp;
 mod model;
 mod privacy;
 mod report_file;
@@ -31,38 +32,50 @@ struct Cli {
 enum Commands {
     /// Open the local inspector for a project
     Open {
+        /// Project folder that contains package.json
         #[arg(default_value = ".")]
         project: PathBuf,
+        /// Allow running the project's TypeScript and Vite configuration, which can execute code.
+        /// Without it, the inspector asks first
         #[arg(long)]
         trust: bool,
         /// Refresh imports and the selected analysis when source, config, package or lockfiles change
         #[arg(long, requires = "trust")]
         watch: bool,
+        /// Local port; 0 chooses a free one
         #[arg(long, default_value_t = 0)]
         port: u16,
+        /// Print the link without opening a browser
         #[arg(long)]
         no_browser: bool,
     },
     /// Explore the bundled example using its actual installed resolvers
     Demo {
+        /// Local port; 0 chooses a free one
         #[arg(long, default_value_t = 0)]
         port: u16,
+        /// Print the link without opening a browser
         #[arg(long)]
         no_browser: bool,
     },
     /// Explain one import without loading the application module
     Explain {
+        /// Project folder that contains package.json
         #[arg(long, default_value = ".")]
         project: PathBuf,
+        /// The importing file, relative to the project
         #[arg(long)]
         file: String,
-        #[arg(long = "import")]
+        /// The exact text between the quotes of the import
+        #[arg(long = "import", value_name = "SPECIFIER")]
         specifier: String,
+        /// Resolvers to ask, separated by commas. Leave out those that never run this file
         #[arg(long, default_value = "typescript,vite,node")]
         contexts: String,
         /// Resolution mode. Defaults to the importer's extension (.cjs/.cts are CommonJS), else esm
         #[arg(long, value_parser = ["esm", "cjs"])]
         mode: Option<String>,
+        /// Allow running the project's TypeScript and Vite configuration, which can execute code
         #[arg(long)]
         trust: bool,
         /// Print the report as JSON on stdout; diagnostics stay on stderr
@@ -83,25 +96,45 @@ enum Commands {
     },
     /// Reopen a saved report offline. Project tools are not run; the evidence is shown as recorded
     Report {
+        /// Report saved with `explain --output`
         file: PathBuf,
+        /// Print the report as JSON on stdout
         #[arg(long)]
         json: bool,
     },
     /// Check Node, TypeScript and Vite availability for a project without running project code
     Doctor {
+        /// Project folder that contains package.json
         #[arg(default_value = ".")]
         project: PathBuf,
+        /// Print the result as JSON on stdout
         #[arg(long)]
         json: bool,
     },
     /// Discover literal imports in project source files (bounded scan)
     Scan {
+        /// Project folder that contains package.json
         #[arg(default_value = ".")]
         project: PathBuf,
+        /// Allow running the project's installed TypeScript, which can execute code
         #[arg(long)]
         trust: bool,
+        /// Print the imports as JSON on stdout
         #[arg(long)]
         json: bool,
+    },
+    /// Serve tools to a coding agent over MCP (stdin and stdout)
+    #[command(
+        after_help = "Example:\n  claude mcp add modulelens -- modulelens mcp --trust\n  codex mcp add modulelens -- modulelens mcp --trust\n\nWithout --trust the agent can only check the installed tools and read saved reports."
+    )]
+    Mcp {
+        /// Project folder that contains package.json
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+        /// Allow the agent to run this project's TypeScript and Vite configuration, which can
+        /// execute code
+        #[arg(long)]
+        trust: bool,
     },
     /// Emit a JSON Schema for frontend and tooling contracts
     Schema {
@@ -175,11 +208,15 @@ fn render(report: &model::Report, origin: Origin) {
         Origin::Saved(_) => "saved report · offline evidence",
     };
     println!("\n  {accent}◈ ModuleLens{reset}  ·  {heading}\n");
+    // Line 0 means that the import text was not found in the importing file.
+    let line = match report.line {
+        0 => " (this import is not in the file)".into(),
+        line => format!(":{line}"),
+    };
     println!(
-        "  {}\n  {}:{}\n",
+        "  {}\n  {}{line}\n",
         terminal_safe(&report.specifier),
-        terminal_safe(&report.importer),
-        report.line
+        terminal_safe(&report.importer)
     );
     for o in &report.observations {
         println!(
@@ -414,6 +451,10 @@ async fn run(cli: Cli) -> Result<u8> {
                 }
                 println!("\n  Bounded discovery. Computed imports are not analyzed.\n");
             }
+            Ok(0)
+        }
+        Commands::Mcp { project, trust } => {
+            mcp::serve(project_dir(&project)?, trust).await?;
             Ok(0)
         }
         Commands::Schema { contract } => {

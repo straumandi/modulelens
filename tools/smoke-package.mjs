@@ -17,6 +17,7 @@ import {
   verifyEmbeddedInventory,
   auditPackagePaths,
 } from './release-helpers.mjs';
+import { connect } from '../tests/support/mcp.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const name = 'modulelens';
@@ -169,6 +170,16 @@ try {
   assert.equal(bare.status, 2, 'missing tools are incomplete availability');
   assert.match(bare.stdout, /TypeScript is not installed for this project/);
   step('doctor reports the installed adapter and runtime capabilities');
+
+  const agent = connect(bin, ['--project', demo, '--trust'], { cwd, env });
+  await agent.initialize();
+  const answer = await agent.call('explain_import', {
+    file: 'src/server.ts',
+    import: '@/lib/money',
+  });
+  assert.equal(answer.structuredContent?.rule, 'alias-runtime-gap', JSON.stringify(answer));
+  assert.equal((await agent.close()).code, 0);
+  step('MCP server answers an agent with the packaged resolvers');
 
   const saved = path.join(cwd, 'money report.json');
   const save = cli([
