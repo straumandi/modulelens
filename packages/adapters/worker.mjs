@@ -16,21 +16,40 @@ export const supported = Object.freeze({
   typescript: ['5.9.3', '6.0.3', '7.1.2'],
   vite: ['7.3.7', '7.3.8', '8.3.5', '8.3.6', '8.3.8', '8.4.5'],
 });
-/** `unverified`: another patch of a tested minor version. It runs, and every answer says so. */
+// Keep in sync with package.json engines and the CLI help text.
+const NODE_MINIMUM = [22, 16, 0];
+const reachesNodeMinimum = (version) => {
+  const current = version.split('.').map(Number);
+  for (let i = 0; i < 3; i++)
+    if (current[i] !== NODE_MINIMUM[i]) return current[i] > NODE_MINIMUM[i];
+  return true;
+};
+/**
+ * `unverified`: close to a tested version. It runs, and every answer says so. For TypeScript and
+ * Vite that is another patch of a tested minor version. For Node it is any release of a tested
+ * major version from the minimum on; the resolver matrix passed on the first and on late ones.
+ */
 export function admission(tool, version) {
   const number = version.replace(/^v/, '');
   const tested = supported[tool] || [];
   if (tested.includes(number)) return 'verified';
   // Prereleases do not match.
-  const minor = /^(\d+\.\d+\.)\d+$/.exec(number)?.[1];
-  return minor && tested.some((v) => v.startsWith(minor)) ? 'unverified' : null;
+  const [, major, minor] = /^(\d+\.)(\d+\.)\d+$/.exec(number) ?? [];
+  if (!major) return null;
+  if (tool === 'node' && !reachesNodeMinimum(number)) return null;
+  const line = tool === 'node' ? major : major + minor;
+  return tested.some((v) => v.startsWith(line)) ? 'unverified' : null;
 }
-const PATCHES = 'Other patch releases of these minor versions run with a note.';
+const nodeMajors = [...new Set(supported.node.map((v) => v.split('.')[0]))].join(', ');
+const nearby = (tool) =>
+  tool === 'node'
+    ? `Other releases of Node ${nodeMajors} from ${NODE_MINIMUM.join('.')} on run with a note.`
+    : 'Other patch releases of these minor versions run with a note.';
 export function capability(tool, version, mode = 'esm') {
   if (!admission('node', process.version))
-    return `Resolver runtime Node ${process.versions.node} is not supported. Tested versions: ${supported.node.join(', ')}. ${PATCHES}`;
+    return `Resolver runtime Node ${process.versions.node} is not supported. Tested versions: ${supported.node.join(', ')}. ${nearby('node')}`;
   if (!admission(tool, version))
-    return `Unsupported ${tool} ${version}. Tested versions: ${supported[tool]?.join(', ') || 'none'}. ${PATCHES}`;
+    return `Unsupported ${tool} ${version}. Tested versions: ${supported[tool]?.join(', ') || 'none'}. ${nearby(tool)}`;
   if (tool === 'vite' && mode !== 'esm')
     return 'Vite client development resolution supports ESM mode only; CJS/build/SSR execution is outside this adapter.';
   return null;
@@ -52,14 +71,6 @@ function checkedFile(root, file) {
     throw new Error('Choose a source file smaller than 256 KiB.');
   return absolute;
 }
-// Keep in sync with package.json engines and the CLI help text.
-const NODE_MINIMUM = [22, 16, 0];
-const nodeSupported = () => {
-  const current = process.versions.node.split('.').map(Number);
-  for (let i = 0; i < 3; i++)
-    if (current[i] !== NODE_MINIMUM[i]) return current[i] > NODE_MINIMUM[i];
-  return true;
-};
 const toolNames = { typescript: 'TypeScript', vite: 'Vite', node: 'Node' };
 const missingTool = (name) =>
   new Error(
@@ -710,7 +721,7 @@ function capabilities(req) {
           context: name,
           status: 'unsupported',
           version,
-          detail: `${untested(name, version)} ${PATCHES}`,
+          detail: `${untested(name, version)} ${nearby(name)}`,
         };
   };
   const tool = (name) => {
@@ -737,7 +748,7 @@ function capabilities(req) {
     tools: [
       tool('typescript'),
       tool('vite'),
-      nodeSupported()
+      reachesNodeMinimum(process.versions.node)
         ? described('node', process.version, 'Runs the selected Node on PATH.')
         : {
             context: 'node',
@@ -752,7 +763,7 @@ export async function handle(request) {
   const root = fs.realpathSync(request.root);
   const req = createRequire(path.join(root, 'package.json'));
   if (request.operation === 'capabilities') return capabilities(req);
-  if (!nodeSupported())
+  if (!reachesNodeMinimum(process.versions.node))
     throw new Error(
       `Node ${process.version} is older than ${NODE_MINIMUM.join('.')}. Install Node ${NODE_MINIMUM.join('.')} or later and put it first on PATH.`,
     );

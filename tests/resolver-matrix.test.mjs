@@ -41,7 +41,7 @@ function fixture() {
     handle({ root, importer: 'src/main.ts', specifier, contexts, ...extra });
   return { root, put, ask, close: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
-test('the version gate runs patches of tested minors and rejects the rest before executing them', async () => {
+test('the version gate runs releases close to a tested one and rejects the rest before executing them', async () => {
   for (const [tool, version, expected] of [
     ['typescript', '5.9.3', 'verified'],
     ['typescript', '6.0.3', 'verified'],
@@ -60,7 +60,18 @@ test('the version gate runs patches of tested minors and rejects the rest before
     ['vite', '8.5.0', null],
     ['node', 'v24.24.0', 'verified'],
     ['node', 'v24.24.1', 'unverified'],
-    ['node', 'v24.25.0', null],
+    ['node', 'v24.25.0', 'unverified'],
+    ['node', 'v24.0.0', 'unverified'],
+    ['node', 'v22.16.0', 'unverified'],
+    ['node', 'v22.15.1', null],
+    ['node', 'v20.19.0', null],
+    ['node', 'v23.11.0', null],
+    ['node', 'v25.9.0', null],
+    ['node', 'v27.0.0', null],
+    ['node', 'v2.4.0', null],
+    ['node', 'v240.0.0', null],
+    ['node', 'v24.25.0-nightly20261220', null],
+    ['node', 'v26.16.0-rc.1', null],
     ['unknown', '1.0.0', null],
   ]) {
     assert.equal(admission(tool, version), expected, `${tool} ${version}`);
@@ -139,6 +150,28 @@ test('an untested patch answers like the tested version and says so', async () =
     assert.equal(failed.evidence.at(-1).label, 'Unverified version');
   } finally {
     original.close();
+    f.close();
+  }
+});
+test('an untested Node release names itself in every answer and in doctor', async () => {
+  const f = fixture();
+  try {
+    f.put('src/target.mjs', 'export {};');
+    const status = admission('node', process.version);
+    const { observations } = await f.ask('./target.mjs');
+    const { tools } = await handle({ root: f.root, operation: 'capabilities' });
+    const node = tools.find((t) => t.context === 'node');
+    for (const o of observations) {
+      assert.equal(o.status, 'resolved', o.context);
+      const note = o.evidence.find(
+        (e) => e.label === 'Unverified version' && e.value.startsWith('Node '),
+      );
+      assert.equal(!!note, status === 'unverified', o.context);
+      if (note)
+        assert.match(note.value, new RegExp(`^Node ${process.versions.node} was not tested`));
+    }
+    assert.equal(node.status, status === 'verified' ? 'available' : 'unverified');
+  } finally {
     f.close();
   }
 });

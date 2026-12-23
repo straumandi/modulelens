@@ -18,7 +18,7 @@ modulelens doctor /path/to/project --json
 
 If the binary is missing, tell the user and point to the install steps: https://github.com/straumandi/modulelens#getting-started. Verify the published checksum before you run a download. There is no npm package or crate; do not install one with a similar name.
 
-`doctor` does not run project code. It reports whether each tool is found. Version 0.1.0 can still refuse its exact version later; newer versions report `unverified` for a patch release that runs but was not tested. Tell the user when an answer contains an `Unverified version` entry. The versions that work are listed in [resolver support](https://github.com/straumandi/modulelens/blob/main/docs/RESOLVER_SUPPORT.md); read the page for the installed release.
+`doctor` does not run project code. It reports whether each tool is found. Version 0.1.0 can still refuse its exact version later; newer versions report `unverified` for a version that runs but was not tested. Tell the user when an answer contains an `Unverified version` entry. The versions that work are listed in [resolver support](https://github.com/straumandi/modulelens/blob/main/docs/RESOLVER_SUPPORT.md); read the page for the installed release.
 
 If your client offers the `check_project` tool of the ModuleLens MCP server, call that instead. If `explain_import` is offered as well, the user has already trusted this project: use it for step 2 and continue with step 3. Its answer names the rule `rule` and the resolvers `resolvers`. If it is not offered, only the user can turn it on.
 
