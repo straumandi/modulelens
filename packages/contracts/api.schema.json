@@ -613,7 +613,7 @@
       ]
     },
     "ToolStatus": {
-      "description": "Whether a resolver context can run for a project, as reported by the worker without\nexecuting project tooling: tools are located by module resolution and their package.json.\n`unverified` runs, but that patch release was not tested with ModuleLens; every answer says so.",
+      "description": "Whether a resolver context can run for a project, as reported by the worker without\nexecuting project tooling: tools are located by module resolution and their package.json.\n`unverified` runs, but that version was not tested with ModuleLens; every answer says so.",
       "type": "string",
       "enum": [
         "available",

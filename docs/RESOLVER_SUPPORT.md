@@ -13,11 +13,15 @@ Vite configuration/plugins can execute code; this is not a sandbox.
 ## Which versions run
 
 - **Tested versions** run without a note.
-- **Other patch releases of a tested minor version**, for example Vite 8.4.6, run too. `doctor`
-  shows them as `unverified`, and every answer has an `Unverified version` entry. Patch releases
-  rarely change resolution, but this says only that the tool ran, not that it was tested.
-- **Everything else** (other minor versions, prereleases, missing tools) yields unsupported
-  evidence before its implementation is loaded.
+- **Releases close to a tested version** run too. For TypeScript and Vite these are other patch
+  releases of a tested minor version, for example Vite 8.4.6. For Node these are all other
+  releases of Node 22 (from 22.16.0), 24 and 26. `doctor` shows them as `unverified`, and every
+  answer has an `Unverified version` entry. Such releases rarely change resolution, but this says
+  only that the tool ran, not that it was tested.
+- **Everything else** (other minor versions of TypeScript and Vite, other major versions of Node,
+  prereleases, missing tools) yields unsupported evidence before its implementation is loaded.
+
+ModuleLens 0.1.1 treats Node like the other tools: only patch releases of a tested minor version run.
 
 All adapters also require a Node runtime that passes the same gate, and discovery requires
 such a TypeScript. To add a tested version, run the corpus and update the gate, documentation
@@ -74,6 +78,12 @@ Before other patch releases were allowed to run (23 December 2026), the resolver
 on macOS arm64 with some of them: TypeScript 5.9.2 and 6.0.2, Vite 7.3.6, 8.3.7 and 8.4.4, and
 Node 24.22.0 and 26.3.1. All 11 tests passed in each of the five runs. These versions still get
 the note, because no repeated check covers them.
+
+Before other minor versions of Node were allowed to run (23 December 2026), the complete adapter
+corpus ran once on macOS arm64 with the first allowed and a late release of each major version:
+Node 22.16.0, 22.23.5, 24.0.0, 24.23.0, 26.0.0 and 26.14.0. All 45 tests passed in each of the six
+runs. Minor versions of TypeScript and Vite stay rejected, because they can change the resolver
+interfaces that the adapter calls.
 
 ## TypeScript 6 and 7, Vite 8.4 and current Node
 

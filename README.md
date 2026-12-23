@@ -26,7 +26,7 @@ Different targets are not automatically defects: declarations and runtime JavaSc
 
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI, the resolver adapter and a demo project. You need only a [verified Node runtime](docs/RESOLVER_SUPPORT.md) (22.21, 22.24, 24.22, 24.24, 26.3 or 26.15) on `PATH`, which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
+Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI, the resolver adapter and a demo project. You need only a [verified Node runtime](docs/RESOLVER_SUPPORT.md) (22.21, 22.24, 24.22, 24.24, 26.3 or 26.15; versions after 0.1.1 also run with other releases of Node 22, 24 and 26) on `PATH`, which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
 
 Download, verify and extract:
 

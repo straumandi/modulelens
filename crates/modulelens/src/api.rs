@@ -182,7 +182,7 @@ pub struct RecordedExamples {
 }
 /// Whether a resolver context can run for a project, as reported by the worker without
 /// executing project tooling: tools are located by module resolution and their package.json.
-/// `unverified` runs, but that patch release was not tested with ModuleLens; every answer says so.
+/// `unverified` runs, but that version was not tested with ModuleLens; every answer says so.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum ToolStatus {
