@@ -16,9 +16,11 @@ Expected declaration/runtime differences are informative rather than alarming. M
 
 ## Site and source preview
 
-The site introduces one recorded import branching independently into TypeScript, Vite and Node contexts. These are parallel questions, not a resolver execution pipeline. Versions and outcomes come from the actual fixture. A working recorded inspector follows the introduction; it cannot inspect visitor repositories.
+The exhibit is a real file with four imports. Choosing a line shows the recorded answers of TypeScript, Vite and Node side by side: parallel questions, not an execution pipeline. A tool that was not asked reads “Not checked”, never “Not found”. The page (`apps/site/src/Landing.tsx`) opens with one exhibit, then the working inspector, installation from the release archive, the setup for coding agents and the limits of the tool. Navigation, command blocks, questions and footer come from `apps/site/src/kit.tsx` and `kit.css`, which are identical in the three Lens repositories; change them in all three. Tokens and the exhibit belong to this repository (`site.css`).
 
-The setup section gives working source-checkout commands, prerequisites and clear clipboard-failure feedback. Support limits and trust boundaries are visible in the page. Do not add unpublished npm commands, fictional download counts or claims that resolution proves application execution. Publishing a release or the site requires a separate owner decision.
+Write for someone who has never seen the tool: say what it does and what the reader gets, in plain words. No slogans above headings, no decorative cards or fake windows, no counts or claims without a source. The install command names the version in `package.json`, so publish the site only after that release is public. `apps/site/public/og.png` is a 1200×630 capture of the page for link previews; renew it when the opening changes.
+
+Copy buttons say when the clipboard is unavailable. The page explains that `--trust` loads project configuration and that a found file is not a working import. Publishing a release or the site requires a separate owner decision.
 
 The README leads with the problem, a real comparison and a working setup path. Screenshots are actual browser captures of the current app and site. The CLI retains its concise import/context/finding/next-step structure; piped output and NO_COLOR remain plain and JSON stays machine-readable.
 
