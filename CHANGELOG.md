@@ -4,6 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- Fixed: TypeScript resolution now follows project references. With the layout `npm create vite` generates (a `tsconfig.json` that only references `tsconfig.app.json` and `tsconfig.node.json`), aliases in the referenced project were ignored and imports that `tsc -b` accepts were reported as unresolved. The evidence names the reference that was followed.
+
 ## 0.1.0 - 2026-12-22
 
 First public release. Summary: [release notes](docs/release-notes/v0.1.0.md).
