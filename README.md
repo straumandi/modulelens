@@ -77,6 +77,18 @@ The local service opens a session link in your browser. Use `--no-browser` to pr
 
 Your project's installed TypeScript and Vite are used where applicable. ModuleLens does not automatically install missing dependencies. AST discovery currently requires installed TypeScript; a single-import Node-only CLI query can be used without it.
 
+## Use with AI agents
+
+Coding agents can run ModuleLens themselves. The commands take no interactive input, `--json` prints a versioned report on stdout and diagnostics go to stderr. `modulelens schema` prints its JSON Schema.
+
+[`skills/modulelens/SKILL.md`](https://github.com/straumandi/modulelens/blob/main/skills/modulelens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
+
+```sh
+npx skills add straumandi/modulelens
+```
+
+The skill does not install the program itself. `explain`, `scan` and `open` load your project's TypeScript and Vite configuration, which can execute code. They need `--trust`; let the agent use it only in projects you trust. `doctor` and `report` run no project code.
+
 ## Interface preview
 
 Choose an import, compare resolver results, and inspect the evidence in one workspace. Selected observations stay tied to their tool versions and configuration. Both themes share the same keyboard-accessible workflow.
@@ -89,29 +101,31 @@ Actual browser captures from the working application:
 
 ## The terminal experience
 
+`modulelens` below is the extracted `bin/modulelens`, and `share/modulelens/demo` is the demo project in the archive. In a checkout, use `cargo run --` and `fixtures/demo`.
+
 ```sh
-cargo run -- explain \
+modulelens explain \
   --project /path/to/project \
   --file src/server.ts \
   --import '@/lib/money' \
   --trust
 
 # Compare only contexts that matter
-cargo run -- explain --project fixtures/demo \
+modulelens explain --project share/modulelens/demo \
   --file src/server.ts --import '@/lib/money' \
   --contexts typescript,vite --trust
 
 # Structured output; source excerpts and full compiler traces are omitted
-cargo run -- explain --project fixtures/demo \
+modulelens explain --project share/modulelens/demo \
   --file src/server.ts --import '@modulelens/example-kit' --trust --json
 
 # Literal import discovery, or CommonJS resolution
-cargo run -- scan fixtures/demo --trust
-cargo run -- explain --project fixtures/demo --file src/server.ts \
+modulelens scan share/modulelens/demo --trust
+modulelens explain --project share/modulelens/demo --file src/server.ts \
   --import '@modulelens/example-kit' --contexts node --mode cjs --trust
 
 # Check which resolver contexts can run, without trusting or running project code
-cargo run -- doctor fixtures/demo
+modulelens doctor share/modulelens/demo
 ```
 
 | Command                           | What it does                                                                | Runs project tooling |
@@ -137,9 +151,9 @@ The CLI respects `NO_COLOR`, omits ANSI styling when piped, and keeps JSON on st
 ### Save and reopen reports
 
 ```sh
-cargo run -- explain --project fixtures/demo --file src/server.ts \
+modulelens explain --project share/modulelens/demo --file src/server.ts \
   --import '@/lib/money' --trust --output money.json
-cargo run -- report money.json          # or --json
+modulelens report money.json          # or --json
 ```
 
 `--output` writes the versioned report atomically and refuses to replace an existing file unless you pass `--force`; the destination is checked before any tool runs. Source excerpts and compiler traces are excluded unless you pass `--include-source` / `--include-trace` (these also apply to `--json`).
@@ -195,7 +209,7 @@ The first slice uses one Rust crate with separate model, worker, server, and CLI
 
 ## Not implemented
 
-These are planned or out of scope; none of them are claimed today. Build/SSR/test-runner resolution, custom Node loaders/conditions, editor-observed state, computed dynamic imports, comprehensive duplicate-package diagnosis, automatic fixes, watch mode, persistent history, Windows/Intel macOS builds and npm distribution are not implemented. Vite configuration executes after trust; arbitrary plugins may have side effects. Only the declared fixture/version matrix has been verified.
+These are planned or out of scope; none of them are claimed today. Build/SSR/test-runner resolution, custom Node loaders/conditions, editor-observed state, computed dynamic imports, comprehensive duplicate-package diagnosis, automatic fixes, persistent history, Windows/Intel macOS builds and npm distribution are not implemented. Vite configuration executes after trust; arbitrary plugins may have side effects. Only the declared fixture/version matrix has been verified.
 
 There are existing tools in this area: [AreTheTypesWrong](https://github.com/arethetypeswrong/arethetypeswrong.github.io), TypeScript resolution traces, Node APIs, and Vite inspection. ModuleLens focuses on comparing the developer's application contexts with a short explanation and inspectable evidence.
 
