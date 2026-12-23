@@ -4,11 +4,11 @@ Adapters use the installed native tools, relative to the selected importer. They
 never evaluate the target module. Trusted TypeScript/Vite packages and executable
 Vite configuration/plugins can execute code; this is not a sandbox.
 
-| Context    | Exact admitted versions           | Mode / native boundary                                                                                               |
-| ---------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| TypeScript | 5.9.3                             | import/require compiler resolution, nearest in-root tsconfig; extended configs must stay in root                     |
-| Vite       | 7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8 | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable               |
-| Node       | 22.21.0, 24.22.1, 26.3.0          | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve` |
+| Context    | Exact admitted versions           | Mode / native boundary                                                                                                                                    |
+| ---------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | 5.9.3                             | import/require compiler resolution, nearest in-root tsconfig, or the project it references that includes the importer; extended configs must stay in root |
+| Vite       | 7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8 | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable                                                    |
+| Node       | 22.21.0, 24.22.1, 26.3.0          | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve`                                      |
 
 All adapters also require one of the admitted Node runtimes. Missing or unverified
 tool versions yield unsupported evidence before loading their implementation.
@@ -24,6 +24,16 @@ nested node_modules/workspace-link layouts. CI runs the same corpus on Linux x64
 Windows, Yarn PnP, additional npm/pnpm versions and other tool versions are not
 established by these local runs. Flat/nested node_modules are controlled fixtures,
 not a claim that all package managers/install configurations were tested.
+
+## Choosing the TypeScript configuration
+
+The nearest `tsconfig.json` above the importer is read first. If it does not include the
+importer, its project references are searched breadth-first (at most 64 configurations) and
+the first referenced project that includes the file is used, as the TypeScript language
+service does. A `Project reference` evidence entry shows the path taken. References outside
+the selected root are never read. If one was not read and no other project includes the
+file, a solution configuration without files of its own fails instead of guessing; any other
+configuration stays selected with an `Unchecked project reference` entry.
 
 ## Vite versions
 

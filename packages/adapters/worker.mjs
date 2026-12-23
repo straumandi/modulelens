@@ -201,6 +201,65 @@ async function nodeResolve(root, importer, specifier, mode) {
     return failure('node', e, version);
   }
 }
+function parseConfig(ts, root, config) {
+  if (config && !within(root, fs.realpathSync(config)))
+    throw new Error('The selected tsconfig must be inside the project.');
+  const read = config
+    ? ts.readConfigFile(config, ts.sys.readFile)
+    : { config: { compilerOptions: {} } };
+  if (read.error) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, ' '));
+  const parsed = ts.parseJsonConfigFileContent(
+    read.config,
+    {
+      ...ts.sys,
+      readFile(file) {
+        if (fs.existsSync(file) && !within(root, fs.realpathSync(file)))
+          throw new Error('Extended tsconfig must be inside the selected project.');
+        return ts.sys.readFile(file);
+      },
+    },
+    config ? path.dirname(config) : root,
+  );
+  return {
+    config,
+    options: parsed.options,
+    errors: parsed.errors,
+    fileNames: parsed.fileNames,
+    references: (parsed.projectReferences ?? []).map((r) => ts.resolveProjectReferencePath(r)),
+  };
+}
+const REFERENCED_CONFIG_LIMIT = 64;
+// A "solution" tsconfig only lists references; its own options never apply to the importer.
+// Like the TypeScript language service, use the referenced project that includes the file.
+function configFor(nearest, importer, parse) {
+  const first = { ...parse(nearest), via: [] };
+  const seen = new Set([path.resolve(nearest)]);
+  const queue = [first];
+  let unread = null;
+  for (let project; (project = queue.shift());) {
+    if (project.fileNames.some((file) => path.resolve(file) === importer)) return project;
+    for (const reference of project.references) {
+      const file = path.resolve(reference);
+      if (seen.has(file) || !fs.existsSync(file)) continue;
+      if (seen.size > REFERENCED_CONFIG_LIMIT) {
+        unread ??= new Error(
+          `Only the first ${REFERENCED_CONFIG_LIMIT} referenced projects were checked for this file.`,
+        );
+        break;
+      }
+      seen.add(file);
+      try {
+        queue.push({ ...parse(file), via: [...project.via, project.config] });
+      } catch (error) {
+        unread ??= error;
+      }
+    }
+  }
+  // An unread reference may own the file. A solution has no usable options, so fail instead of
+  // guessing; otherwise keep the nearest configuration and say what was not checked.
+  if (unread && !first.fileNames.length) throw unread;
+  return { ...first, unread };
+}
 async function typeScriptResolve(root, importer, specifier, req, mode) {
   let tool;
   try {
@@ -240,26 +299,12 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
           ),
         ],
       };
-    const config = ts.findConfigFile(path.dirname(importer), ts.sys.fileExists);
-    if (config && !within(root, fs.realpathSync(config)))
-      throw new Error('The selected tsconfig must be inside the project.');
-    const read = config
-      ? ts.readConfigFile(config, ts.sys.readFile)
-      : { config: { compilerOptions: {} } };
-    if (read.error) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, ' '));
-    const parsed = ts.parseJsonConfigFileContent(
-      read.config,
-      {
-        ...ts.sys,
-        readFile(file) {
-          if (fs.existsSync(file) && !within(root, fs.realpathSync(file)))
-            throw new Error('Extended tsconfig must be inside the selected project.');
-          return ts.sys.readFile(file);
-        },
-      },
-      config ? path.dirname(config) : root,
-    );
-    const errors = parsed.errors.filter((e) => e.code !== 18003);
+    const nearest = ts.findConfigFile(path.dirname(importer), ts.sys.fileExists);
+    const project = nearest
+      ? configFor(nearest, importer, (file) => parseConfig(ts, root, file))
+      : { ...parseConfig(ts, root, null), via: [] };
+    const { config } = project;
+    const errors = project.errors.filter((e) => e.code !== 18003);
     if (errors.length) throw new Error(ts.flattenDiagnosticMessageText(errors[0].messageText, ' '));
     const trace = [];
     const host = {
@@ -268,7 +313,7 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
         if (trace.length < 100) trace.push(evidence('Compiler trace', message, 'trace'));
       },
     };
-    const options = { ...parsed.options, traceResolution: true };
+    const options = { ...project.options, traceResolution: true };
     const resolved = ts.resolveModuleName(
       specifier,
       importer,
@@ -280,6 +325,17 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
     ).resolvedModule;
     const entries = [
       evidence('Configuration', config ? relative(root, config) : 'Compiler defaults'),
+      ...(project.via.length
+        ? [
+            evidence(
+              'Project reference',
+              [...project.via, config].map((file) => relative(root, file)).join(' → '),
+            ),
+          ]
+        : []),
+      ...(project.unread
+        ? [evidence('Unchecked project reference', project.unread.message || project.unread)]
+        : []),
       evidence('Resolution mode', mode === 'cjs' ? 'require' : 'import'),
     ];
     for (const [pattern, values] of Object.entries(options.paths || {})) {

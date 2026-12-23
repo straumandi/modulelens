@@ -247,6 +247,80 @@ test('extended configuration cannot read outside the authorized project root', a
     fs.rmSync(outer, { recursive: true, force: true });
   }
 });
+// The layout `npm create vite` generates: tsconfig.json only references the real projects.
+test('a solution tsconfig resolves through the referenced project that includes the importer', async () => {
+  const f = fixture();
+  try {
+    f.put('src/lib/money.ts', 'export const money = 1;');
+    f.put('tools/build.ts', "import '@/lib/money';");
+    f.put('tsconfig.json', {
+      files: [],
+      references: [{ path: './tsconfig.node.json' }, { path: './tsconfig.app.json' }],
+    });
+    f.put('tsconfig.node.json', {
+      compilerOptions: { module: 'ESNext', moduleResolution: 'bundler' },
+      include: ['tools'],
+    });
+    f.put('tsconfig.app.json', {
+      compilerOptions: {
+        module: 'ESNext',
+        moduleResolution: 'bundler',
+        paths: { '@/*': ['./src/*'] },
+      },
+      include: ['src'],
+    });
+    const value = (o, label) => o.evidence.find((e) => e.label === label)?.value;
+    const app = (await f.ask('@/lib/money', ['typescript'])).observations[0];
+    assert.equal(app.status, 'resolved', JSON.stringify(app));
+    assert.equal(app.target, 'src/lib/money.ts');
+    assert.equal(value(app, 'Configuration'), 'tsconfig.app.json');
+    assert.equal(value(app, 'Project reference'), 'tsconfig.json → tsconfig.app.json');
+    assert.equal(value(app, 'Path mapping'), '@/* → ./src/*');
+    // The alias belongs to the app project only; it must not leak into another project's files.
+    const node = (await f.ask('@/lib/money', ['typescript'], { importer: 'tools/build.ts' }))
+      .observations[0];
+    assert.equal(node.status, 'unresolved');
+    assert.equal(value(node, 'Configuration'), 'tsconfig.node.json');
+    // No referenced project includes this file, so the nearest configuration stays selected.
+    f.put('other/file.ts', "import '@/lib/money';");
+    const other = (await f.ask('@/lib/money', ['typescript'], { importer: 'other/file.ts' }))
+      .observations[0];
+    assert.equal(value(other, 'Configuration'), 'tsconfig.json');
+    assert.equal(value(other, 'Project reference'), undefined);
+  } finally {
+    f.close();
+  }
+});
+test('project references stay inside the root, tolerate cycles and never hide an unread owner', async () => {
+  const f = fixture();
+  const outer = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-ref-')));
+  try {
+    fs.writeFileSync(path.join(outer, 'tsconfig.json'), '{"compilerOptions":{"composite":true}}');
+    const outside = { path: path.join(outer, 'tsconfig.json') };
+    const ask = async (importer = 'src/main.ts') =>
+      (await f.ask('missing', ['typescript'], { importer })).observations[0];
+    const compilerOptions = { module: 'ESNext', moduleResolution: 'bundler' };
+    // A solution cannot answer for a file that only the unread project may include.
+    f.put('tsconfig.json', { files: [], references: [outside] });
+    const solution = await ask();
+    assert.equal(solution.status, 'failed');
+    assert.match(solution.evidence[0].value, /must be inside the project/);
+    // An ordinary project still answers for its own files, and names the gap for others.
+    f.put('tsconfig.json', { compilerOptions, include: ['src'], references: [outside] });
+    assert.ok((await ask()).evidence.every((e) => e.label !== 'Unchecked project reference'));
+    f.put('other/file.ts', "import 'missing';");
+    const other = await ask('other/file.ts');
+    assert.equal(other.status, 'unresolved');
+    assert.ok(other.evidence.some((e) => e.label === 'Unchecked project reference'));
+    // References that point back at each other, or at nothing, end the search.
+    f.put('tsconfig.json', { files: [], references: [{ path: './a.json' }, { path: './gone' }] });
+    f.put('a.json', { compilerOptions, include: ['a'], references: [{ path: './tsconfig.json' }] });
+    assert.equal((await ask()).status, 'unresolved');
+  } finally {
+    f.close();
+    fs.rmSync(outer, { recursive: true, force: true });
+  }
+});
 test('ESM importer URL preserves spaces/non-ASCII/hash and nonexistent files are not resolved', async () => {
   const f = fixture();
   try {
