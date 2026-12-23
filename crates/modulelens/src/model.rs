@@ -340,6 +340,9 @@ pub struct Report {
     pub finding: Finding,
 }
 
+/// Label of the worker's note about a tool version that was not tested with ModuleLens.
+pub const UNVERIFIED_LABEL: &str = "Unverified version";
+
 pub fn explain(resolution: Resolution) -> Report {
     let obs = &resolution.observations;
     let node = obs.iter().find(|o| o.context == Context::Node);

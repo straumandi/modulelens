@@ -240,6 +240,18 @@ fn render(report: &model::Report, origin: Origin) {
             );
         }
     }
+    let mut notes: Vec<&str> = report
+        .observations
+        .iter()
+        .flat_map(|o| &o.evidence)
+        .filter(|e| e.label == model::UNVERIFIED_LABEL)
+        .map(|e| e.value.as_str())
+        .collect();
+    notes.sort_unstable();
+    notes.dedup();
+    for note in notes {
+        println!("\n  note: {}", terminal_safe(note));
+    }
     println!(
         "\n  {accent}{}{reset}\n\n  {}\n\n  Next step\n  {}\n\n  Resolution only. Module loading and execution were not checked.",
         terminal_safe(&report.finding.title),
@@ -269,6 +281,7 @@ fn render_capabilities(root: &Path, caps: &api::Capabilities) {
             terminal_safe(tool.version.as_deref().unwrap_or("—")),
             match tool.status {
                 api::ToolStatus::Available => "available",
+                api::ToolStatus::Unverified => "unverified",
                 api::ToolStatus::Missing => "missing",
                 api::ToolStatus::Unsupported => "unsupported",
             }

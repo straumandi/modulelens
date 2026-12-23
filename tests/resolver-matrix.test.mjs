@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { handle, capability } from '../packages/adapters/worker.mjs';
+import { handle, admission, capability } from '../packages/adapters/worker.mjs';
 const workspace = fileURLToPath(new URL('..', import.meta.url));
 const tools = {
   typescript: path.join(
@@ -41,39 +41,104 @@ function fixture() {
     handle({ root, importer: 'src/main.ts', specifier, contexts, ...extra });
   return { root, put, ask, close: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
-test('exact capability matrix rejects unverified tools/modes before executing them', async () => {
-  assert.match(capability('typescript', '6.0.2'), /Unsupported typescript/);
-  assert.match(capability('vite', '7.3.6'), /Unsupported vite/);
-  assert.match(capability('vite', '7.4.0'), /Unsupported vite/);
-  assert.match(capability('vite', '8.3.7'), /Unsupported vite/);
-  assert.match(capability('vite', '8.4.0'), /Unsupported vite/);
-  assert.equal(capability('vite', '8.4.5'), null);
-  assert.match(capability('typescript', '7.0.2'), /Unsupported typescript/);
-  for (const version of ['5.9.3', '6.0.3', '7.1.2'])
-    assert.equal(capability('typescript', version), null);
-  assert.equal(capability('vite', '8.3.8'), null);
-  assert.equal(capability('vite', '8.3.6'), null);
-  assert.equal(capability('vite', '8.3.5'), null);
-  assert.equal(capability('vite', '7.3.8'), null);
-  assert.equal(capability('vite', '7.3.7'), null);
+test('the version gate runs patches of tested minors and rejects the rest before executing them', async () => {
+  for (const [tool, version, expected] of [
+    ['typescript', '5.9.3', 'verified'],
+    ['typescript', '6.0.3', 'verified'],
+    ['typescript', '7.1.2', 'verified'],
+    ['typescript', '5.9.2', 'unverified'],
+    ['typescript', '7.1.30', 'unverified'],
+    ['typescript', '7.0.2', null],
+    ['typescript', '5.90.3', null],
+    ['typescript', '7.1.3-beta', null],
+    ['typescript', '7.1', null],
+    ['vite', '7.3.8', 'verified'],
+    ['vite', '8.4.5', 'verified'],
+    ['vite', '8.3.7', 'unverified'],
+    ['vite', '8.4.6', 'unverified'],
+    ['vite', '7.4.0', null],
+    ['vite', '8.5.0', null],
+    ['node', 'v24.24.0', 'verified'],
+    ['node', 'v24.24.1', 'unverified'],
+    ['node', 'v24.25.0', null],
+    ['unknown', '1.0.0', null],
+  ]) {
+    assert.equal(admission(tool, version), expected, `${tool} ${version}`);
+    if (tool !== 'node') {
+      const refused = capability(tool, version);
+      if (expected) assert.equal(refused, null);
+      else assert.match(refused, new RegExp(`Unsupported ${tool} `));
+    }
+  }
   assert.match(capability('vite', '7.3.7', 'cjs'), /ESM mode only/);
   const f = fixture();
   try {
     fs.unlinkSync(path.join(f.root, 'node_modules/typescript'));
     f.put('node_modules/typescript/package.json', {
       name: 'typescript',
-      version: '6.0.0',
+      version: '6.1.0',
       main: 'index.cjs',
     });
     f.put('node_modules/typescript/index.cjs', "throw new Error('UNSUPPORTED TOOL EXECUTED');");
     const r = await f.ask('conditional', ['typescript']);
     assert.equal(r.observations[0].status, 'unsupported');
-    assert.match(r.observations[0].evidence[0].value, /6.0.0/);
+    assert.match(r.observations[0].evidence[0].value, /6\.1\.0/);
     await assert.rejects(
       () => handle({ root: f.root, operation: 'scan' }),
       /Unsupported typescript/,
     );
   } finally {
+    f.close();
+  }
+});
+test('an untested patch answers like the tested version and says so', async () => {
+  // Two projects: Node caches where a tool was found.
+  const original = fixture();
+  const f = fixture();
+  try {
+    for (const project of [original, f]) project.put('src/target.ts', 'export {};');
+    const [tested] = (await original.ask('./target.js', ['typescript'])).observations;
+    assert.equal(tested.status, 'resolved');
+    // An untested Node runtime adds its own note, so look only at the one about TypeScript.
+    const noted = tested.evidence.some(
+      (e) => e.label === 'Unverified version' && e.value.startsWith('TypeScript '),
+    );
+    assert.equal(noted, admission('typescript', tested.version) === 'unverified');
+    // The real compiler under a patch number that does not exist.
+    const link = path.join(f.root, 'node_modules/typescript');
+    const real = fs.realpathSync(link);
+    const pkg = JSON.parse(fs.readFileSync(path.join(real, 'package.json'), 'utf8'));
+    const version = pkg.version.replace(/\d+$/, '999');
+    fs.unlinkSync(link);
+    fs.cpSync(real, link, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
+    // TypeScript 7 finds its native binary in a package next to it.
+    for (const name of fs.readdirSync(path.dirname(real)))
+      if (!fs.existsSync(path.join(f.root, 'node_modules', name)))
+        fs.symlinkSync(
+          path.join(path.dirname(real), name),
+          path.join(f.root, 'node_modules', name),
+        );
+    f.put('node_modules/typescript/package.json', { ...pkg, version });
+    const [untested] = (await f.ask('./target.js', ['typescript'])).observations;
+    const [note] = untested.evidence;
+    assert.equal(untested.version, version);
+    assert.equal(note.label, 'Unverified version');
+    assert.match(note.value, /^TypeScript \d+\.\d+\.999 was not tested with ModuleLens\. Tested/);
+    // Traces contain the path of each project.
+    const comparable = ({ evidence, ...o }) => ({
+      ...o,
+      version: undefined,
+      evidence: evidence.filter((e) => e.label !== 'Unverified version' && e.kind !== 'trace'),
+    });
+    assert.deepEqual(comparable(untested), comparable(tested));
+    // An error stays the first entry of a failed answer.
+    f.put('tsconfig.json', '{ "compilerOptions": { "module": "nonsense" } }');
+    const [failed] = (await f.ask('./target.js', ['typescript'])).observations;
+    assert.equal(failed.status, 'failed');
+    assert.equal(failed.evidence[0].label, 'Resolver response');
+    assert.equal(failed.evidence.at(-1).label, 'Unverified version');
+  } finally {
+    original.close();
     f.close();
   }
 });

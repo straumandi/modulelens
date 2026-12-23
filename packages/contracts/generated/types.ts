@@ -64,11 +64,12 @@ export type ResolverStatus = ("resolved" | "unresolved" | "unsupported" | "not_a
 /**
  * Whether a resolver context can run for a project, as reported by the worker without
  * executing project tooling: tools are located by module resolution and their package.json.
+ * `unverified` runs, but that patch release was not tested with ModuleLens; every answer says so.
  * 
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "ToolStatus".
  */
-export type ToolStatus = ("available" | "missing" | "unsupported")
+export type ToolStatus = ("available" | "unverified" | "missing" | "unsupported")
 /**
  * This interface was referenced by `ApiContract`'s JSON-Schema
  * via the `definition` "SkipReason".

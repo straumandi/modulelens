@@ -182,10 +182,12 @@ pub struct RecordedExamples {
 }
 /// Whether a resolver context can run for a project, as reported by the worker without
 /// executing project tooling: tools are located by module resolution and their package.json.
+/// `unverified` runs, but that patch release was not tested with ModuleLens; every answer says so.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum ToolStatus {
     Available,
+    Unverified,
     Missing,
     Unsupported,
 }
@@ -224,7 +226,9 @@ impl Capabilities {
         Ok(self)
     }
     pub fn complete(&self) -> bool {
-        self.tools.iter().all(|t| t.status == ToolStatus::Available)
+        self.tools
+            .iter()
+            .all(|t| matches!(t.status, ToolStatus::Available | ToolStatus::Unverified))
     }
 }
 /// Schema root that names every API payload so generators emit each one.
