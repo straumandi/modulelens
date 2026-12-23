@@ -29,15 +29,15 @@ The binary finds its assets in `../share/modulelens` relative to its own resolve
 
 ### Prerequisites for users
 
-- **One verified Node.js runtime on `PATH`: 22.21.0, 24.22.1 or 26.3.0.** ModuleLens runs a project's own installed TypeScript and Vite through Node; this is inherent to observing real resolver behavior, not a build tool requirement. No Rust, pnpm, npm or repository checkout is needed.
+- **One verified Node.js runtime on `PATH`: 22.21, 22.24, 24.22, 24.24, 26.3 or 26.15** ([which patch releases are tested](RESOLVER_SUPPORT.md#which-versions-run))**.** ModuleLens runs a project's own installed TypeScript and Vite through Node; this is inherent to observing real resolver behavior, not a build tool requirement. No Rust, pnpm, npm or repository checkout is needed.
 - Linux archives are built on Ubuntu 24.04 and need its glibc (2.39) or newer.
 
 ### Install, verify and uninstall
 
 ```sh
-shasum -a 256 -c modulelens-0.1.0-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
-tar -xzf modulelens-0.1.0-aarch64-apple-darwin.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/modulelens-0.1.0-aarch64-apple-darwin/bin/modulelens ~/.local/bin/modulelens
+shasum -a 256 -c modulelens-0.1.1-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
+tar -xzf modulelens-0.1.1-aarch64-apple-darwin.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/modulelens-0.1.1-aarch64-apple-darwin/bin/modulelens ~/.local/bin/modulelens
 modulelens demo
 ```
 

@@ -303,8 +303,8 @@ function Site() {
             <p className="source-preview-note">
               Archives for macOS (Apple Silicon) and Linux x64 need only Node on PATH.
             </p>
-            <a className="text-link" href={`${repo}/releases/tag/v0.1.0`}>
-              Download 0.1.0 <ArrowUpRight size={16} />
+            <a className="text-link" href={`${repo}/releases/latest`}>
+              Download the latest release <ArrowUpRight size={16} />
             </a>{' '}
             <a className="text-link" href={`${repo}#getting-started`}>
               Read the setup guide <ArrowUpRight size={14} />

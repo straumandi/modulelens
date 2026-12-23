@@ -29,6 +29,27 @@ Then record the versions printed by `rustc --version`, `node --version`, `pnpm -
 | CI run URLs                     |                           |
 | Known limitations               |                           |
 
+## 0.1.1 release candidate (23 December 2026)
+
+Checked at `2c6e4de`, the release PR's main commit; only this record was added afterwards. The
+tagged commit's own evidence is its _Release archives (manual)_ run.
+
+| Item                                   | Result                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Environment                            | macOS arm64, Rust 1.99.1, Node 22.21.0, pnpm 11.25.0                                                                |
+| `pnpm check`                           | passed                                                                                                              |
+| `pnpm check:ui`                        | passed, 33 journeys                                                                                                 |
+| `pnpm test:visual`                     | 15 views unchanged; the two site images changed only in the download link, both reviewed                            |
+| Clean package and smoke                | passed, 9 checks, `sourceDirty: false`, 159 inventory components                                                    |
+| `pnpm test:packaged-ui`                | passed, 3 journeys                                                                                                  |
+| Packaged program on a new Vite project | `npm create vite` (react-ts: TypeScript 7.1.2, Vite 8.4.5): `doctor` and `explain` answered for all three resolvers |
+| Report compatibility                   | a report written by the published 0.1.0 archive opens in 0.1.1                                                      |
+| `pnpm audit`                           | passed at level high                                                                                                |
+| `pnpm check:security`                  | not run locally; see the PR's `security` job                                                                        |
+| Linux x64                              | not run locally; see the PR's CI                                                                                    |
+
+Known limitations: archives are not signed or notarized.
+
 ## 0.1.0 release candidate (22 December 2026)
 
 Checked at `426fbc5`, the release PR's main commit; only this record was added afterwards. The

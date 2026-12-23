@@ -1,6 +1,6 @@
 # MCP server for coding agents
 
-`modulelens mcp` lets a coding agent ask where an import resolves, over the [Model Context Protocol](https://modelcontextprotocol.io) on stdin and stdout. The agent's client starts it; there is no account, network port or background process. It is available in versions after 0.1.0.
+`modulelens mcp` lets a coding agent ask where an import resolves, over the [Model Context Protocol](https://modelcontextprotocol.io) on stdin and stdout. The agent's client starts it; there is no account, network port or background process. It is available since version 0.1.1.
 
 ## Set up
 
