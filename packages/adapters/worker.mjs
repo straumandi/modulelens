@@ -12,9 +12,9 @@ console.log = console.info = (...args) => process.stderr.write(args.join(' ') + 
 const LIMIT = 2 * 1024 * 1024;
 // Exact admitted versions; expand only with the real-tool matrix and CI pin.
 export const supported = Object.freeze({
-  node: ['22.21.0', '24.22.1', '26.3.0'],
-  typescript: ['5.9.3'],
-  vite: ['7.3.7', '7.3.8', '8.3.5', '8.3.6', '8.3.8'],
+  node: ['22.21.0', '22.24.0', '24.22.1', '24.24.0', '26.3.0', '26.15.1'],
+  typescript: ['5.9.3', '6.0.3', '7.1.2'],
+  vite: ['7.3.7', '7.3.8', '8.3.5', '8.3.6', '8.3.8', '8.4.5'],
 });
 export function capability(tool, version, mode = 'esm') {
   if (!supported.node.includes(process.versions.node))
@@ -56,9 +56,9 @@ const missingTool = (name) =>
     `${toolNames[name]} is not installed for this project. Install it as a project dependency to compare ${toolNames[name]} resolution, or exclude it from the comparison.`,
   );
 // Same exact gate as `capability`, so doctor never calls a version available that analysis refuses.
-const viteSupported = (version) => supported.vite.includes(version.replace(/^v/, ''));
-const viteUnsupported = (version) =>
-  `Vite ${version} is installed. This preview admits Vite ${supported.vite.join(' and ')} only; other versions need adapter verification.`;
+const verified = (name, version) => supported[name].includes(version.replace(/^v/, ''));
+const unverified = (name, version) =>
+  `${toolNames[name]} ${version} is installed. This preview admits ${toolNames[name]} ${supported[name].join(', ')} only; other versions need adapter verification.`;
 function installed(req, name) {
   const entry = req.resolve(name);
   let directory = path.dirname(entry);
@@ -201,32 +201,151 @@ async function nodeResolve(root, importer, specifier, mode) {
     return failure('node', e, version);
   }
 }
+// One interface over the two compiler APIs: TypeScript 5/6 run in this process, TypeScript 7
+// is a native compiler reached through its own `typescript/sync` client.
+async function loadTypeScript(req, root, version) {
+  return Number(version.split('.')[0]) >= 7
+    ? nativeTypeScript(req, root)
+    : classicTypeScript(req('typescript'), root);
+}
+const outsideConfig = (root, file) => fs.existsSync(file) && !within(root, fs.realpathSync(file));
+const EXTENDED_OUTSIDE = 'Extended tsconfig must be inside the selected project.';
+function classicTypeScript(ts, root) {
+  const flatten = (diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ');
+  return {
+    parse(config) {
+      const read = config
+        ? ts.readConfigFile(config, ts.sys.readFile)
+        : { config: { compilerOptions: {} } };
+      if (read.error) throw new Error(flatten(read.error));
+      const parsed = ts.parseJsonConfigFileContent(
+        read.config,
+        {
+          ...ts.sys,
+          readFile(file) {
+            if (outsideConfig(root, file)) throw new Error(EXTENDED_OUTSIDE);
+            return ts.sys.readFile(file);
+          },
+        },
+        config ? path.dirname(config) : root,
+      );
+      return {
+        options: parsed.options,
+        errors: parsed.errors.map((e) => ({ code: e.code, message: flatten(e) })),
+        fileNames: parsed.fileNames,
+        references: (parsed.projectReferences ?? []).map((r) => ts.resolveProjectReferencePath(r)),
+      };
+    },
+    resolve(specifier, importer, options, mode) {
+      const trace = [];
+      const { resolvedModule } = ts.resolveModuleName(
+        specifier,
+        importer,
+        { ...options, traceResolution: true },
+        { ...ts.sys, trace: (message) => trace.push(message) },
+        undefined,
+        undefined,
+        mode === 'cjs' ? ts.ModuleKind.CommonJS : ts.ModuleKind.ESNext,
+      );
+      return { target: resolvedModule?.resolvedFileName, trace };
+    },
+    source(file, text) {
+      const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      return { ast, syntax: ast.parseDiagnostics.length > 0 };
+    },
+    syntax: ts,
+    close() {},
+  };
+}
+async function nativeTypeScript(req, root) {
+  const load = (name) => import(pathToFileURL(req.resolve(name)).href);
+  const [{ API, flattenDiagnosticMessage }, { serverFS }, syntax] = await Promise.all([
+    load('typescript/sync'),
+    load('typescript/fs'),
+    load('typescript/ast'),
+  ]);
+  let parsing = false;
+  let refused = false;
+  const { useOS } = serverFS;
+  const api = new API({
+    cwd: root,
+    fs: {
+      directoryExists: useOS,
+      fileExists: useOS,
+      getAccessibleEntries: useOS,
+      readFile(file) {
+        if (!parsing || !outsideConfig(root, file)) return useOS;
+        refused = true;
+        return undefined;
+      },
+      realpath: useOS,
+      stat: useOS,
+      writeFile: serverFS.error,
+      removeFile: serverFS.error,
+    },
+  });
+  return {
+    parse(config) {
+      if (!config) return { options: {}, errors: [], fileNames: [], references: [] };
+      parsing = true;
+      refused = false;
+      try {
+        const parsed = api.parseConfigFile(config);
+        if (refused) throw new Error(EXTENDED_OUTSIDE);
+        return {
+          options: parsed.options,
+          errors: parsed.errors.map((e) => ({
+            code: e.code,
+            message: flattenDiagnosticMessage(e, ' '),
+          })),
+          fileNames: parsed.fileNames,
+          references: (parsed.projectReferences ?? []).map((r) =>
+            r.path.endsWith('.json') ? r.path : path.join(r.path, 'tsconfig.json'),
+          ),
+        };
+      } finally {
+        parsing = false;
+      }
+    },
+    resolve(specifier, importer, options, mode) {
+      const resolver = api.createModuleResolver({ ...options, traceResolution: true });
+      try {
+        const { resolvedModule, trace } = resolver.resolveModuleName(
+          specifier,
+          path.dirname(importer),
+          mode === 'cjs' ? 1 : 99,
+        );
+        return { target: resolvedModule?.resolvedFileName, trace: trace ?? [] };
+      } finally {
+        resolver.dispose();
+      }
+    },
+    source(file, text) {
+      const { diagnostics } = api.transpileModule(text, {
+        fileName: file,
+        reportDiagnostics: true,
+      });
+      return {
+        ast: api.createSourceFile(file, text).sourceFile,
+        // Syntax errors are TS1000-TS1999; the field is absent when there are none.
+        syntax: !!diagnostics?.some((d) => d.code >= 1000 && d.code < 2000),
+      };
+    },
+    syntax,
+    close: () => api.close(),
+  };
+}
 function parseConfig(ts, root, config) {
   if (config && !within(root, fs.realpathSync(config)))
     throw new Error('The selected tsconfig must be inside the project.');
-  const read = config
-    ? ts.readConfigFile(config, ts.sys.readFile)
-    : { config: { compilerOptions: {} } };
-  if (read.error) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, ' '));
-  const parsed = ts.parseJsonConfigFileContent(
-    read.config,
-    {
-      ...ts.sys,
-      readFile(file) {
-        if (fs.existsSync(file) && !within(root, fs.realpathSync(file)))
-          throw new Error('Extended tsconfig must be inside the selected project.');
-        return ts.sys.readFile(file);
-      },
-    },
-    config ? path.dirname(config) : root,
-  );
-  return {
-    config,
-    options: parsed.options,
-    errors: parsed.errors,
-    fileNames: parsed.fileNames,
-    references: (parsed.projectReferences ?? []).map((r) => ts.resolveProjectReferencePath(r)),
-  };
+  return { config, ...ts.parse(config) };
+}
+function findConfig(directory) {
+  for (let current = directory; ; current = path.dirname(current)) {
+    const file = path.join(current, 'tsconfig.json');
+    if (fs.existsSync(file)) return file;
+    if (current === path.dirname(current)) return null;
+  }
 }
 const REFERENCED_CONFIG_LIMIT = 64;
 // A "solution" tsconfig only lists references; its own options never apply to the importer.
@@ -261,7 +380,7 @@ function configFor(nearest, importer, parse) {
   return { ...first, unread };
 }
 async function typeScriptResolve(root, importer, specifier, req, mode) {
-  let tool;
+  let tool, ts;
   try {
     tool = installed(req, 'typescript');
   } catch {
@@ -270,11 +389,11 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
   try {
     const unsupported = capability('typescript', tool.pkg.version, mode);
     if (unsupported) return failure('typescript', unsupported, tool.pkg.version, 'unsupported');
-    const ts = req('typescript');
+    const { version } = tool.pkg;
     if (isBuiltin(specifier))
       return {
         context: 'typescript',
-        version: ts.version,
+        version,
         status: 'not_applicable',
         target: null,
         packageName: null,
@@ -288,7 +407,7 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
     if (/\.(?:css|scss|sass|less|svg|png|jpg|webp)$/.test(specifier))
       return {
         context: 'typescript',
-        version: ts.version,
+        version,
         status: 'not_applicable',
         target: null,
         packageName: null,
@@ -299,30 +418,19 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
           ),
         ],
       };
-    const nearest = ts.findConfigFile(path.dirname(importer), ts.sys.fileExists);
+    ts = await loadTypeScript(req, root, version);
+    const nearest = findConfig(path.dirname(importer));
     const project = nearest
       ? configFor(nearest, importer, (file) => parseConfig(ts, root, file))
       : { ...parseConfig(ts, root, null), via: [] };
     const { config } = project;
     const errors = project.errors.filter((e) => e.code !== 18003);
-    if (errors.length) throw new Error(ts.flattenDiagnosticMessageText(errors[0].messageText, ' '));
-    const trace = [];
-    const host = {
-      ...ts.sys,
-      trace: (message) => {
-        if (trace.length < 100) trace.push(evidence('Compiler trace', message, 'trace'));
-      },
-    };
-    const options = { ...project.options, traceResolution: true };
-    const resolved = ts.resolveModuleName(
-      specifier,
-      importer,
-      options,
-      host,
-      undefined,
-      undefined,
-      mode === 'cjs' ? ts.ModuleKind.CommonJS : ts.ModuleKind.ESNext,
-    ).resolvedModule;
+    if (errors.length) throw new Error(errors[0].message);
+    const { options } = project;
+    const resolved = ts.resolve(specifier, importer, options, mode);
+    const trace = resolved.trace
+      .slice(0, 100)
+      .map((message) => evidence('Compiler trace', message, 'trace'));
     const entries = [
       evidence('Configuration', config ? relative(root, config) : 'Compiler defaults'),
       ...(project.via.length
@@ -346,21 +454,20 @@ async function typeScriptResolve(root, importer, specifier, req, mode) {
       if (new RegExp('^' + escaped + '$').test(specifier))
         entries.push(evidence('Path mapping', `${pattern} → ${values.join(', ')}`, 'mapping'));
     }
-    if (!resolved)
+    if (!resolved.target)
       return {
         ...failure(
           'typescript',
           new Error('No module target found under the recorded compiler configuration.'),
-          ts.version,
+          version,
         ),
         evidence: [...entries, ...trace],
       };
-    return result('typescript', ts.version, resolved.resolvedFileName, root, [
-      ...entries,
-      ...trace,
-    ]);
+    return result('typescript', version, resolved.target, root, [...entries, ...trace]);
   } catch (e) {
     return failure('typescript', e, tool.pkg.version, 'failed');
+  } finally {
+    ts?.close();
   }
 }
 async function viteResolve(root, importer, specifier, req, mode) {
@@ -447,7 +554,7 @@ async function viteResolve(root, importer, specifier, req, mode) {
     if (server) await server.close();
   }
 }
-function scan(root) {
+async function scan(root) {
   const files = [];
   let inspected = 0,
     limited = false,
@@ -506,58 +613,72 @@ function scan(root) {
   const tool = installed(req, 'typescript');
   const unsupported = capability('typescript', tool.pkg.version);
   if (unsupported) throw new Error(unsupported);
-  const ts = req('typescript');
-  for (const file of files) {
-    // Discovery never follows a linked importer across the selected root.
-    checkedFile(root, relative(root, file));
-    const source = fs.readFileSync(file, 'utf8');
-    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-    if (ast.parseDiagnostics.length) notice(file, 0, 'syntax');
-    const add = (node) => {
-      const line = ast.getLineAndCharacterOfPosition((node || ast).getStart(ast)).line + 1;
-      if (node && ts.isStringLiteralLike(node)) {
-        if (imports.length >= 1000) {
-          limited = true;
-          return;
+  const compiler = await loadTypeScript(req, root, tool.pkg.version);
+  try {
+    const ts = compiler.syntax;
+    const literal = (node) =>
+      ts.isStringLiteral(node) || node.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral;
+    for (const file of files) {
+      // Discovery never follows a linked importer across the selected root.
+      checkedFile(root, relative(root, file));
+      const source = fs.readFileSync(file, 'utf8');
+      const { ast, syntax } = compiler.source(file, source);
+      if (syntax) notice(file, 0, 'syntax');
+      const add = (node) => {
+        const line = ast.getLineAndCharacterOfPosition((node || ast).getStart(ast)).line + 1;
+        if (node && literal(node)) {
+          if (imports.length >= 1000) {
+            limited = true;
+            return;
+          }
+          imports.push({
+            id: `${relative(root, file)}:${line}:${node.text}`,
+            importer: relative(root, file),
+            specifier: node.text,
+            line,
+          });
+        } else notice(file, line, 'computed');
+      };
+      const walk = (node) => {
+        if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+          if (node.moduleSpecifier) add(node.moduleSpecifier);
         }
-        imports.push({
-          id: `${relative(root, file)}:${line}:${node.text}`,
-          importer: relative(root, file),
-          specifier: node.text,
-          line,
-        });
-      } else notice(file, line, 'computed');
-    };
-    const walk = (node) => {
-      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-        if (node.moduleSpecifier) add(node.moduleSpecifier);
-      }
-      if (ts.isImportTypeNode(node))
-        add(ts.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument);
-      if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference))
-        add(node.moduleReference.expression);
-      if (
-        ts.isCallExpression(node) &&
-        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
-      )
-        add(node.arguments[0]);
-      if (
-        ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        ['require', 'import'].includes(node.expression.expression.getText(ast))
-      )
-        notice(file, ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1, 'unsupported');
-      ts.forEachChild(node, walk);
-    };
-    walk(ast);
+        if (ts.isImportTypeNode(node))
+          add(ts.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument);
+        if (
+          ts.isImportEqualsDeclaration(node) &&
+          ts.isExternalModuleReference(node.moduleReference)
+        )
+          add(node.moduleReference.expression);
+        if (
+          ts.isCallExpression(node) &&
+          (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+            (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+        )
+          add(node.arguments[0]);
+        if (
+          ts.isCallExpression(node) &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          ['require', 'import'].includes(node.expression.expression.getText(ast))
+        )
+          notice(
+            file,
+            ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1,
+            'unsupported',
+          );
+        node.forEachChild(walk);
+      };
+      walk(ast);
+    }
+  } finally {
+    compiler.close();
   }
   return { imports, limited, skipped, skippedCount };
 }
 // Locates each tool by module resolution and reads its package.json. Nothing from the
 // project is loaded, so this runs before trust.
 function capabilities(req) {
-  const tool = (name, supported, unsupported) => {
+  const tool = (name) => {
     try {
       const { pkg } = installed(req, name);
       if (
@@ -571,13 +692,13 @@ function capabilities(req) {
           detail: `The installed ${name} package has no valid version metadata. Reinstall it before analysis.`,
         };
       }
-      return supported(pkg.version)
+      return verified(name, pkg.version)
         ? { context: name, status: 'available', version: pkg.version, detail: 'Installed.' }
         : {
             context: name,
             status: 'unsupported',
             version: pkg.version,
-            detail: unsupported(pkg.version),
+            detail: unverified(name, pkg.version),
           };
     } catch {
       return { context: name, status: 'missing', version: null, detail: missingTool(name).message };
@@ -586,9 +707,9 @@ function capabilities(req) {
   return {
     nodeMinimum: NODE_MINIMUM.join('.'),
     tools: [
-      tool('typescript', () => true),
-      tool('vite', viteSupported, viteUnsupported),
-      nodeSupported()
+      tool('typescript'),
+      tool('vite'),
+      nodeSupported() && verified('node', process.version)
         ? {
             context: 'node',
             status: 'available',
@@ -599,7 +720,9 @@ function capabilities(req) {
             context: 'node',
             status: 'unsupported',
             version: process.version,
-            detail: `Node ${process.version} is older than ${NODE_MINIMUM.join('.')}. Install Node ${NODE_MINIMUM.join('.')} or later and put it first on PATH.`,
+            detail: nodeSupported()
+              ? capability('node', process.version)
+              : `Node ${process.version} is older than ${NODE_MINIMUM.join('.')}. Install Node ${NODE_MINIMUM.join('.')} or later and put it first on PATH.`,
           },
     ],
   };

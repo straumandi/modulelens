@@ -4,6 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- TypeScript **6.0.3** and **7.1.2** (the native compiler), Vite **8.4.5** and Node **22.24.0**, **24.24.0** and **26.15.1** are admitted after the real resolver corpus passed on each. Projects created today with `npm create vite` can be analysed.
+- Fixed: `doctor` called unverified TypeScript and Node versions available although analysis refused them. It now applies the same exact versions.
 - Fixed: TypeScript resolution now follows project references. With the layout `npm create vite` generates (a `tsconfig.json` that only references `tsconfig.app.json` and `tsconfig.node.json`), aliases in the referenced project were ignored and imports that `tsc -b` accepts were reported as unresolved. The evidence names the reference that was followed.
 
 ## 0.1.0 - 2026-12-22

@@ -276,7 +276,24 @@ test('doctor does not call malformed package-version metadata available', () => 
       assert.equal(tool.version, null);
       assert.match(tool.detail, /valid version metadata/);
     }
-    // Doctor applies the same exact Vite gate as analysis: a same-major patch is not admitted.
+    // Doctor applies the same exact gates as analysis: a same-major patch is not admitted.
+    for (const [version, status] of [
+      ['5.9.3', 'available'],
+      ['6.0.3', 'available'],
+      ['7.0.2', 'unsupported'],
+      ['7.1.2', 'available'],
+    ]) {
+      fs.writeFileSync(
+        path.join(dir, 'node_modules/typescript/package.json'),
+        JSON.stringify({ name: 'typescript', main: 'index.js', version }),
+      );
+      const result = cli(['doctor', dir, '--json']);
+      const typescript = valid(validateCapabilities, JSON.parse(result.stdout)).tools.find(
+        (t) => t.context === 'typescript',
+      );
+      assert.equal(typescript.status, status, version);
+      if (status === 'unsupported') assert.match(typescript.detail, /5\.9\.3, 6\.0\.3, 7\.1\.2/);
+    }
     for (const [version, status] of [
       ['7.3.7', 'available'],
       ['7.3.8', 'available'],
@@ -286,6 +303,7 @@ test('doctor does not call malformed package-version metadata available', () => 
       ['8.3.7', 'unsupported'],
       ['8.3.8', 'available'],
       ['8.4.0', 'unsupported'],
+      ['8.4.5', 'available'],
     ]) {
       fs.writeFileSync(
         path.join(dir, 'node_modules/vite/package.json'),
