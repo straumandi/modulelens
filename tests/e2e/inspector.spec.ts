@@ -352,9 +352,9 @@ test('project site explains the tool and contains a working recorded inspector',
 }) => {
   await page.goto('http://127.0.0.1:5174/modulelens/');
   await expect(page.getByRole('heading', { name: 'One import. Three realities.' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Download 0.1.0' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Download the latest release' })).toHaveAttribute(
     'href',
-    /\/releases\/tag\/v0\.1\.0$/,
+    /\/releases\/latest$/,
   );
   await expect(page.getByRole('region', { name: 'Setup commands' })).toContainText(
     'pnpm install --frozen-lockfile',

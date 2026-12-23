@@ -11,7 +11,7 @@ body:
     attributes:
       label: ModuleLens version
       description: Output of `modulelens --version`, or the commit if built from source.
-      placeholder: modulelens 0.1.0
+      placeholder: modulelens 0.1.1
     validations:
       required: true
   - type: dropdown

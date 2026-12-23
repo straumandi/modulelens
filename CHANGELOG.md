@@ -4,6 +4,10 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-23
+
+Summary: [release notes](docs/release-notes/v0.1.1.md).
+
 - Other patch releases of a tested TypeScript, Vite or Node minor version now run instead of being refused. `doctor` reports them as `unverified`, and every answer names the version that was not tested. Other minor versions and prereleases are still refused.
 - `modulelens mcp` serves tools for coding agents: `check_project` and `read_report`, and with `--trust` also `list_imports` and `explain_import`. See docs/MCP.md.
 - `--help` explains every option. When the import text is not in the importing file, `explain` says so instead of showing line 0.
