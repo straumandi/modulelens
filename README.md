@@ -79,9 +79,18 @@ Your project's installed TypeScript and Vite are used where applicable. ModuleLe
 
 ## Use with AI agents
 
-Coding agents can run ModuleLens themselves. The commands take no interactive input, `--json` prints a versioned report on stdout and diagnostics go to stderr. `modulelens schema` prints its JSON Schema.
+**As MCP tools** (in versions after 0.1.0). `modulelens mcp` lets an agent ask where an import resolves and why TypeScript, Vite and Node disagree. Register it from the project folder:
 
-[`skills/modulelens/SKILL.md`](https://github.com/straumandi/modulelens/blob/main/skills/modulelens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
+```sh
+claude mcp add modulelens -- modulelens mcp --trust      # Claude Code
+codex mcp add modulelens -- modulelens mcp --trust       # Codex
+```
+
+`--trust` lets the agent run your project's TypeScript and Vite configuration, which can execute code. Without it, the agent can only check the installed tools and read saved reports. Other clients and the exact limits are in [the MCP guide](docs/MCP.md).
+
+**As commands.** The commands take no interactive input, `--json` prints a versioned report on stdout and diagnostics go to stderr. `modulelens schema` prints its JSON Schema.
+
+**As a skill.** [`skills/modulelens/SKILL.md`](https://github.com/straumandi/modulelens/blob/main/skills/modulelens/SKILL.md) tells an agent which command to run, how to read the result and what it must not conclude. Copy the folder into your agent's skills directory (for Claude Code, `.claude/skills/`), or use the third-party [`skills`](https://github.com/vercel-labs/skills) installer, which also supports Codex, Cursor and others:
 
 ```sh
 npx skills add straumandi/modulelens

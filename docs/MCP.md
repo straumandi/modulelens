@@ -1,0 +1,44 @@
+# MCP server for coding agents
+
+`modulelens mcp` lets a coding agent ask where an import resolves, over the [Model Context Protocol](https://modelcontextprotocol.io) on stdin and stdout. The agent's client starts it; there is no account, network port or background process. It is available in versions after 0.1.0.
+
+## Set up
+
+Install the `modulelens` program and Node.js first. Then register the server, from the project folder:
+
+```sh
+claude mcp add modulelens -- modulelens mcp --trust      # Claude Code
+codex mcp add modulelens -- modulelens mcp --trust       # Codex
+```
+
+**`--trust` is your decision, not the agent's.** It lets the agent run this project's TypeScript and Vite configuration, which are programs and can do anything you can do. Use it only for a project whose code you already run. Without `--trust` the agent can only check the installed tools and read saved reports, and no tool call can change that.
+
+Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take the same command. Leave `--trust` out of files that you commit, so that everyone decides for themselves:
+
+```json
+{ "mcpServers": { "modulelens": { "command": "modulelens", "args": ["mcp"] } } }
+```
+
+The project is the folder in which the client starts the server. In a monorepo, add `--project /path/to/package` to select the package with the failing import.
+
+## Tools
+
+| Tool             | Needs `--trust` | Input                                                         | Answer                                                                                                                                     |
+| ---------------- | --------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `check_project`  | no              | none                                                          | Whether TypeScript, Vite and Node are installed and supported, and whether the server may run them                                         |
+| `read_report`    | no              | `path` of a report inside the project                         | The recorded answer of `modulelens explain --output`                                                                                       |
+| `list_imports`   | yes             | `path`, `contains`, `limit` (default 50, at most 200)         | Literal imports with file and line, the number left out, and what was not analyzed                                                         |
+| `explain_import` | yes             | `file`, `import`, `contexts` (optional), `mode` (`esm`/`cjs`) | Where TypeScript, Vite and Node resolve the import, the evidence for each, the rule that explains a disagreement and a suggested next step |
+
+Answers are structured and come with a JSON Schema. Long texts and lists are shortened, and the answer says how much was left out. Compiler traces are never included; use `modulelens explain --include-trace` for those.
+
+## What it cannot do
+
+- It never loads or runs the imported module, so a resolved import can still fail when it runs.
+- It changes no file and installs nothing. The project's own configuration can, as in any build; that is why `--trust` exists.
+- Paths and links that lead outside the project folder are refused.
+- Source text is not returned. File names, import texts, tool versions and the resolvers' messages do reach the agent and therefore its model provider. Known secret values and your home folder are replaced first; see the [threat model](engineering/THREAT_MODEL.md).
+
+At most two resolver processes run at once. Each stops after 25 seconds, when the client cancels the call, or when the client disconnects.
+
+Protocol revisions: 2026-07-28 and the earlier ones that start with `initialize`. Tests: `tests/mcp.test.mjs`.

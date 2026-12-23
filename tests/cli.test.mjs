@@ -301,3 +301,12 @@ test('doctor does not call malformed package-version metadata available', () => 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('an import text that is not in the file is named instead of pointing at line 0', () => {
+  const result = cli(
+    explain('--contexts', 'node').map((a) => (a === '@/lib/money' ? './absent' : a)),
+  );
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /src\/server\.ts \(this import is not in the file\)/);
+  assert.doesNotMatch(result.stdout, /:0/);
+});
