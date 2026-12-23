@@ -1199,6 +1199,12 @@ function ResolverCard({
   selected: boolean;
   onSelect: () => void;
 }) {
+  // The evidence can also hold a note about the Node runtime of another resolver.
+  const untested = o.evidence.some(
+    (e) =>
+      e.label === 'Unverified version' &&
+      e.value.includes(` ${o.version.replace(/^v/, '')} was not tested`),
+  );
   return (
     <button
       className="resolver-card"
@@ -1210,7 +1216,10 @@ function ResolverCard({
         <ContextIcon context={o.context} />
         {names[o.context]}
       </span>
-      <span className="context-version">{o.version}</span>
+      <span className="context-version">
+        {o.version}
+        {untested && ' · not tested'}
+      </span>
       <span className={cn('status', o.status)}>
         <StatusIcon status={o.status} />
         {statuses[o.status]}

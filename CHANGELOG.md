@@ -4,6 +4,7 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- Other patch releases of a tested TypeScript, Vite or Node minor version now run instead of being refused. `doctor` reports them as `unverified`, and every answer names the version that was not tested. Other minor versions and prereleases are still refused.
 - `modulelens mcp` serves tools for coding agents: `check_project` and `read_report`, and with `--trust` also `list_imports` and `explain_import`. See docs/MCP.md.
 - `--help` explains every option. When the import text is not in the importing file, `explain` says so instead of showing line 0.
 - TypeScript **6.0.3** and **7.1.2** (the native compiler), Vite **8.4.5** and Node **22.24.0**, **24.24.0** and **26.15.1** are admitted after the real resolver corpus passed on each. Projects created today with `npm create vite` can be analysed.

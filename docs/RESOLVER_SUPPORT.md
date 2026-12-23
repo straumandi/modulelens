@@ -4,17 +4,24 @@ Adapters use the installed native tools, relative to the selected importer. They
 never evaluate the target module. Trusted TypeScript/Vite packages and executable
 Vite configuration/plugins can execute code; this is not a sandbox.
 
-| Context    | Exact admitted versions                             | Mode / native boundary                                                                                                                                    |
+| Context    | Tested versions                                     | Mode / native boundary                                                                                                                                    |
 | ---------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TypeScript | 5.9.3, 6.0.3, 7.1.2                                 | import/require compiler resolution, nearest in-root tsconfig, or the project it references that includes the importer; extended configs must stay in root |
 | Vite       | 7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8, 8.4.5            | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable                                                    |
 | Node       | 22.21.0, 22.24.0, 24.22.1, 24.24.0, 26.3.0, 26.15.1 | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve`                                      |
 
-All adapters also require one of the admitted Node runtimes. Missing or unverified
-tool versions yield unsupported evidence before loading their implementation.
-Discovery requires supported TypeScript. These exact patch gates are deliberate;
-new versions require running the corpus and updating the gate, documentation and
-CI runtime pin together. The source/frontend toolchain's Node minimum is not a
+## Which versions run
+
+- **Tested versions** run without a note.
+- **Other patch releases of a tested minor version**, for example Vite 8.4.6, run too. `doctor`
+  shows them as `unverified`, and every answer has an `Unverified version` entry. Patch releases
+  rarely change resolution, but this says only that the tool ran, not that it was tested.
+- **Everything else** (other minor versions, prereleases, missing tools) yields unsupported
+  evidence before its implementation is loaded.
+
+All adapters also require a Node runtime that passes the same gate, and discovery requires
+such a TypeScript. To add a tested version, run the corpus and update the gate, documentation
+and CI runtime pin together. The source/frontend toolchain's Node minimum is not a
 claim that every such runtime is a verified resolver runtime.
 
 The native corpus ran on **macOS arm64** with all three Node versions, installed
@@ -60,7 +67,13 @@ matrix on 7.3.8 in every `pnpm check`, including Linux x64 CI.
 
 Prefer 7.3.8 or 8.3.8. The older versions stay admitted because existing projects still
 use them; admission is about verified resolver behavior, not a security recommendation.
-Unverified versions, including 7.4.x, 8.3.7 and 8.4.0-8.4.4, stay rejected.
+Other patches of 7.3, 8.3 and 8.4 run with a note; other minor versions, such as 7.4.x, stay
+rejected.
+
+Before other patch releases were allowed to run (23 December 2026), the resolver matrix ran once
+on macOS arm64 with some of them: TypeScript 5.9.2 and 6.0.2, Vite 7.3.6, 8.3.7 and 8.4.4, and
+Node 24.22.0 and 26.3.1. All 11 tests passed in each of the five runs. These versions still get
+the note, because no repeated check covers them.
 
 ## TypeScript 6 and 7, Vite 8.4 and current Node
 

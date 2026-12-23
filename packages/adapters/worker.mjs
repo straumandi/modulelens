@@ -10,17 +10,27 @@ import { spawn } from 'node:child_process';
 const stdout = process.stdout.write.bind(process.stdout);
 console.log = console.info = (...args) => process.stderr.write(args.join(' ') + '\n');
 const LIMIT = 2 * 1024 * 1024;
-// Exact admitted versions; expand only with the real-tool matrix and CI pin.
+// Versions that passed the real-tool matrix; expand only with that matrix and the CI pin.
 export const supported = Object.freeze({
   node: ['22.21.0', '22.24.0', '24.22.1', '24.24.0', '26.3.0', '26.15.1'],
   typescript: ['5.9.3', '6.0.3', '7.1.2'],
   vite: ['7.3.7', '7.3.8', '8.3.5', '8.3.6', '8.3.8', '8.4.5'],
 });
+/** `unverified`: another patch of a tested minor version. It runs, and every answer says so. */
+export function admission(tool, version) {
+  const number = version.replace(/^v/, '');
+  const tested = supported[tool] || [];
+  if (tested.includes(number)) return 'verified';
+  // Prereleases do not match.
+  const minor = /^(\d+\.\d+\.)\d+$/.exec(number)?.[1];
+  return minor && tested.some((v) => v.startsWith(minor)) ? 'unverified' : null;
+}
+const PATCHES = 'Other patch releases of these minor versions run with a note.';
 export function capability(tool, version, mode = 'esm') {
-  if (!supported.node.includes(process.versions.node))
-    return `Resolver runtime Node ${process.versions.node} is unverified. Use Node ${supported.node.join(', ')}.`;
-  if (!supported[tool]?.includes(version.replace(/^v/, '')))
-    return `Unsupported ${tool} ${version}. Verified versions: ${supported[tool]?.join(', ') || 'none'}.`;
+  if (!admission('node', process.version))
+    return `Resolver runtime Node ${process.versions.node} is not supported. Tested versions: ${supported.node.join(', ')}. ${PATCHES}`;
+  if (!admission(tool, version))
+    return `Unsupported ${tool} ${version}. Tested versions: ${supported[tool]?.join(', ') || 'none'}. ${PATCHES}`;
   if (tool === 'vite' && mode !== 'esm')
     return 'Vite client development resolution supports ESM mode only; CJS/build/SSR execution is outside this adapter.';
   return null;
@@ -50,15 +60,13 @@ const nodeSupported = () => {
     if (current[i] !== NODE_MINIMUM[i]) return current[i] > NODE_MINIMUM[i];
   return true;
 };
-const toolNames = { typescript: 'TypeScript', vite: 'Vite' };
+const toolNames = { typescript: 'TypeScript', vite: 'Vite', node: 'Node' };
 const missingTool = (name) =>
   new Error(
     `${toolNames[name]} is not installed for this project. Install it as a project dependency to compare ${toolNames[name]} resolution, or exclude it from the comparison.`,
   );
-// Same exact gate as `capability`, so doctor never calls a version available that analysis refuses.
-const verified = (name, version) => supported[name].includes(version.replace(/^v/, ''));
-const unverified = (name, version) =>
-  `${toolNames[name]} ${version} is installed. This preview admits ${toolNames[name]} ${supported[name].join(', ')} only; other versions need adapter verification.`;
+const untested = (name, version) =>
+  `${toolNames[name]} ${version.replace(/^v/, '')} was not tested with ModuleLens. Tested versions: ${supported[name].join(', ')}.`;
 function installed(req, name) {
   const entry = req.resolve(name);
   let directory = path.dirname(entry);
@@ -72,6 +80,20 @@ function installed(req, name) {
   throw new Error(`Cannot identify installed ${name}.`);
 }
 const evidence = (label, value, kind = 'observation') => ({ label, value: String(value), kind });
+/** Adds a note for each untested tool that took part in this answer. */
+function withVersionNotes(observation) {
+  if (observation.status === 'unsupported') return observation;
+  const used = { [observation.context]: observation.version, node: process.version };
+  const notes = Object.entries(used)
+    .filter(([name, version]) => admission(name, version) === 'unverified')
+    .map(([name, version]) => evidence('Unverified version', untested(name, version)));
+  // The first entry of a failure is its error message.
+  const all =
+    observation.status === 'failed'
+      ? [...observation.evidence, ...notes]
+      : [...notes, ...observation.evidence];
+  return { ...observation, evidence: all };
+}
 function packageIdentity(root, target) {
   if (!target || !path.isAbsolute(target)) return null;
   let directory = path.dirname(target);
@@ -678,6 +700,19 @@ async function scan(root) {
 // Locates each tool by module resolution and reads its package.json. Nothing from the
 // project is loaded, so this runs before trust.
 function capabilities(req) {
+  // Same gate as `capability`, so doctor never calls a version available that analysis refuses.
+  const described = (name, version, detail) => {
+    const admitted = admission(name, version);
+    if (admitted === 'verified') return { context: name, status: 'available', version, detail };
+    return admitted
+      ? { context: name, status: 'unverified', version, detail: untested(name, version) }
+      : {
+          context: name,
+          status: 'unsupported',
+          version,
+          detail: `${untested(name, version)} ${PATCHES}`,
+        };
+  };
   const tool = (name) => {
     try {
       const { pkg } = installed(req, name);
@@ -692,14 +727,7 @@ function capabilities(req) {
           detail: `The installed ${name} package has no valid version metadata. Reinstall it before analysis.`,
         };
       }
-      return verified(name, pkg.version)
-        ? { context: name, status: 'available', version: pkg.version, detail: 'Installed.' }
-        : {
-            context: name,
-            status: 'unsupported',
-            version: pkg.version,
-            detail: unverified(name, pkg.version),
-          };
+      return described(name, pkg.version, 'Installed.');
     } catch {
       return { context: name, status: 'missing', version: null, detail: missingTool(name).message };
     }
@@ -709,20 +737,13 @@ function capabilities(req) {
     tools: [
       tool('typescript'),
       tool('vite'),
-      nodeSupported() && verified('node', process.version)
-        ? {
-            context: 'node',
-            status: 'available',
-            version: process.version,
-            detail: 'Runs the selected Node on PATH.',
-          }
+      nodeSupported()
+        ? described('node', process.version, 'Runs the selected Node on PATH.')
         : {
             context: 'node',
             status: 'unsupported',
             version: process.version,
-            detail: nodeSupported()
-              ? capability('node', process.version)
-              : `Node ${process.version} is older than ${NODE_MINIMUM.join('.')}. Install Node ${NODE_MINIMUM.join('.')} or later and put it first on PATH.`,
+            detail: `Node ${process.version} is older than ${NODE_MINIMUM.join('.')}. Install Node ${NODE_MINIMUM.join('.')} or later and put it first on PATH.`,
           },
     ],
   };
@@ -765,7 +786,7 @@ export async function handle(request) {
     source: source
       .slice(Math.max(0, line - 3), line + 4)
       .map((text, i) => ({ line: Math.max(1, line - 2) + i, text })),
-    observations,
+    observations: observations.map(withVersionNotes),
   };
 }
 

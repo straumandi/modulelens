@@ -783,6 +783,48 @@ test('saved evidence never inherits a previous live observation time or revision
   }
 });
 
+test('a saved report marks only the resolvers whose version was not tested', async ({ page }) => {
+  const examples = parseRecordedExamples(
+    JSON.parse(await fs.readFile('packages/contracts/demo.json', 'utf8')),
+  );
+  const report = structuredClone(examples.reports.find((r) => r.observations.length === 3));
+  if (!report) throw new Error('The recorded examples must contain a report with every resolver.');
+  const note = (value: string) => ({
+    kind: 'observation' as const,
+    label: 'Unverified version',
+    value: `${value} was not tested with ModuleLens.`,
+  });
+  for (const o of report.observations) {
+    if (o.context === 'vite') {
+      o.version = '8.4.99';
+      o.evidence.unshift(note('Vite 8.4.99'));
+    }
+    if (o.context === 'node') o.version = 'v24.24.99';
+    // The runtime is noted in every answer. It must not mark the TypeScript version.
+    o.evidence.unshift(note('Node.js 24.24.99'));
+  }
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'untested.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(report)),
+  });
+  await expect(page.getByText('8.4.99 · not tested', { exact: true })).toBeVisible();
+  await expect(page.getByText('v24.24.99 · not tested', { exact: true })).toBeVisible();
+  await expect(page.getByText(/ · not tested$/)).toHaveCount(2);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(page.getByText('8.4.99 · not tested', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: preview('untested-version.png'), fullPage: true });
+});
+
 test('live discovery exposes skipped forms and scan limits without invented imports', async ({
   page,
 }) => {

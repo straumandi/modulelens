@@ -276,8 +276,9 @@ test('doctor does not call malformed package-version metadata available', () => 
       assert.equal(tool.version, null);
       assert.match(tool.detail, /valid version metadata/);
     }
-    // Doctor applies the same exact gates as analysis: a same-major patch is not admitted.
+    // Doctor applies the same gate as analysis: another patch of a tested minor runs with a note.
     for (const [version, status] of [
+      ['5.9.2', 'unverified'],
       ['5.9.3', 'available'],
       ['6.0.3', 'available'],
       ['7.0.2', 'unsupported'],
@@ -292,7 +293,9 @@ test('doctor does not call malformed package-version metadata available', () => 
         (t) => t.context === 'typescript',
       );
       assert.equal(typescript.status, status, version);
-      if (status === 'unsupported') assert.match(typescript.detail, /5\.9\.3, 6\.0\.3, 7\.1\.2/);
+      if (status !== 'available') assert.match(typescript.detail, /5\.9\.3, 6\.0\.3, 7\.1\.2/);
+      if (status === 'unverified')
+        assert.match(cli(['doctor', dir]).stdout, /typescript +5\.9\.2 +unverified[^]*not tested/);
     }
     for (const [version, status] of [
       ['7.3.7', 'available'],
@@ -300,9 +303,10 @@ test('doctor does not call malformed package-version metadata available', () => 
       ['8.3.5', 'available'],
       ['7.4.0', 'unsupported'],
       ['8.3.6', 'available'],
-      ['8.3.7', 'unsupported'],
+      ['8.3.7', 'unverified'],
       ['8.3.8', 'available'],
-      ['8.4.0', 'unsupported'],
+      ['8.4.0', 'unverified'],
+      ['8.5.0', 'unsupported'],
       ['8.4.5', 'available'],
     ]) {
       fs.writeFileSync(
