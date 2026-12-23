@@ -385,7 +385,7 @@
 }
 .product-section {
   background: var(--bg);
-  padding: 65px max(24px, calc((100vw - 1500px)/2));
+  padding: 65px max(24px, calc((100vw - 1500px) / 2));
   margin-top: 70px;
   border-block: 1px solid var(--border);
 }
