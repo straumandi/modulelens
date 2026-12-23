@@ -26,7 +26,7 @@ Different targets are not automatically defects: declarations and runtime JavaSc
 
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI, the resolver adapter and a demo project. You need only a [verified Node runtime](docs/RESOLVER_SUPPORT.md) (22.21.0, 24.22.1 or 26.3.0) on `PATH`, which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
+Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI, the resolver adapter and a demo project. You need only a [verified Node runtime](docs/RESOLVER_SUPPORT.md) (for v0.1.0 exactly 22.21.0, 24.22.1 or 26.3.0) on `PATH`, which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
 
 Download, verify and extract:
 
@@ -148,7 +148,7 @@ cargo run -- report money.json          # or --json
 
 ## What works today
 
-- **Actual resolver APIs:** TypeScript compiler resolution, Vite 7.3.7, 7.3.8, 8.3.5, 8.3.6 and 8.3.8 client environment, and native Node ESM/CommonJS resolution from the selected importer.
+- **Actual resolver APIs:** TypeScript 5.9.3, 6.0.3 and 7.1.2 compiler resolution, Vite 7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8 and 8.4.5 client environment, and native Node ESM/CommonJS resolution from the selected importer.
 - **Evidence-based explanations:** alias/runtime gaps, unresolved relevant contexts, expected declaration/runtime pairing, and partial analysis.
 - **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, reviewed JSON export, and offline reopening of saved reports.
 - **Two coordinated themes:** dark violet and light cobalt, an original split-prism identity, and layouts designed for phones, tablets, and desktops.

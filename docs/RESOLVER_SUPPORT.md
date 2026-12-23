@@ -4,11 +4,11 @@ Adapters use the installed native tools, relative to the selected importer. They
 never evaluate the target module. Trusted TypeScript/Vite packages and executable
 Vite configuration/plugins can execute code; this is not a sandbox.
 
-| Context    | Exact admitted versions           | Mode / native boundary                                                                                                                                    |
-| ---------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript | 5.9.3                             | import/require compiler resolution, nearest in-root tsconfig, or the project it references that includes the importer; extended configs must stay in root |
-| Vite       | 7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8 | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable                                                    |
-| Node       | 22.21.0, 24.22.1, 26.3.0          | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve`                                      |
+| Context    | Exact admitted versions                             | Mode / native boundary                                                                                                                                    |
+| ---------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | 5.9.3, 6.0.3, 7.1.2                                 | import/require compiler resolution, nearest in-root tsconfig, or the project it references that includes the importer; extended configs must stay in root |
+| Vite       | 7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8, 8.4.5            | client development ESM `client.pluginContainer.resolveId`; CJS/build/SSR/test-runner modes unavailable                                                    |
+| Node       | 22.21.0, 22.24.0, 24.22.1, 24.24.0, 26.3.0, 26.15.1 | ESM `import.meta.resolve(specifier, importerURL)` with parent-resolution flag; CJS `createRequire(importer).resolve`                                      |
 
 All adapters also require one of the admitted Node runtimes. Missing or unverified
 tool versions yield unsupported evidence before loading their implementation.
@@ -60,7 +60,22 @@ matrix on 7.3.8 in every `pnpm check`, including Linux x64 CI.
 
 Prefer 7.3.8 or 8.3.8. The older versions stay admitted because existing projects still
 use them; admission is about verified resolver behavior, not a security recommendation.
-Unverified versions, including 7.4.x, 8.3.7 and 8.4.x, stay rejected.
+Unverified versions, including 7.4.x, 8.3.7 and 8.4.0-8.4.4, stay rejected.
+
+## TypeScript 6 and 7, Vite 8.4 and current Node
+
+Admitted on 23 December 2026. The corpus runs three times in every `pnpm check`:
+TypeScript 5.9.3 with Vite 8.3.8, 6.0.3 with Vite 7.3.8, and 7.1.2 with Vite 8.4.5. Each run
+asserts the versions that answered. All 39 tests passed on macOS arm64 with Node 22.21.0,
+22.24.0, 24.22.1, 24.24.0, 26.3.0 and 26.15.1. Linux x64 evidence is CI on Node 24.22.1.
+
+TypeScript 5 and 6 expose the JavaScript compiler API. TypeScript 7 is a native compiler, so
+the adapter uses the project's own `typescript/sync` client: `parseConfigFile`,
+`createModuleResolver().resolveModuleName` and `createSourceFile`. It starts the project's
+compiler binary as a child in the worker's process group, so the same timeout and
+cancellation apply. The client may not write files, external content mappers stay off, and
+configuration outside the selected root is refused as before. TypeScript 7.0 only
+has an `unstable` form of this API and stays unsupported.
 
 ## Corpus and oracles
 
