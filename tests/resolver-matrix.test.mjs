@@ -8,17 +8,16 @@ import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { handle, capability } from '../packages/adapters/worker.mjs';
 const workspace = fileURLToPath(new URL('..', import.meta.url));
-const demo = path.join(workspace, 'fixtures/demo');
 const tools = {
-  typescript: path.join(demo, 'node_modules/typescript'),
+  typescript: path.join(
+    workspace,
+    process.env.MODULELENS_MATRIX_TYPESCRIPT ?? 'fixtures/demo/node_modules/typescript',
+  ),
   vite: path.join(
     workspace,
     process.env.MODULELENS_MATRIX_VITE ?? 'fixtures/demo/node_modules/vite',
   ),
 };
-const viteVersion = JSON.parse(
-  fs.readFileSync(path.join(tools.vite, 'package.json'), 'utf8'),
-).version;
 function fixture() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens matrix ü ')));
   const put = (name, content) => {
@@ -43,11 +42,15 @@ function fixture() {
   return { root, put, ask, close: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 test('exact capability matrix rejects unverified tools/modes before executing them', async () => {
-  assert.match(capability('typescript', '6.0.0'), /Unsupported typescript/);
+  assert.match(capability('typescript', '6.0.2'), /Unsupported typescript/);
   assert.match(capability('vite', '7.3.6'), /Unsupported vite/);
   assert.match(capability('vite', '7.4.0'), /Unsupported vite/);
   assert.match(capability('vite', '8.3.7'), /Unsupported vite/);
   assert.match(capability('vite', '8.4.0'), /Unsupported vite/);
+  assert.equal(capability('vite', '8.4.5'), null);
+  assert.match(capability('typescript', '7.0.2'), /Unsupported typescript/);
+  for (const version of ['5.9.3', '6.0.3', '7.1.2'])
+    assert.equal(capability('typescript', version), null);
   assert.equal(capability('vite', '8.3.8'), null);
   assert.equal(capability('vite', '8.3.6'), null);
   assert.equal(capability('vite', '8.3.5'), null);
@@ -175,9 +178,10 @@ test('Vite virtual/external IDs and plugin/config failures preserve actual capab
     const virtual = (await f.ask('virtual:demo', ['vite'])).observations[0];
     assert.equal(virtual.status, 'resolved');
     assert.equal(virtual.target, 'virtual:virtual:demo');
-    // Proves which installed Vite answered, so the Vite 7 run cannot silently test Vite 8.
-    assert.equal(virtual.version, viteVersion);
-    if (process.env.MODULELENS_MATRIX_VITE) assert.equal(viteVersion, '7.3.8');
+    // Proves which installed tools answered, so one matrix run cannot silently repeat another.
+    const typescript = (await f.ask('conditional', ['typescript'])).observations[0];
+    const expected = process.env.MODULELENS_MATRIX_VERSIONS ?? '5.9.3 8.3.8';
+    assert.equal(`${typescript.version} ${virtual.version}`, expected);
     assert.ok(virtual.evidence.some((e) => e.value.includes('Virtual ID')));
     const external = (await f.ask('external:demo', ['vite'])).observations[0];
     assert.equal(external.target, 'https://example.invalid/demo.mjs');
@@ -218,6 +222,13 @@ test('scan covers supported literal forms, reports computed/skipped imports and 
     );
     assert.equal(scan.skippedCount, 2);
     assert.deepEqual(scan.skipped.map((s) => s.reason).sort(), ['computed', 'unsupported']);
+    f.put('src/broken.ts', "import 'before-error';\nconst a = ;\n");
+    const broken = await handle({ root: f.root, operation: 'scan' });
+    assert.ok(broken.imports.some((i) => i.specifier === 'before-error' && i.line === 1));
+    assert.deepEqual(
+      broken.skipped.filter((s) => s.reason === 'syntax').map((s) => s.importer),
+      ['src/broken.ts'],
+    );
     f.put('src/many.ts', Array.from({ length: 1001 }, (_, n) => `import 'item-${n}';`).join('\n'));
     const capped = await handle({ root: f.root, operation: 'scan' });
     assert.equal(capped.imports.length, 1000);
