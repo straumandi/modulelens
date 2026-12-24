@@ -1,6 +1,6 @@
 # ModuleLens implementation plan
 
-Status: version 0.1.3 is implemented. This document retains the broader target architecture; see [STATUS.md](STATUS.md) for implemented capabilities and remaining work.
+Status: version 0.2.0 is implemented. This document retains the broader target architecture; see [STATUS.md](STATUS.md) for implemented capabilities and remaining work.
 
 ## 1. Product contract
 
