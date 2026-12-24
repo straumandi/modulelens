@@ -85,7 +85,7 @@ Name availability (checked 23 October 2026): `modulelens` on npm and crates.io a
 
 ## Release procedure (owner)
 
-1. Choose the version. Update `version` in `package.json` and `crates/modulelens/Cargo.toml` (they must match; packaging fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
+1. Choose the version. Update `version` in `package.json`, `crates/modulelens/Cargo.toml` and `.claude-plugin/plugin.json` (they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
 2. Merge that change through the normal PR gate.
 3. Tag the merge commit `v<version>` and push the tag.
 4. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.

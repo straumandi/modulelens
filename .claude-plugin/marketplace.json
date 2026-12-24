@@ -1,0 +1,14 @@
+{
+  "name": "modulelens",
+  "description": "Explains why an import works in TypeScript or Vite but fails in Node, or the other way round. Adds tools that check the project, and a skill for reading the result. Needs the modulelens program.",
+  "owner": {
+    "name": "Andreas Armanious",
+    "url": "https://github.com/straumandi"
+  },
+  "plugins": [
+    {
+      "name": "modulelens",
+      "source": "./"
+    }
+  ]
+}

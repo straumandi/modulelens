@@ -4,6 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- New: a Claude Code plugin sets up the MCP server and the skill together. The program itself must be installed first. See [the MCP guide](docs/MCP.md#claude-code-plugin).
+
 ## 0.2.0 - 2026-12-24
 
 Summary: [release notes](docs/release-notes/v0.2.0.md).
