@@ -342,6 +342,8 @@ pub struct Report {
 
 /// Label of the worker's note about a tool version that was not tested with ModuleLens.
 pub const UNVERIFIED_LABEL: &str = "Unverified version";
+/// Label of the worker's note about a project reference that TypeScript's answer leaves out.
+pub const UNREAD_REFERENCE_LABEL: &str = "Unchecked project reference";
 
 pub fn explain(resolution: Resolution) -> Report {
     let obs = &resolution.observations;

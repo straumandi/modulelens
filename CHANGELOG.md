@@ -4,6 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- The MCP tool `explain_import` gives a shorter answer: evidence only for resolvers that found no target or gave no answer, the path mapping of a broken alias, and notes that limit the answer. The new option `detail` shows everything as before. `read_report`, the command line and saved reports are unchanged.
+
 ## 0.1.3 - 2026-12-24
 
 Summary: [release notes](docs/release-notes/v0.1.3.md).

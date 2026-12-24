@@ -4,7 +4,9 @@
 //! Without `--trust` only the tools that run no project code exist; no tool call can grant it.
 use crate::{
     api::{Capabilities, ImportList, ToolStatus},
-    model::{self, Context, EvidenceKind, Mode, Report, ResolverStatus, RuleId, Severity},
+    model::{
+        self, Context, Evidence, EvidenceKind, Mode, Report, ResolverStatus, RuleId, Severity,
+    },
     privacy::{Redactor, terminal_safe},
     report_file, worker,
 };
@@ -125,6 +127,10 @@ struct ExplainImport {
     #[serde(default)]
     #[schemars(with = "Mode")]
     mode: Option<Mode>,
+    /// `true` adds the evidence of resolvers that found the file. Default: false.
+    #[serde(default)]
+    #[schemars(with = "bool")]
+    detail: Option<bool>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -202,8 +208,26 @@ struct Explanation {
     /// Always true: nothing was loaded or executed to check that the module works.
     resolution_only: bool,
 }
-impl From<Report> for Explanation {
-    fn from(report: Report) -> Self {
+/// Whether a short answer needs this evidence. A resolver without a target has to say why, the
+/// mapping is what explains an alias, and a note that limits an answer is never dropped.
+fn needed(evidence: &Evidence, status: ResolverStatus, rule: RuleId) -> bool {
+    status != ResolverStatus::Resolved
+        || (rule == RuleId::AliasRuntimeGap && evidence.kind == EvidenceKind::Mapping)
+        || [model::UNVERIFIED_LABEL, model::UNREAD_REFERENCE_LABEL]
+            .contains(&evidence.label.as_str())
+}
+/// Drops the stack frames inside Node itself, which say nothing about the project.
+fn without_node_frames(text: &str) -> String {
+    let internal = |line: &&str| {
+        let line = line.trim_start();
+        line.starts_with("at ") && line.contains("node:internal/")
+    };
+    let kept: Vec<_> = text.lines().filter(|line| !internal(line)).collect();
+    kept.join("\n")
+}
+impl Explanation {
+    fn new(report: Report, detail: bool) -> Self {
+        let rule = report.finding.rule_id;
         let resolvers = report
             .observations
             .into_iter()
@@ -213,10 +237,15 @@ impl From<Report> for Explanation {
                     .evidence
                     .iter()
                     .filter(|e| e.kind != EvidenceKind::Trace)
+                    .filter(|e| detail || needed(e, o.status, rule))
                     .take(EVIDENCE_MAX)
                     .map(|e| Fact {
                         label: clip(&e.label),
-                        value: clip(&e.value),
+                        value: if detail {
+                            clip(&e.value)
+                        } else {
+                            clip(&without_node_frames(&e.value))
+                        },
                     })
                     .collect();
                 Resolver {
@@ -234,7 +263,7 @@ impl From<Report> for Explanation {
             file: terminal_safe(&report.importer),
             import: terminal_safe(&report.specifier),
             line: (report.line > 0).then_some(report.line),
-            rule: report.finding.rule_id,
+            rule,
             severity: report.finding.severity,
             title: clip(&report.finding.title),
             description: clip(&report.finding.description),
@@ -407,7 +436,7 @@ impl Server {
         tokio::task::spawn_blocking(move || report_file::read(&confine(&root, &p.path)?))
             .await
             .unwrap_or_else(|_| Err(anyhow::anyhow!("The report could not be read.")))
-            .map(|report| Json(report.into()))
+            .map(|report| Json(Explanation::new(report, true)))
             .map_err(|e| self.refuse(e))
     }
 }
@@ -441,7 +470,7 @@ impl Server {
     #[tool(
         name = "explain_import",
         title = "Explain where an import resolves",
-        description = "Ask the project's own TypeScript, Vite and Node where one import resolves and explain a disagreement, for example an alias that works in the editor but fails in Node with ERR_MODULE_NOT_FOUND. Runs the project's TypeScript and Vite configuration. Does not load or run the imported module.",
+        description = "Ask the project's own TypeScript, Vite and Node where one import resolves and explain a disagreement, for example an alias that works in the editor but fails in Node with ERR_MODULE_NOT_FOUND. Shows evidence only for resolvers that found no target; pass `detail` for all of it. Runs the project's TypeScript and Vite configuration. Does not load or run the imported module.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -467,7 +496,10 @@ impl Server {
                     &context.ct,
                 )
                 .await?;
-            Ok(Json(model::explain(resolution).into()))
+            Ok(Json(Explanation::new(
+                model::explain(resolution),
+                p.detail.unwrap_or(false),
+            )))
         };
         explain.await.map_err(|e| self.refuse(e))
     }
@@ -510,7 +542,7 @@ mod tests {
     use super::*;
     use crate::{
         api::ImportItem,
-        model::{Evidence, Observation, Resolution},
+        model::{Observation, Resolution},
     };
 
     #[test]
@@ -565,7 +597,7 @@ mod tests {
             format!("\u{202e}{}", "x".repeat(5000)),
         ));
         all.extend((0..20).map(|i| evidence(EvidenceKind::Observation, i.to_string())));
-        let answer = Explanation::from(model::explain(Resolution {
+        let report = model::explain(Resolution {
             project_name: "p".into(),
             importer: "a.ts".into(),
             specifier: "kit".into(),
@@ -582,12 +614,73 @@ mod tests {
                 package_name: None,
                 evidence: all,
             }],
-        }));
+        });
+        let answer = Explanation::new(report, true);
         assert_eq!(answer.line, None);
         assert_eq!(answer.resolvers[0].evidence.len(), EVIDENCE_MAX);
         assert_eq!(answer.resolvers[0].evidence_omitted, 22 - EVIDENCE_MAX);
         assert!(answer.resolvers[0].evidence[0].value.len() < 1100);
         let text = serde_json::to_string(&answer).unwrap();
         assert!(!text.contains("private") && !text.contains('\u{202e}'));
+    }
+
+    #[test]
+    fn a_short_answer_keeps_what_explains_or_limits_it() {
+        let evidence = |label: &str, kind| Evidence {
+            label: label.into(),
+            value: "Error: no\n    at a (node:internal/x:1:2)\n    at vite.config.mjs:3:7".into(),
+            kind,
+        };
+        let observation = |context, status| Observation {
+            context,
+            version: "1".into(),
+            status,
+            target: (status == ResolverStatus::Resolved).then(|| "src/a.ts".into()),
+            package_name: None,
+            evidence: vec![
+                evidence("Configuration", EvidenceKind::Observation),
+                evidence("Path mapping", EvidenceKind::Mapping),
+                evidence(model::UNVERIFIED_LABEL, EvidenceKind::Observation),
+                evidence(model::UNREAD_REFERENCE_LABEL, EvidenceKind::Observation),
+            ],
+        };
+        let labels = |node, detail| {
+            let report = model::explain(Resolution {
+                project_name: "p".into(),
+                importer: "a.ts".into(),
+                specifier: "@/a".into(),
+                line: 1,
+                source: vec![],
+                observations: vec![
+                    observation(Context::Typescript, ResolverStatus::Resolved),
+                    observation(Context::Node, node),
+                ],
+            });
+            let answer = Explanation::new(report, detail);
+            answer
+                .resolvers
+                .into_iter()
+                .map(|r| {
+                    assert_eq!(r.evidence.len() + r.evidence_omitted, 4);
+                    let internal = r.evidence.iter().any(|e| e.value.contains("node:internal"));
+                    assert_eq!(internal, detail);
+                    assert!(
+                        r.evidence
+                            .iter()
+                            .all(|e| e.value.contains("config.mjs:3:7"))
+                    );
+                    r.evidence.into_iter().map(|e| e.label).collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        let notes = [model::UNVERIFIED_LABEL, model::UNREAD_REFERENCE_LABEL];
+        let alias = labels(ResolverStatus::Unresolved, false);
+        assert_eq!(alias[0], ["Path mapping", notes[0], notes[1]]);
+        assert_eq!(alias[1].len(), 4, "the resolver without a target says why");
+        assert_eq!(labels(ResolverStatus::Failed, false)[1].len(), 4);
+        // Without a problem the mapping explains nothing.
+        assert_eq!(labels(ResolverStatus::Resolved, false), [notes, notes]);
+        let full = labels(ResolverStatus::Unresolved, true);
+        assert!(full.iter().all(|r| r.len() == 4));
     }
 }
