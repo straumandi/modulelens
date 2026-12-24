@@ -61,7 +61,7 @@ test('a missing extension is explained with the words of the finding', () => {
   });
   expect(reason(other)).toBe("Node can't find this import");
   expect(answer(other).why).toBe('At least one other tool found it.');
-  // Reports from before 0.1.4 name the missing file in other words.
+  // Reports from before 0.2.0 name the missing file in other words.
   const early = change(r, (x) => {
     node(x).evidence.find((e) => e.label === 'File existence')!.value = 'Missing: src/lib/amount';
   });
