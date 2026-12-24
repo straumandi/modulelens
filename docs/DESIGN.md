@@ -8,11 +8,13 @@ An original split-prism M joins a cobalt compiler facet to a violet runtime face
 
 ## First investigation
 
-Choose a literal import, compare only the relevant contexts, then inspect the evidence. The workspace names these three stages explicitly. Resolver cards keep the tool, version, status and target together; the selected card has a visible outline and an accessible pressed state. Status uses text and icons as well as color. The main explanation leads with a short finding, then its evidence and a separate next-step disclosure.
+The first line says in one sentence how many imports have a problem and for which tool. In a local session it counts only the imports you asked about. Next to it, three buttons choose which tools to ask. Below, the list groups the imports by file and marks every tool's answer with a sign and a hidden text; the reason stands under the import. The selected import shows, from top to bottom: the finding, why, what every tool answered and what decided it, the next step, the source line, and everything the tools recorded. No tabs.
 
-The desktop workspace has three panes: import search/list, comparison, evidence. At intermediate widths evidence moves below the comparison. On phones the import list is compact and bounded; result cards stack rather than squeeze paths into narrow columns. Long paths and native diagnostics wrap, while source excerpts scroll inside a focusable bounded region.
+On narrow screens the list comes first; choosing an import shows its answer with a way back, and the table of tools folds into lines. Long paths and native diagnostics wrap, while source excerpts scroll inside a focusable bounded region. A saved report has one answer, so it shows no list.
 
-Expected declaration/runtime differences are informative rather than alarming. Missing, unavailable and unsupported observations stay explicit. No interface treatment can turn an approximation into an observed resolver result.
+The layout comes from `packages/ui/workbench.tsx` and `workbench.css`, which are identical in the three Lens repositories; change them in all three. The sentences come from `packages/ui/wording.ts`. Change a sentence there, not in a component, and extend `tests/e2e/wording.spec.ts`.
+
+Expected declaration/runtime differences are informative rather than alarming. Missing, unavailable and unsupported observations stay explicit. A tool that gave no answer is never shown as a broken import. A cause such as a missing file extension is named only when the recorded paths show it. The answer says “Up to date” only while the project is watched; otherwise it says when the tools were asked.
 
 ## Site and source preview
 
@@ -26,7 +28,7 @@ The README leads with the problem, a real comparison and a working setup path. S
 
 ## Interaction, trust and accessibility
 
-Use semantic controls, visible focus, a skip link, keyboard-operable tabs, command/control K for import search, reduced-motion behavior and explicit empty/error/busy/cancelled states. The finding's evidence action moves focus to the evidence heading. Dialogs retain Radix focus management. Keep interactive targets at least 24×24px and the creator link at least 44px high.
+Use semantic controls, visible focus, a skip link, arrow keys, Home and End in the import list, command/control K for import search, reduced-motion behavior and explicit empty/error/busy/cancelled states. On narrow screens focus moves to the answer and back to the chosen import. Dialogs retain Radix focus management. Keep interactive targets at least 24×24px and the creator link at least 44px high.
 
 Project configuration and plugins can execute code, so live tooling remains behind explicit project trust. Resolution does not load application modules to discover targets. Source excerpts and full compiler traces remain excluded from JSON exports by default. A recorded result never claims to be a live scan.
 
@@ -34,4 +36,4 @@ The shared creator credit reads “Made with ♥ by Andreas Armanious” and lin
 
 ## Verification
 
-Run browser journeys on the functional app and site, both themes and phone/tablet/desktop widths, with axe, keyboard interactions, the text floor, bounded overflow and actual screenshot review. Also verify search, context changes, expected package pairing, evidence and privacy-aware export. Build both production frontends and run the repository's required engineering gates. See [the redesign plan](plans/MODULELENS_REDESIGN.md) for this change's scope and verification record.
+Run browser journeys on the functional app and site, both themes and phone/tablet/desktop widths, with axe, keyboard interactions, the text floor, bounded overflow and actual screenshot review. Also verify search, the filter, tool changes, expected package pairing, evidence and privacy-aware export. Build both production frontends and run the repository's required engineering gates. See [the inspector plan](plans/APP_WORKBENCH.md) for the current layout and [the earlier redesign plan](plans/MODULELENS_REDESIGN.md) for the visual identity.

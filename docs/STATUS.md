@@ -8,7 +8,7 @@ The application, release packaging and generated contracts are on `main`. This d
 - Real project TypeScript (5.9.3, 6.0.3 and 7.1.2), Vite client (7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8 and 8.4.5), and native Node ESM/CommonJS resolver adapters. Target modules are not executed to find their paths.
 - Trust-gated import discovery and analysis, worker deadlines/output limits, cancellation, Host/Origin validation, and session authorization.
 - [Threat model](engineering/THREAT_MODEL.md) with adversarial API/CLI tests, Fetch Metadata checks, Rust-side contract bounds, redaction of secret environment values and home paths, terminal sanitizing, and an export preview of the exact JSON shared.
-- React/TypeScript inspector with searchable imports, selected contexts, resolver evidence, source excerpts, keyboard navigation, and reviewed export with source/trace excluded by default.
+- React/TypeScript inspector with the result in one sentence, a list of imports with every tool's answer and the reason, one page per import with the evidence, source excerpts, search, a problem filter, keyboard navigation, and reviewed export with source/trace excluded by default.
 - Light cobalt and dark violet themes, responsive layouts, shared components, and a matching static project site with a visibly recorded explorer.
 - Six example imports and 42 recorded scope combinations generated through the real adapters and Rust engine.
 - Source setup documentation, contribution guidance, CI checks, and a manual-only Pages workflow.

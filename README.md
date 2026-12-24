@@ -100,11 +100,11 @@ The skill does not install the program itself. `explain`, `scan` and `open` load
 
 ## Interface preview
 
-Choose an import, compare resolver results, and inspect the evidence in one workspace. Selected observations stay tied to their tool versions and configuration. Both themes share the same keyboard-accessible workflow.
+The first line says which imports have a problem. Choose one to see what TypeScript, Vite and Node answered, which setting decided it, and what to do next. Every answer keeps its tool version and configuration.
 
 Actual browser captures from the working application:
 
-![Dark violet local inspector with import selection, resolver comparison and evidence](assets/inspector-preview.webp)
+![ModuleLens inspector: Node can't find 3 of 6 imports, with the reason for each import and the answers of all three tools](assets/inspector-preview.webp)
 
 [Light cobalt theme](assets/inspector-light.webp) · [Mobile layout](assets/inspector-mobile.webp) · [Project site](assets/site-preview.webp)
 
@@ -173,7 +173,7 @@ modulelens report money.json          # or --json
 
 - **Actual resolver APIs:** TypeScript 5.9.3, 6.0.3 and 7.1.2 compiler resolution, Vite 7.3.7, 7.3.8, 8.3.5, 8.3.6, 8.3.8 and 8.4.5 client environment, and native Node ESM/CommonJS resolution from the selected importer.
 - **Evidence-based explanations:** alias/runtime gaps, unresolved relevant contexts, expected declaration/runtime pairing, and partial analysis.
-- **A local browser inspector:** literal-import search, context selection, resolver cards, configuration/trace evidence, source excerpt, copy, reviewed JSON export, and offline reopening of saved reports.
+- **A local browser inspector:** the result in one sentence, search and a problem filter, the choice of tools to ask, each tool's answer with its configuration and trace, source excerpt, copy, reviewed JSON export, and offline reopening of saved reports.
 - **Two coordinated themes:** dark violet and light cobalt, an original split-prism identity, and layouts designed for phones, tablets, and desktops.
 - **Watch mode:** `open --trust --watch` or **Watch project** refreshes imports and the selected analysis after source, config, package or lockfile changes; older results stay labelled stale until the new project generation is observed. See [what is watched](docs/COMPATIBILITY.md#watch-mode).
 - **Trust and lifecycle:** explicit project trust, authenticated loopback API, strict Host/Origin checks, bounded worker output/deadlines, and analysis cancellation.

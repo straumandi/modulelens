@@ -20,7 +20,7 @@ A run takes about 6 minutes locally (352 s for 17 views on an Apple silicon Mac;
 
 ## Covered views
 
-App: recorded inspector (light, dark, phone), live result (light, dark), trust gate, local service unavailable, no literal imports, resolver failure, cancelled analysis, watching with a change, long identifiers, empty search, export review dialog, saved report. Site: full page (light, dark).
+App: recorded inspector (light, dark, phone list, phone answer), live result (light, dark), trust gate, local service unavailable, no literal imports, resolver failure, cancelled analysis, watching with a change, long identifiers, empty search, export review dialog, saved report. Site: full page (light, dark).
 
 ## Updating baselines
 
