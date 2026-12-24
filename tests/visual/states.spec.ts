@@ -3,6 +3,7 @@
 // data, so only rendering can change a screenshot. Run with `pnpm test:visual`.
 import { test, expect, type Page } from '@playwright/test';
 import { parseRecordedExamples, type Report } from '../../packages/contracts';
+import { answer, opening } from '../../packages/ui/wording';
 import { readFileSync } from 'node:fs';
 
 const examples = parseRecordedExamples(
@@ -12,6 +13,15 @@ const alias = examples.reports.find(
   (r) =>
     r.importer === 'src/server.ts' && r.specifier === '@/lib/money' && r.observations.length === 3,
 )!;
+// The one sentence on top of the recorded example.
+const summary = opening(
+  examples.imports.map((i) =>
+    examples.reports.find(
+      (r) =>
+        r.importer === i.importer && r.specifier === i.specifier && r.observations.length === 3,
+    )!,
+  ),
+).title;
 const app = 'http://127.0.0.1:4173/';
 const site = 'http://127.0.0.1:4174/modulelens/';
 type Theme = 'light' | 'dark';
@@ -79,7 +89,7 @@ async function live(page: Page, theme: Theme, options: Live) {
 for (const theme of ['light', 'dark'] as const) {
   test(`recorded inspector (${theme})`, async ({ page }) => {
     await open(page, app, theme);
-    await expect(page.getByRole('heading', { name: alias.finding.title })).toBeVisible();
+    await expect(page.getByRole('heading', { name: answer(alias).title })).toBeVisible();
     await shot(page, `app-recorded-${theme}`);
   });
   test(`project site (${theme})`, async ({ page }) => {
@@ -89,7 +99,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
   test(`live result (${theme})`, async ({ page }) => {
     await live(page, theme, {});
-    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Asked at /)).toBeVisible();
     await shot(page, `live-result-${theme}`);
   });
 }
@@ -97,13 +107,23 @@ for (const theme of ['light', 'dark'] as const) {
 test('recorded inspector on a phone (dark)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, app, 'dark');
-  await expect(page.getByRole('heading', { name: alias.finding.title })).toBeVisible();
+  await expect(page.getByRole('heading', { name: summary })).toBeVisible();
   await shot(page, 'app-mobile-dark');
+});
+
+test('one import on a phone (dark)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, app, 'dark');
+  await page.getByRole('option', { selected: true }).click();
+  await expect(page.getByRole('heading', { name: answer(alias).title })).toBeVisible();
+  // Full-page shots of a scrolled page would show the skip link in the middle.
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot(page, 'app-mobile-detail-dark');
 });
 
 test('trust gate (light)', async ({ page }) => {
   await live(page, 'light', { trusted: false });
-  await expect(page.getByRole('heading', { name: 'Your project, your permission.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Do you trust checkout-service?' })).toBeVisible();
   await shot(page, 'trust-gate-light');
 });
 
@@ -115,7 +135,7 @@ test('local service unavailable (dark)', async ({ page }) => {
 
 test('no literal imports discovered (light)', async ({ page }) => {
   await live(page, 'light', { imports: [] });
-  await expect(page.getByText('No literal imports found', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No imports to inspect yet.' })).toBeVisible();
   await shot(page, 'no-imports-light');
 });
 
@@ -163,7 +183,7 @@ test('long identifiers wrap instead of overflowing (dark)', async ({ page }) => 
   };
   await page.setViewportSize({ width: 1024, height: 900 });
   await live(page, 'dark', { imports: [{ importer, specifier, line: 12 }], report });
-  await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Asked at /)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await shot(page, 'long-identifiers-dark');
 });
@@ -171,13 +191,13 @@ test('long identifiers wrap instead of overflowing (dark)', async ({ page }) => 
 test('empty search (light)', async ({ page }) => {
   await open(page, app, 'light');
   await page.getByRole('textbox', { name: 'Search imports' }).fill('no-such-import');
-  await expect(page.getByText('No matching literal imports.')).toBeVisible();
+  await expect(page.getByText('Nothing matches')).toBeVisible();
   await shot(page, 'empty-search-light');
 });
 
 test('export review dialog (dark)', async ({ page }) => {
   await open(page, app, 'dark');
-  await page.getByRole('button', { name: 'Export report', exact: true }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page).toHaveScreenshot('export-dialog-dark.png');
 });
@@ -189,7 +209,7 @@ test('saved report as offline evidence (light)', async ({ page }) => {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(alias)),
   });
-  await expect(page.getByText('Saved report · offline evidence.')).toBeVisible();
+  await expect(page.getByText('Saved report.')).toBeVisible();
   // The toast disappears after three seconds; wait so it is not part of the baseline.
   await expect(page.locator('.toast')).toHaveCount(0, { timeout: 5000 });
   await shot(page, 'saved-report-light');

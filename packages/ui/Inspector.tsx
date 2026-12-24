@@ -1,30 +1,16 @@
 import { CreatorCredit } from './CreatorCredit';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownToLine,
-  ArrowRight,
-  Check,
-  CheckCheck,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  Code2,
   Copy,
-  FileCode2,
-  Folder,
-  FolderOpen,
-  Info,
-  LoaderCircle,
-  LockKeyhole,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Terminal,
   ExternalLink,
   Eye,
   EyeOff,
+  FolderOpen,
+  LoaderCircle,
+  RefreshCw,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import {
@@ -40,17 +26,37 @@ import {
   type AnalysisTask,
   type Context,
   type ImportItem,
+  type ImportList,
   type Observation,
   type RecordedExamples,
   type Report,
-  type ResolverStatus,
   type WatchStatus,
 } from '../contracts';
 import rawExamples from '../contracts/demo.json';
 import { readJson } from '../contracts/response.mjs';
-import { Button, Heading, Mark, Modal, cn, plural } from './primitives';
+import { Button, Mark, Modal, cn, plural } from './primitives';
 import { ThemeButton } from './theme';
-import { contextNames as names, contextSymbols as symbols } from './contexts';
+import {
+  Answer,
+  Next,
+  Opening,
+  Section,
+  Tag,
+  Workbench,
+  type Filter,
+  type Group,
+} from './workbench';
+import {
+  answer,
+  decidedBy,
+  hasProblem,
+  liveOpening,
+  next,
+  opening,
+  reason,
+  statusWords,
+  toolNames,
+} from './wording';
 
 // The bundled example is validated like any other boundary input before it is rendered.
 const recorded: { examples: RecordedExamples; error: Error | null } = (() => {
@@ -65,13 +71,6 @@ const recorded: { examples: RecordedExamples; error: Error | null } = (() => {
 })();
 const examples = recorded.examples;
 const contexts: Context[] = ['typescript', 'vite', 'node'];
-const statuses: Record<ResolverStatus, string> = {
-  resolved: 'Resolved',
-  unresolved: 'Unresolved',
-  unsupported: 'Unavailable',
-  not_applicable: 'Outside scope',
-  failed: 'Adapter failed',
-};
 const sameContexts = (report: Report, selected: Context[]) =>
   report.observations
     .map((o) => o.context)
@@ -127,21 +126,6 @@ async function api<T>(
   }
   return parse(body);
 }
-function ContextIcon({ context }: { context: Context }) {
-  return (
-    <span className={cn('context-icon', context === 'typescript' && 'ts')}>{symbols[context]}</span>
-  );
-}
-function StatusIcon({ status, size = 13 }: { status: ResolverStatus; size?: number }) {
-  return status === 'resolved' ? (
-    <CircleCheck size={size} />
-  ) : status === 'unresolved' || status === 'failed' ? (
-    <CircleAlert size={size} />
-  ) : (
-    <CircleDashed size={size} />
-  );
-}
-
 /** One short sentence for the watch status line; it only changes when the state does. */
 function watchMessage(status: WatchStatus | undefined): string {
   if (!status || status.state === 'off') return 'Off. Results refresh when you select Re-run.';
@@ -157,29 +141,43 @@ function watchMessage(status: WatchStatus | undefined): string {
   return `${change.configuration ? 'Configuration' : 'Source'} changed: ${change.paths[0]}${more}. ${scope}`;
 }
 
+/** One completed answer of this session, with the state of the project it belongs to. */
+interface Result {
+  revision: number;
+  generation: number;
+  time: string;
+  report: Report;
+}
+// Earlier answers mark the list; the oldest is dropped so that a long session stays small.
+const resultLimit = 200;
+const keep = (all: ReadonlyMap<string, Result>, key: string, result: Result) => {
+  const kept = new Map(all);
+  kept.delete(key);
+  kept.set(key, result);
+  const [oldest] = kept.keys();
+  if (kept.size > resultLimit && oldest !== undefined) kept.delete(oldest);
+  return kept;
+};
+const requestKey = (item: ImportItem | undefined, asked: Context[]) =>
+  JSON.stringify([item?.importer, item?.specifier, asked, 'esm']);
+const importId = (item: ImportItem) => item.id;
+const importText = (item: ImportItem) => `${item.importer} ${item.specifier}`;
+
 export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const live = !!credential && !embedded;
-  const WorkspaceTag = embedded ? 'section' : 'main';
+  const Workspace = embedded ? 'section' : 'main';
+  const Footer = embedded ? 'div' : 'footer';
   // Embedded in the site, the page owns h1 and the section h2; the inspector starts at h3.
   const level = (n: number) => (embedded ? n + 2 : n);
   const [selectedId, setSelectedId] = useState('');
   const [selectedContexts, setSelectedContexts] = useState<Context[]>(contexts);
-  const [query, setQuery] = useState('');
-  const [evidenceContext, setEvidenceContext] = useState<Context>('typescript');
-  const [evidenceTab, setEvidenceTab] = useState<'configuration' | 'trace'>('configuration');
   const [revision, setRevision] = useState(0);
   const [analysis, setAnalysis] = useState<{
     key: string;
     task: AnalysisTask | null;
     error: Error | null;
   }>({ key: '', task: null, error: null });
-  const [lastResult, setLastResult] = useState<{
-    key: string;
-    revision: number;
-    generation: number;
-    time: string;
-    report: Report;
-  } | null>(null);
+  const [results, setResults] = useState<ReadonlyMap<string, Result>>(new Map());
   const [cancelError, setCancelError] = useState('');
   const cancelRef = useRef<() => void>(() => {});
   // Focus returns to Re-run once a cancelled analysis settles, instead of falling to the page.
@@ -196,8 +194,6 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
   const active = live && !saved;
   const [openError, setOpenError] = useState<Error | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const evidenceRef = useRef<HTMLHeadingElement>(null);
   const session = useQuery({
     queryKey: ['session'],
     queryFn: () => api('/session', parseSessionInfo),
@@ -240,12 +236,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     imports.find((i) => i.id === selectedId) ||
     imports.find((i) => i.importer === 'src/server.ts' && i.specifier === '@/lib/money') ||
     imports[0];
-  const selectionKey = JSON.stringify([
-    selected?.importer,
-    selected?.specifier,
-    selectedContexts,
-    'esm',
-  ]);
+  const selectionKey = requestKey(selected, selectedContexts);
   useEffect(() => {
     if (!active || !selected || !session.data?.trusted) return;
     const lifecycle: {
@@ -295,13 +286,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
             'The analysis result does not match the selected request. Re-run the analysis.',
           );
         }
-        setLastResult({
-          key: selectionKey,
-          revision,
-          generation: current.generation,
-          time: new Date().toLocaleTimeString(),
-          report: current.report,
-        });
+        setResults((all) =>
+          keep(all, selectionKey, {
+            revision,
+            generation: current.generation,
+            time: new Date().toLocaleTimeString(),
+            report: current.report,
+          }),
+        );
       } else if (current.status === 'queued' || current.status === 'resolving') {
         lifecycle.timer = setTimeout(() => {
           void api(`/analyses/${lifecycle.id}`, parseAnalysisTask).then(poll).catch(publishError);
@@ -338,45 +330,36 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     session.data?.trusted,
   ]);
   const currentTask = analysis.key === selectionKey ? analysis.task : null;
-  const noImports = live && !!importsQuery.data && importsQuery.data.imports.length === 0 && !query;
+  const noImports = live && !!importsQuery.data && importsQuery.data.imports.length === 0;
   const missingSelection =
     live && !!selectedId && !!importsQuery.data && !imports.some((i) => i.id === selectedId);
-  const lastReport = lastResult?.key === selectionKey ? lastResult.report : null;
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, []);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(''), 3000);
     return () => clearTimeout(timer);
   }, [toast]);
-  const report = saved
-    ? saved.report
-    : live
-      ? lastReport &&
-        lastReport.importer === selected?.importer &&
-        lastReport.specifier === selected?.specifier &&
-        sameContexts(lastReport, selectedContexts)
-        ? lastReport
-        : null
-      : examples.reports.find(
+  /** The answer known for an import with the tools chosen now; none is ever guessed. */
+  const reportFor = useCallback(
+    (item: ImportItem): Report | undefined => {
+      if (!live)
+        return examples.reports.find(
           (r) =>
-            r.importer === selected?.importer &&
-            r.specifier === selected?.specifier &&
+            r.importer === item.importer &&
+            r.specifier === item.specifier &&
             sameContexts(r, selectedContexts),
         );
+      const result = results.get(requestKey(item, selectedContexts));
+      return result && result.generation >= generation ? result.report : undefined;
+    },
+    [live, results, selectedContexts, generation],
+  );
+  const lastResult = live ? results.get(selectionKey) : undefined;
+  const report = saved ? saved.report : live ? lastResult?.report : selected && reportFor(selected);
   const busy =
     active &&
     !!selected &&
     (!currentTask || currentTask.status === 'queued' || currentTask.status === 'resolving') &&
-    !analysis.error;
+    !(analysis.key === selectionKey && analysis.error);
   useEffect(() => {
     if (busy || !restoreFocus.current) return;
     restoreFocus.current = false;
@@ -386,24 +369,35 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     live &&
     lastResult?.revision === revision &&
     currentTask?.status === 'completed' &&
-    (!watching || lastResult.generation >= generation);
-  const error =
-    (!live && recorded.error) ||
-    session.error ||
-    importsQuery.error ||
+    lastResult.generation >= generation;
+  const sessionError = (!live && recorded.error) || session.error || importsQuery.error;
+  const analysisError =
     (analysis.key === selectionKey ? analysis.error : null) ||
     (currentTask?.status === 'failed' ? new Error(currentTask.error) : null);
   const groups = useMemo(() => {
-    const groups = new Map<string, ImportItem[]>();
-    for (const item of imports.filter((i) =>
-      `${i.importer} ${i.specifier}`.toLowerCase().includes(query.toLowerCase()),
-    )) {
-      groups.set(item.importer, [...(groups.get(item.importer) || []), item]);
-    }
-    return [...groups];
-  }, [imports, query]);
-  const activeObservation =
-    report?.observations.find((o) => o.context === evidenceContext) || report?.observations[0];
+    const files = new Map<string, ImportItem[]>();
+    for (const item of imports)
+      files.set(item.importer, [...(files.get(item.importer) ?? []), item]);
+    return [...files].map(([file, items]): Group<ImportItem> => ({
+      id: file,
+      title: <code>{file}</code>,
+      items,
+      end: items.some(reportFor) ? <MarkNames asked={selectedContexts} /> : undefined,
+    }));
+  }, [imports, reportFor, selectedContexts]);
+  const filters = useMemo(
+    (): Filter<ImportItem>[] => [
+      {
+        id: 'problem',
+        label: 'With a problem',
+        test: (item) => {
+          const known = reportFor(item);
+          return !!known && hasProblem(known);
+        },
+      },
+    ],
+    [reportFor],
+  );
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -420,17 +414,6 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           : current
         : contexts.filter((c) => current.includes(c) || c === key),
     );
-  const inspectEvidence = () => {
-    setEvidenceContext(
-      report?.observations.find((o) => o.status === 'unresolved')?.context || 'typescript',
-    );
-    setEvidenceTab('configuration');
-    evidenceRef.current?.scrollIntoView({
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-      block: 'start',
-    });
-    evidenceRef.current?.focus({ preventScroll: true });
-  };
   // The preview and the download are the same text, so the user reviews exactly what is shared.
   const exported = useMemo(() => {
     if (!report) return null;
@@ -445,7 +428,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         null,
         2,
       ),
-      summary: `${evidenceCount} evidence items from ${observations.length} ${observations.length === 1 ? 'context' : 'contexts'}. Source excerpt ${includeSource ? 'included' : 'excluded'}; compiler trace ${includeTrace ? 'included' : 'excluded'}.`,
+      summary: `${plural(evidenceCount, 'fact', 'facts')} from ${plural(observations.length, 'tool', 'tools')}. Source excerpt ${includeSource ? 'included' : 'excluded'}; compiler trace ${includeTrace ? 'included' : 'excluded'}.`,
     };
   }, [report, includeSource, includeTrace]);
   const openReport = async (file: File | undefined) => {
@@ -456,8 +439,6 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       cancelRef.current();
       setSaved({ report: opened, name: file.name });
       setOpenError(null);
-      setEvidenceContext(opened.observations[0]?.context ?? 'typescript');
-      setEvidenceTab('configuration');
       setToast('Saved report opened. No project tools ran.');
     } catch (error) {
       setOpenError(error instanceof Error ? error : new Error(String(error)));
@@ -468,7 +449,6 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     setSaved(null);
     setToast(live ? 'Saved report closed. Showing the local session.' : 'Saved report closed.');
   };
-  const shown = saved ? saved.report : selected;
   const download = () => {
     if (!exported) return;
     const url = URL.createObjectURL(new Blob([exported.text], { type: 'application/json' }));
@@ -480,640 +460,354 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     setExportOpen(false);
     setToast('Report exported. Source and trace follow your selections.');
   };
-  const summary = report
-    ? `${report.specifier} · ${report.importer}:${report.line}\n\n${report.finding.title}\n${report.finding.description}\n\n${report.observations.map((o) => `${names[o.context]}: ${o.status}${o.target ? ` → ${o.target}` : ''}`).join('\n')}\n\nResolution only. Modules were not loaded.`
-    : '';
+  const rerun = () => setRevision((value) => value + 1);
+  const copyButton = report && (
+    <Button onClick={() => copy(summary(report, !saved))}>
+      <Copy size={15} /> Copy summary
+    </Button>
+  );
+  const about = selected && (
+    <>
+      <code>
+        {selected.importer}:{selected.line}
+      </code>
+      <span>
+        imports <code>{selected.specifier}</code>
+      </span>
+    </>
+  );
+  const actions = (
+    <span className="actions">
+      {active && (
+        <Button ref={rerunRef} disabled={busy} onClick={rerun}>
+          {busy ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}
+          Re-run
+        </Button>
+      )}
+      {busy && (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            restoreFocus.current = true;
+            cancelRef.current();
+          }}
+        >
+          Cancel analysis
+        </Button>
+      )}
+      {copyButton}
+    </span>
+  );
+  const answeredHere = live ? imports.map(reportFor).filter((r) => r !== undefined) : [];
+  const sentence = live
+    ? liveOpening(imports.length, answeredHere)
+    : opening(imports.map(reportFor).filter((r) => r !== undefined));
 
   return (
-    <div className={cn('app-shell', embedded && 'embedded-inspector')}>
+    <div
+      className={cn('inspector', embedded && 'embedded')}
+      id={embedded ? 'sample-inspector' : 'top'}
+    >
       {!embedded && (
         <a className="skip-link" href="#inspection">
           Skip to import inspection
         </a>
       )}
       <header className="app-header">
-        <div className="header-left">
-          <a className="brand" href="#inspection" aria-label="ModuleLens inspector">
-            <Mark />
-            <span>
-              Module<span className="brand-lens">Lens</span>
-            </span>
-          </a>
-          <span className="version-label">0.1 / preview</span>
-          <span className="project-label">
-            <Folder size={15} />
-            {live ? session.data?.projectName || 'Connecting…' : 'example-api'}
-            <ChevronRight size={12} />
+        <a className="brand" href="#inspection" aria-label="ModuleLens inspector">
+          <Mark />
+          <span>
+            Module<span className="brand-lens">Lens</span>
           </span>
+        </a>
+        <span className="version-label">preview</span>
+        <div className="header-center">
+          {saved ? 'Saved report' : live ? 'Local session' : 'Recorded example'}
         </div>
-        <div className="header-right">
-          <span className={cn('badge', live && !saved ? 'badge-cyan' : '')}>
-            <span className="dot" />
-            {saved ? 'Saved report' : live ? 'Local session' : 'Recorded example'}
-          </span>
-          <span className="header-divider" />
-          {!embedded && <ThemeButton />}
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="How to run ModuleLens locally"
-            onClick={() => setHelpOpen(true)}
-          >
-            <Terminal size={17} />
+        <div className="header-actions">
+          {!live && <Button onClick={() => setHelpOpen(true)}>Use your project</Button>}
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            tabIndex={-1}
+            aria-label="Saved report file"
+            onChange={(e) => {
+              void openReport(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <Button onClick={() => fileRef.current?.click()}>
+            <FolderOpen size={16} /> Open report
           </Button>
+          {report && (
+            <Button onClick={() => setExportOpen(true)}>
+              <ArrowDownToLine size={16} /> Export
+            </Button>
+          )}
+          {!embedded && <ThemeButton />}
         </div>
       </header>
-      {saved ? (
-        <div className="notice saved-notice" role="status">
-          <FolderOpen size={13} />
-          <span>
-            <strong>Saved report · offline evidence.</strong> Opened from{' '}
-            <span className="mono">{saved.name}</span>. These observations were recorded when it was
-            exported; no project tools ran.
-          </span>
-          <button className="notice-link" onClick={closeSaved}>
-            Close saved report <X size={12} aria-hidden="true" />
-          </button>
-        </div>
-      ) : (
-        !live && (
-          <div className="notice">
-            <Info size={13} />
-            <span>
-              <strong>Explore a real recorded result.</strong> These observations came from the
-              bundled fixture. No project is connected.
-            </span>
-            <button className="notice-link" onClick={() => setHelpOpen(true)}>
-              Run on your project <span aria-hidden="true">↗</span>
-            </button>
-          </div>
-        )
-      )}
-      <div className="app-layout">
-        <aside className="import-sidebar" aria-label="Project imports">
-          <span className="panel-kicker">01 / Choose an import</span>
-          <div className="search-box">
-            <Search size={15} />
-            <input
-              ref={searchRef}
-              aria-label="Search imports"
-              placeholder="Search imports…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <kbd className="kbd">⌘K</kbd>
-          </div>
-          <div>
-            <div className="sidebar-label">
-              <span>Source imports</span>
-              <span>{imports.length}</span>
-            </div>
-            {missingSelection && selected && (
-              <p role="status" className="muted sidebar-note">
-                The import you chose is no longer in the project. Showing{' '}
-                <span className="mono">{selected.specifier}</span> instead.
-              </p>
-            )}
-            {live && importsQuery.isFetching && importsQuery.data && (
-              <p role="status" className="muted sidebar-note">
-                Rediscovering imports…
-              </p>
-            )}
-            {live && importsQuery.data?.limited && (
-              <p role="status" className="muted">
-                Discovery stopped at a scan limit. Query an import directly if it is missing.
-              </p>
-            )}
-            {live && (importsQuery.data?.skippedCount || 0) > 0 && (
-              <details>
-                <summary>{importsQuery.data?.skippedCount} imports or files skipped</summary>
-                <ul>
-                  {importsQuery.data?.skipped?.map((item, i) => (
-                    <li key={i}>
-                      {item.importer}:{item.line} · {item.reason}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-            <nav className="imports-list" aria-label="Choose an import">
-              {groups.map(([file, items]) => (
-                <div className="file-group" key={file}>
-                  <div className="file-name">
-                    <FileCode2 size={13} />
-                    <span className="mono">{file}</span>
-                  </div>
-                  {items.map((item) => (
-                    <button
-                      key={item.id}
-                      className="import-button"
-                      aria-current={!saved && selected?.id === item.id ? 'true' : undefined}
-                      onClick={() => {
-                        // Choosing an import returns to the live or recorded view.
-                        savedMode.current = false;
-                        setSaved(null);
-                        setSelectedId(item.id);
-                      }}
-                    >
-                      <Code2 size={12} />
-                      <span className="mono">{item.specifier}</span>
-                      <ChevronRight className="end-icon" size={12} />
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </nav>
-            {!groups.length && (
-              <div className="sidebar-empty" role="status">
-                {query ? (
-                  <>
-                    <p>No matching literal imports.</p>
-                    <button className="notice-link" onClick={() => setQuery('')}>
-                      Clear search
-                    </button>
-                  </>
-                ) : noImports ? (
-                  <p>
-                    No literal imports found. Discovery reads <span className="mono">.ts</span> and{' '}
-                    <span className="mono">.js</span> sources outside{' '}
-                    <span className="mono">node_modules</span>, build and hidden folders.
-                  </p>
-                ) : (
-                  <p>Your imports will appear here.</p>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="sidebar-bottom">
-            <ShieldCheck size={18} />
-            <strong>Local by design.</strong>ModuleLens does not upload your source.
-            <br />
-            No account. No automatic fixes.
-          </div>
-        </aside>
-        <WorkspaceTag className="workspace" id="inspection">
-          <div className="workspace-intro">
-            <span className="eyebrow">02 / Compare contexts</span>
-            <Heading level={level(1)}>Follow the import.</Heading>
-            <p>
-              See where your tools agree, where they don’t,
-              <br className="desktop-break" /> and the evidence behind each result.
-            </p>
-          </div>
-          {active && !session.data?.trusted && !error ? (
-            <div className="empty-state trust-state">
-              <LockKeyhole size={34} />
-              <Heading level={level(2)}>Your project, your permission.</Heading>
-              <p>
-                ModuleLens needs to run the installed compiler and Vite configuration to ask them
-                how an import resolves.
-              </p>
-              <div className="trust-list">
-                Project configuration and plugins can execute code.
-                <br />
-                Application modules are not loaded for this analysis.
-                <br />
-                Only continue if you trust this project.
-              </div>
-              <Button variant="primary" disabled={trust.isPending} onClick={() => trust.mutate()}>
-                {trust.isPending ? (
-                  <LoaderCircle size={15} className="spin" />
-                ) : (
-                  <ShieldCheck size={15} />
-                )}
-                Trust project for this session
+      <Workspace id="inspection" className="workspace">
+        {openError && (
+          <Problem message={openError.message}>
+            <Button size="small" onClick={() => setOpenError(null)}>
+              Dismiss
+            </Button>
+          </Problem>
+        )}
+        {saved ? (
+          <>
+            <div className="notice saved-notice" role="status">
+              <span>
+                <strong>Saved report.</strong> Opened from <code>{saved.name}</code>. You see what
+                was recorded; no project tools ran.
+              </span>
+              <Button size="small" onClick={closeSaved}>
+                <X size={15} aria-hidden="true" /> Close report
               </Button>
             </div>
-          ) : (
-            <>
-              {active && session.data?.trusted && (
-                <div className="watch-bar">
+            <div className="wb-frame">
+              <div className="wb solo">
+                <section className="wb-detail" aria-label="Saved answer">
+                  <ReportAnswer
+                    report={saved.report}
+                    base={1}
+                    level={level}
+                    actions={actions}
+                    canSwitch={false}
+                    origin={`Saved report from the project ${saved.report.projectName}`}
+                  />
+                </section>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {sessionError && (
+              <Problem message={sessionError.message}>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    void session.refetch();
+                    void importsQuery.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              </Problem>
+            )}
+            {active && session.data && !session.data.trusted && (
+              <>
+                <Opening level={level(1)} title={`Do you trust ${session.data.projectName}?`}>
+                  To see where an import goes, ModuleLens runs the TypeScript and Vite that are
+                  installed in this project.
+                </Opening>
+                <div className="trust-body">
+                  <ul>
+                    <li>The project&apos;s configuration and plugins can run code.</li>
+                    <li>Your application is not loaded.</li>
+                    <li>Your choice counts for this session only.</li>
+                  </ul>
+                  {trust.error && <Problem message={trust.error.message} />}
                   <Button
-                    size="small"
-                    variant={watching ? 'primary' : 'secondary'}
-                    aria-pressed={watching}
-                    aria-describedby="watch-status"
-                    disabled={watchToggle.isPending || !watchStatus}
-                    onClick={() => watchToggle.mutate(!watching)}
+                    variant="primary"
+                    disabled={trust.isPending}
+                    onClick={() => trust.mutate()}
                   >
-                    {watching ? <Eye size={12} /> : <EyeOff size={12} />}
-                    Watch project
-                  </Button>
-                  <span id="watch-status" className="watch-status" role="status">
-                    {watchToggle.error
-                      ? `Watch could not be changed: ${watchToggle.error.message}`
-                      : watchQuery.error
-                        ? `Watch status is unavailable: ${watchQuery.error.message}`
-                        : watchMessage(watchStatus)}
-                  </span>
-                </div>
-              )}
-              {openError && (
-                <div className="error-box" role="alert">
-                  {openError.message}
-                  <div style={{ marginTop: 10 }}>
-                    <Button size="small" onClick={() => setOpenError(null)}>
-                      Dismiss
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {cancelError && (
-                <div className="error-box" role="alert">
-                  {cancelError}
-                </div>
-              )}
-              {error && !saved && (
-                <div className="error-box" role="alert">
-                  {error.message}
-                  <div style={{ marginTop: 10 }}>
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        void session.refetch();
-                        void importsQuery.refetch();
-                        setRevision((value) => value + 1);
-                      }}
-                    >
-                      Retry
-                    </Button>
-                  </div>
-                </div>
-              )}
-              {shown && (
-                <>
-                  <div>
-                    <div className="selection-box">
-                      <code>{shown.specifier}</code>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Copy import specifier"
-                        onClick={() => copy(shown.specifier)}
-                      >
-                        <Copy size={15} />
-                      </Button>
-                    </div>
-                    <div className="importer-line">
-                      Imported in{' '}
-                      <code>
-                        {shown.importer}:{shown.line}
-                      </code>
-                    </div>
-                  </div>
-                  {saved ? (
-                    <div className="scope-row">
-                      <span className="scope-label">Recorded in</span>
-                      <span className="muted" style={{ fontSize: 'var(--text-meta)' }}>
-                        {saved.report.observations.map((o) => names[o.context]).join(', ')}
-                      </span>
-                    </div>
-                  ) : (
-                    selected && (
-                      <div className="scope-row">
-                        <span className="scope-label">Compare in</span>
-                        {contexts.map((context) => (
-                          <button
-                            key={context}
-                            className="scope-button"
-                            aria-pressed={selectedContexts.includes(context)}
-                            onClick={() => toggleContext(context)}
-                          >
-                            <span className="scope-check">
-                              {selectedContexts.includes(context) ? (
-                                <Check size={11} />
-                              ) : (
-                                <span style={{ width: 11, display: 'inline-block' }} />
-                              )}
-                            </span>
-                            {names[context]}
-                          </button>
-                        ))}
-                        <Button
-                          ref={rerunRef}
-                          size="small"
-                          disabled={!live || busy}
-                          title={
-                            !live
-                              ? 'This is a recorded example. Run locally to re-query your tools.'
-                              : undefined
-                          }
-                          onClick={() => setRevision((value) => value + 1)}
-                        >
-                          {busy ? (
-                            <LoaderCircle size={12} className="spin" />
-                          ) : (
-                            <RefreshCw size={12} />
-                          )}
-                          Re-run
-                        </Button>
-                        {busy && (
-                          <Button
-                            size="small"
-                            variant="ghost"
-                            onClick={() => {
-                              restoreFocus.current = true;
-                              cancelRef.current();
-                            }}
-                          >
-                            Cancel analysis
-                          </Button>
-                        )}
-                      </div>
-                    )
-                  )}
-                </>
-              )}
-              {busy && !report && (
-                <div className="empty-state" role="status">
-                  <LoaderCircle className="spin" size={25} />
-                  <p>Asking the selected project tools…</p>
-                </div>
-              )}
-              {report && (
-                <>
-                  <section aria-label="Resolver comparison" aria-busy={busy}>
-                    <div className="section-caption">
-                      <strong>Resolution across contexts</strong>
-                      <span className="badge">
-                        {busy
-                          ? 'Stale · refreshing observations…'
-                          : saved
-                            ? 'Saved observations'
-                            : live
-                              ? upToDate
-                                ? 'Live observations'
-                                : 'Stale observations'
-                              : 'Recorded observations'}
-                      </span>
-                    </div>
-                    {active && lastReport && lastResult && (
-                      <p className="muted observation-meta" role="status">
-                        {report.importer} · {report.specifier} · Request revision{' '}
-                        {lastResult.revision + 1} · Observed {lastResult.time}
-                        {watching
-                          ? ` in project generation ${lastResult.generation}. Refreshes when the project changes.`
-                          : '. Re-run after changes, or turn on Watch project.'}
-                      </p>
+                    {trust.isPending ? (
+                      <LoaderCircle size={15} className="spin" />
+                    ) : (
+                      <ShieldCheck size={15} />
                     )}
-                    <div className={cn('resolver-grid', `count-${report.observations.length}`)}>
-                      {report.observations.map((observation) => (
-                        <ResolverCard
-                          key={observation.context}
-                          observation={observation}
-                          selected={activeObservation?.context === observation.context}
-                          onSelect={() => {
-                            setEvidenceContext(observation.context);
-                            setEvidenceTab('configuration');
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                  <section
-                    className="explanation"
-                    data-severity={report.finding.severity}
-                    aria-label="Explanation"
-                  >
-                    <span className="finding-icon">
-                      {report.finding.severity === 'success' ? (
-                        <CheckCheck size={18} />
-                      ) : (
-                        <Info size={18} />
-                      )}
-                    </span>
-                    <div>
-                      <span className="finding-label">WHAT THE OBSERVATIONS SHOW</span>
-                      <Heading level={level(2)}>{report.finding.title}</Heading>
-                      <p>{report.finding.description}</p>
-                      <button className="text-link" onClick={inspectEvidence}>
-                        Inspect the evidence <ArrowRight size={13} />
-                      </button>
-                      <div className="observation-source">
-                        <span className="dot" />
-                        {report.finding.confidence} · {report.finding.ruleId}
-                      </div>
-                    </div>
-                  </section>
-                  <details className="next-details">
-                    <summary>What should I check next?</summary>
-                    <p>{report.finding.nextStep}</p>
-                  </details>
-                </>
-              )}
-              {!report && !busy && !error && (
-                <div
-                  className="empty-state"
-                  role={importsQuery.isPending && live ? 'status' : undefined}
-                >
-                  <Search size={28} />
-                  <Heading level={level(2)}>
-                    {importsQuery.isPending && live
-                      ? 'Discovering imports…'
-                      : noImports
-                        ? 'No imports to inspect yet.'
-                        : 'Choose an import to inspect.'}
-                  </Heading>
-                  {noImports ? (
-                    <>
-                      <p>
-                        Ask about one import directly from the terminal; it uses the same resolvers:
-                      </p>
-                      <code className="command-line">
-                        modulelens explain --project . --file src/index.ts --import
-                        &lt;specifier&gt;
-                      </code>
-                    </>
-                  ) : (
-                    <p>
-                      Start with an import in the sidebar. The comparison shows only the contexts
-                      you select.
-                    </p>
-                  )}
-                </div>
-              )}
-              {active && currentTask?.status === 'cancelled' && report && (
-                <p className="muted" role="status" style={{ fontSize: 'var(--text-meta)' }}>
-                  Analysis cancelled. The result above is from an earlier request; re-run when
-                  ready.
-                </p>
-              )}
-              {active && currentTask?.status === 'cancelled' && !report && (
-                <div className="empty-state" role="status">
-                  <CircleDashed size={26} />
-                  <Heading level={level(2)}>Analysis cancelled.</Heading>
-                  <p>No result was recorded for this request. Re-run when you are ready.</p>
-                  <Button size="small" onClick={() => setRevision((value) => value + 1)}>
-                    <RefreshCw size={12} /> Re-run
+                    Trust project for this session
                   </Button>
                 </div>
-              )}
-            </>
-          )}
-          <footer className="workspace-footer">
-            <p>
-              <Info size={12} />
-              Resolution only · Modules are not loaded
-            </p>
-            <div className="footer-actions">
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".json,application/json"
-                hidden
-                tabIndex={-1}
-                aria-label="Saved report file"
-                onChange={(e) => {
-                  void openReport(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-              <Button size="small" onClick={() => fileRef.current?.click()}>
-                <FolderOpen size={12} />
-                Open report
-              </Button>
-              <Button size="small" disabled={!report} onClick={() => copy(summary)}>
-                <Copy size={12} />
-                Copy summary
-              </Button>
-              <Button size="small" disabled={!report} onClick={() => setExportOpen(true)}>
-                <ArrowDownToLine size={12} />
-                Export report
-              </Button>
-            </div>
-          </footer>
-        </WorkspaceTag>
-        <aside className="evidence-panel" aria-label="Resolution evidence">
-          <span className="panel-kicker">03 / Inspect the evidence</span>
-          <div className="evidence-heading">
-            <Heading level={level(2)} tabIndex={-1} ref={evidenceRef}>
-              Evidence
-            </Heading>
-            <span className="badge">Read only</span>
-          </div>
-          <div className="tabs" role="tablist" aria-label="Evidence view">
-            {(['configuration', 'trace'] as const).map((tab) => (
-              <button
-                key={tab}
-                id={`tab-${tab}`}
-                className="tab"
-                role="tab"
-                aria-selected={evidenceTab === tab}
-                aria-controls={`panel-${tab}`}
-                tabIndex={evidenceTab === tab ? 0 : -1}
-                onKeyDown={(e) => {
-                  const tabs = ['configuration', 'trace'] as const;
-                  const i = tabs.indexOf(tab);
-                  const next =
-                    e.key === 'ArrowRight'
-                      ? tabs[(i + 1) % tabs.length]
-                      : e.key === 'ArrowLeft'
-                        ? tabs[(i - 1 + tabs.length) % tabs.length]
-                        : e.key === 'Home'
-                          ? tabs[0]
-                          : e.key === 'End'
-                            ? tabs[tabs.length - 1]
-                            : null;
-                  if (!next) return;
-                  e.preventDefault();
-                  setEvidenceTab(next);
-                  document.getElementById(`tab-${next}`)?.focus();
-                }}
-                onClick={() => setEvidenceTab(tab)}
-              >
-                {tab === 'configuration' ? 'Configuration' : 'Trace'}
-              </button>
-            ))}
-          </div>
-          {activeObservation ? (
-            <div role="tabpanel" id={`panel-${evidenceTab}`} aria-labelledby={`tab-${evidenceTab}`}>
-              <div className="evidence-context">
-                <ContextIcon context={activeObservation.context} />
-                {names[activeObservation.context]}
-                <span
-                  className="faint mono"
-                  style={{ marginLeft: 'auto', fontSize: 'var(--text-caption)' }}
+              </>
+            )}
+            {active && session.data?.trusted && (
+              <div className="watch-bar">
+                <Button
+                  size="small"
+                  variant={watching ? 'primary' : 'secondary'}
+                  aria-pressed={watching}
+                  aria-describedby="watch-status"
+                  disabled={watchToggle.isPending || !watchStatus}
+                  onClick={() => watchToggle.mutate(!watching)}
                 >
-                  {activeObservation.version}
+                  {watching ? <Eye size={14} /> : <EyeOff size={14} />}
+                  Watch project
+                </Button>
+                <span id="watch-status" className="watch-status" role="status">
+                  {watchToggle.error
+                    ? `Watch could not be changed: ${watchToggle.error.message}`
+                    : watchQuery.error
+                      ? `Watch status is unavailable: ${watchQuery.error.message}`
+                      : watchMessage(watchStatus)}
                 </span>
               </div>
-              <dl className="evidence-list">
-                {activeObservation.evidence
-                  .filter((e) =>
-                    evidenceTab === 'trace' ? e.kind === 'trace' : e.kind !== 'trace',
-                  )
-                  .map((entry, index) => (
-                    <div className="evidence-item" key={index}>
-                      <dt>{entry.label}</dt>
-                      <dd>
-                        <div
-                          className="evidence-value"
-                          tabIndex={0}
-                          role="region"
-                          aria-label={`${entry.label} value`}
-                        >
-                          {entry.value}
-                        </div>
-                      </dd>
-                    </div>
-                  ))}
-              </dl>
-              {evidenceTab === 'trace' &&
-                !activeObservation.evidence.some((e) => e.kind === 'trace') && (
-                  <p className="muted" style={{ fontSize: 'var(--text-meta)', lineHeight: 1.9 }}>
-                    No compiler trace was included for this context. The configuration view
-                    preserves its recorded response.
-                  </p>
-                )}
-              {report && report.source.length > 0 && (
-                <div className="source-block">
-                  <Heading level={level(3)}>
-                    Source · <span className="mono">{report.importer}</span>
-                  </Heading>
-                  <div
-                    className="code-block"
-                    tabIndex={0}
-                    role="region"
-                    aria-label="Source excerpt"
-                  >
-                    {report.source.map((line) => (
-                      <div
-                        key={line.line}
-                        className={cn('code-line', line.line === report.line && 'active')}
-                      >
-                        <span className="line-number">{line.line}</span>
-                        <code>{line.text}</code>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+            )}
+            {active &&
+              !sessionError &&
+              (session.isPending || (session.data?.trusted && importsQuery.isPending)) && (
+                <p className="notice" role="status">
+                  {session.isPending ? 'Connecting to the local session…' : 'Looking for imports…'}
+                </p>
               )}
-            </div>
-          ) : (
-            <p
-              role="tabpanel"
-              id={`panel-${evidenceTab}`}
-              aria-labelledby={`tab-${evidenceTab}`}
-              className="muted"
-              style={{ fontSize: 'var(--text-meta)', lineHeight: 1.9 }}
-            >
-              Select a resolver result to follow its evidence.
-            </p>
-          )}
-        </aside>
-      </div>
-      {!embedded && (
-        <footer className="creator-strip" aria-label="Creator">
-          <span className="creator-strip-note">Independent tooling. Built with care.</span>
-          <CreatorCredit />
-        </footer>
-      )}
+            {noImports && (
+              <>
+                <Opening level={level(1)} title="No imports to inspect yet.">
+                  ModuleLens reads <code>.ts</code> and <code>.js</code> files outside{' '}
+                  <code>node_modules</code>, build folders and hidden folders, and found no import
+                  with a fixed name.
+                </Opening>
+                <div className="hint">
+                  <DiscoveryNotes list={importsQuery.data} />
+                  <p>You can ask about one import in the terminal:</p>
+                  <code className="command-line">
+                    modulelens explain --file src/index.ts --import &lt;specifier&gt;{' '}
+                    <span>--trust</span>
+                  </code>
+                </div>
+              </>
+            )}
+            {selected && (
+              <>
+                <Opening
+                  level={level(1)}
+                  title={sentence.title}
+                  aside={
+                    <div className="ask" role="group" aria-label="Tools to ask">
+                      <span aria-hidden="true">Ask</span>
+                      {contexts.map((context) => {
+                        const on = selectedContexts.includes(context);
+                        return (
+                          <button
+                            key={context}
+                            aria-pressed={on}
+                            disabled={on && selectedContexts.length === 1}
+                            title={
+                              on && selectedContexts.length === 1
+                                ? 'At least one tool has to be asked.'
+                                : undefined
+                            }
+                            onClick={() => toggleContext(context)}
+                          >
+                            <span aria-hidden="true">{on ? '✓' : '+'}</span> {toolNames[context]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  }
+                >
+                  {sentence.rest}
+                </Opening>
+                <Workbench
+                  label="Imports"
+                  searchLabel="Search imports"
+                  placeholder="Find an import"
+                  groups={groups}
+                  filters={filters}
+                  idOf={importId}
+                  textOf={importText}
+                  selected={selected.id}
+                  onSelect={setSelectedId}
+                  // Choosing an import in a local session runs the project's tools.
+                  selectOnArrow={!live}
+                  detailLabel="Selected import"
+                  back="All imports"
+                  level={level(2)}
+                  above={
+                    live && (
+                      <div className="side-notes">
+                        {missingSelection && (
+                          <p role="status">
+                            The import you chose is no longer in the project. Showing{' '}
+                            <code>{selected.specifier}</code> instead.
+                          </p>
+                        )}
+                        {importsQuery.isFetching && <p role="status">Looking for imports again…</p>}
+                        <DiscoveryNotes list={importsQuery.data} />
+                      </div>
+                    )
+                  }
+                  row={(item) => (
+                    <ImportRow item={item} report={reportFor(item)} asked={selectedContexts} />
+                  )}
+                >
+                  <div aria-busy={busy}>
+                    {cancelError && <Problem message={cancelError} />}
+                    {analysisError && <Problem message={analysisError.message} />}
+                    {currentTask?.status === 'cancelled' && report && (
+                      <p className="notice" role="status">
+                        Analysis cancelled. You see an earlier answer.
+                      </p>
+                    )}
+                    {report ? (
+                      <ReportAnswer
+                        report={report}
+                        base={2}
+                        level={level}
+                        actions={actions}
+                        canSwitch
+                        state={
+                          lastResult && (
+                            <span role="status">
+                              <Tag tone={busy || !upToDate ? 'warn' : 'neutral'}>
+                                {busy
+                                  ? 'Asking again…'
+                                  : !upToDate
+                                    ? 'May be out of date'
+                                    : watching
+                                      ? 'Up to date'
+                                      : `Asked at ${lastResult.time}`}
+                              </Tag>
+                            </span>
+                          )
+                        }
+                        origin={
+                          lastResult
+                            ? `Your project, asked at ${lastResult.time} (request ${lastResult.revision + 1}${watching ? `, project state ${lastResult.generation}` : ''})`
+                            : `Recorded from the bundled example project on ${recordedOn}`
+                        }
+                      />
+                    ) : (
+                      <div role="status">
+                        <Answer
+                          level={level(2)}
+                          subject={about}
+                          action={actions}
+                          title={
+                            busy
+                              ? "Asking the project's tools…"
+                              : currentTask?.status === 'cancelled'
+                                ? 'Analysis cancelled.'
+                                : 'The tools gave no answer for this import.'
+                          }
+                        >
+                          {busy
+                            ? 'This takes a moment, because each tool starts with your configuration.'
+                            : 'Select Re-run to ask again.'}
+                        </Answer>
+                      </div>
+                    )}
+                  </div>
+                </Workbench>
+              </>
+            )}
+          </>
+        )}
+      </Workspace>
+      <Footer className="app-footer">
+        <span>Runs on your computer. Your source is not uploaded.</span>
+        {!embedded && <CreatorCredit />}
+      </Footer>
       <Modal
         open={exportOpen}
         onOpenChange={setExportOpen}
-        title="A report you can review."
-        description="Export the selected observations and explanation as JSON. Review paths and diagnostics before sharing it."
+        title="Export this answer"
+        description="This is exactly what the file will contain. Paths and messages can be sensitive, so read it before you share it."
       >
         <p className="export-summary">{exported?.summary}</p>
         <pre
@@ -1159,7 +853,7 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
       <Modal
         open={helpOpen}
         onOpenChange={setHelpOpen}
-        title="Bring your own import."
+        title="Use your project"
         description="ModuleLens runs locally. Open a project from the terminal; the inspector will ask before running its installed tools."
       >
         <div role="region" aria-label="Command example" className="command-example" tabIndex={0}>
@@ -1167,11 +861,10 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
           <br />
           bin/modulelens open /path/to/project --trust --watch
         </div>
-        <p className="muted" style={{ fontSize: 'var(--text-meta)' }}>
-          TypeScript 5.9, Vite 7 and 8 client resolution, and the selected Node ESM/CommonJS mode
-          are the tested contexts. Add --watch to refresh results when source, config, package or
-          lock files change. There is no npm package; the setup guide covers archives and source
-          builds.
+        <p className="dialog-note">
+          Tested with TypeScript 5.9, 6.0 and 7.1, Vite 7.3, 8.3 and 8.4, and Node 22, 24 and 26.
+          Add --watch to refresh results when source, config, package or lock files change. There is
+          no npm package; the setup guide covers archives and source builds.
         </p>
         <Button asChild variant="primary">
           <a
@@ -1190,45 +883,257 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
     </div>
   );
 }
-function ResolverCard({
-  observation: o,
-  selected,
-  onSelect,
+const recordedOn = new Date(examples.recordedAt || 0).toLocaleDateString('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const plainAnswer = (o: Observation) =>
+  o.status === 'resolved' ? (o.target ?? 'found') : statusWords[o.status].word;
+const summary = (r: Report, canSwitch: boolean) => {
+  const { title, why } = answer(r);
+  return [
+    `${r.specifier} in ${r.importer}:${r.line}`,
+    title,
+    why,
+    r.observations.map((o) => `${toolNames[o.context]}: ${plainAnswer(o)}`).join('\n'),
+    `Next: ${next(r, canSwitch)}`,
+    'ModuleLens looked for the targets and did not load them.',
+  ].join('\n\n');
+};
+function Problem({ message, children }: { message: string; children?: ReactNode }) {
+  return (
+    <div className="notice error-box" role="alert">
+      <span>{message}</span>
+      {children}
+    </div>
+  );
+}
+/** What discovery could not list, so a missing import is explained. */
+function DiscoveryNotes({ list }: { list: ImportList | undefined }) {
+  return (
+    <>
+      {list?.limited && (
+        <p role="status">
+          This project is large, so the list is not complete. You can ask about any import with{' '}
+          <code>modulelens explain</code>.
+        </p>
+      )}
+      {(list?.skippedCount ?? 0) > 0 && (
+        <details>
+          <summary>
+            {plural(list?.skippedCount ?? 0, 'import or file', 'imports or files')} skipped
+          </summary>
+          <ul>
+            {list?.skipped?.map((item, i) => (
+              <li key={i}>
+                {item.importer}:{item.line} · {item.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+const shortNames: Record<Context, string> = { typescript: 'TS', vite: 'Vite', node: 'Node' };
+function MarkNames({ asked }: { asked: Context[] }) {
+  return (
+    <span className="marks" aria-hidden="true">
+      {asked.map((context) => (
+        <span key={context}>{shortNames[context]}</span>
+      ))}
+    </span>
+  );
+}
+function ImportRow({
+  item,
+  report,
+  asked,
 }: {
-  observation: Observation;
-  selected: boolean;
-  onSelect: () => void;
+  item: ImportItem;
+  report: Report | undefined;
+  asked: Context[];
 }) {
-  // The evidence can also hold a note about the Node runtime of another resolver.
-  const untested = o.evidence.some(
+  return (
+    <>
+      <code>{item.specifier}</code>
+      {report ? (
+        <span className="marks" aria-hidden="true">
+          {asked.map((context) => {
+            const o = report.observations.find((x) => x.context === context);
+            const { mark, tone } = statusWords[o?.status ?? 'not_applicable'];
+            return (
+              <span key={context} className={tone}>
+                {mark}
+              </span>
+            );
+          })}
+        </span>
+      ) : (
+        <span />
+      )}
+      <small>
+        Line {item.line}
+        {report && `: ${reason(report)}`}
+      </small>
+    </>
+  );
+}
+/** The answer for one import: finding, what every tool said, next step, source, evidence. */
+function ReportAnswer({
+  report,
+  base,
+  level,
+  actions,
+  canSwitch,
+  state,
+  origin,
+}: {
+  report: Report;
+  /** Heading level of the finding: 1 when it is the only answer on the page. */
+  base: number;
+  level: (n: number) => number;
+  actions: ReactNode;
+  canSwitch: boolean;
+  state?: ReactNode;
+  origin: string;
+}) {
+  const { title, why } = answer(report);
+  return (
+    <>
+      <Answer
+        level={level(base)}
+        title={title}
+        action={actions}
+        subject={
+          <>
+            <code>
+              {report.importer}:{report.line}
+            </code>
+            <span>
+              imports <code>{report.specifier}</code>
+            </span>
+            {state}
+          </>
+        }
+      >
+        {why}
+      </Answer>
+      <Section level={level(base + 1)} title="What every tool answered">
+        <table className="wb-table tools">
+          <thead>
+            <tr>
+              <th scope="col">Tool</th>
+              <th scope="col">Answer</th>
+              <th scope="col">Decided by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.observations.map((o) => (
+              <tr key={o.context}>
+                <th scope="row">
+                  {toolNames[o.context]}
+                  <small>
+                    {o.version}
+                    {untested(o) && ' · not tested'}
+                  </small>
+                </th>
+                <td>
+                  {o.status === 'resolved' ? (
+                    <code>{o.target ?? 'found'}</code>
+                  ) : (
+                    <Tag tone={statusWords[o.status].tone}>{statusWords[o.status].word}</Tag>
+                  )}
+                </td>
+                <td>{decidedBy(o)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+      <Next>{next(report, canSwitch)}</Next>
+      {report.source.length > 0 && (
+        <Section level={level(base + 1)} title={<code>{report.importer}</code>}>
+          <div className="code-block" tabIndex={0} role="region" aria-label="Source excerpt">
+            {report.source.map((line) => (
+              <div
+                key={line.line}
+                className={cn('code-line', line.line === report.line && 'active')}
+              >
+                <span className="line-number">{line.line}</span>
+                <code>{line.text}</code>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+      <Section level={level(base + 1)} title="Everything the tools recorded">
+        {report.observations.map((o) => (
+          <Evidence key={o.context} observation={o} />
+        ))}
+      </Section>
+      <details className="wb-more">
+        <summary>Where this comes from, and its limits</summary>
+        <dl className="wb-facts">
+          <dt>Read from</dt>
+          <dd>{origin}</dd>
+          <dt>Rule</dt>
+          <dd>
+            <code>{report.finding.ruleId}</code>
+          </dd>
+          <dt>Not checked</dt>
+          <dd>
+            Whether the module loads, what it exports, production builds and server-side rendering
+            in Vite.
+          </dd>
+        </dl>
+      </details>
+    </>
+  );
+}
+/** The evidence can also hold a note about the Node runtime of another tool. */
+const untested = (o: Observation) =>
+  o.evidence.some(
     (e) =>
       e.label === 'Unverified version' &&
       e.value.includes(` ${o.version.replace(/^v/, '')} was not tested`),
   );
+function Evidence({ observation: o }: { observation: Observation }) {
+  const name = toolNames[o.context];
+  const facts = o.evidence.filter((e) => e.kind !== 'trace');
+  const trace = o.evidence.filter((e) => e.kind === 'trace');
   return (
-    <button
-      className="resolver-card"
-      data-selected={selected}
-      aria-pressed={selected}
-      onClick={onSelect}
-    >
-      <span className="resolver-name">
-        <ContextIcon context={o.context} />
-        {names[o.context]}
-      </span>
-      <span className="context-version">
-        {o.version}
-        {untested && ' · not tested'}
-      </span>
-      <span className={cn('status', o.status)}>
-        <StatusIcon status={o.status} />
-        {statuses[o.status]}
-      </span>
-      <span className="target-label">Resolves to</span>
-      <code className="target-path">{o.target || 'No target found'}</code>
-      <span className="more">
-        View evidence <span aria-hidden="true">↗</span>
-      </span>
-    </button>
+    <details className="evidence">
+      <summary>
+        {name}
+        <span>
+          {plural(facts.length, 'fact', 'facts')}
+          {trace.length > 0 && ` and a trace of ${plural(trace.length, 'line', 'lines')}`}
+        </span>
+      </summary>
+      <dl className="wb-facts">
+        {facts.map((e, i) => (
+          <div key={i}>
+            <dt>{e.label}</dt>
+            <dd>
+              {e.value.includes('\n') ? (
+                <pre tabIndex={0} role="region" aria-label={`${name}: ${e.label}`}>
+                  {e.value}
+                </pre>
+              ) : (
+                e.value
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {trace.length > 0 && (
+        <pre tabIndex={0} role="region" aria-label={`${name}: compiler trace`}>
+          {trace.map((e) => e.value).join('\n')}
+        </pre>
+      )}
+    </details>
   );
 }

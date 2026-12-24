@@ -14,4 +14,8 @@ Automated checks (axe, WCAG 2.0/2.1/2.2 A and AA tags) run on the app and site i
 | Long identifiers    | 400-character importer paths and specifiers wrap without horizontal page scroll                                                                                                            | Visual baseline `long-identifiers-dark`                                                          |
 | Contrast and themes | Both themes pass axe colour-contrast on every audited view                                                                                                                                 | Automated                                                                                        |
 
+## Update — 24 December 2026, inspector redesign
+
+The imports are now one list with one tab stop, arrow keys, Home and End. There are no evidence tabs; each tool's evidence opens in place. The signs in the list have a text for screen readers. On narrow screens the list and the answer take turns; focus moves to the answer and back to the chosen import. The browser tests cover this, and axe passes on every audited view in both themes. The rows about evidence tabs, scope buttons and Inspect the evidence above describe the earlier layout.
+
 **Not done:** a pass with VoiceOver, NVDA or JAWS. Screen-reader output was inferred from roles and names in the accessibility tree, not heard. Windows High Contrast / forced-colours mode was not checked. These remain release follow-ups.

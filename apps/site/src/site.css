@@ -1,21 +1,21 @@
 /* ModuleLens project site. One import and three answers carry the page; everything around them
    stays quiet. Layout and controls are the same in all three Lens repositories (kit.css). */
 .site {
-  --s-page: var(--panel);
+  --s-page: var(--surface);
   --s-tint: var(--bg);
-  --s-code: var(--surface);
-  --s-ink: var(--text);
+  --s-code: var(--panel);
+  --s-ink: var(--ink);
   --s-muted: var(--muted);
-  --s-line: var(--border);
+  --s-line: var(--line);
   --s-accent: var(--accent);
 }
 .site .s-tint {
-  --s-code: var(--panel);
+  --s-code: var(--surface);
 }
 .site-preview {
   margin-left: 3px;
   padding: 4px 7px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 5px;
   color: var(--muted);
   font-size: var(--text-caption);
@@ -63,13 +63,13 @@
   font-weight: 600;
 }
 .answers-imports button:hover {
-  background: var(--surface);
+  background: var(--panel);
 }
 .answers-imports button:focus-visible {
   outline-offset: -3px;
 }
 .answers-imports button[aria-pressed='true'] {
-  background: var(--accent-wash);
+  background: var(--accent-soft);
   box-shadow: inset 3px 0 var(--s-accent);
 }
 .answers-imports button[aria-pressed='true'] b {
@@ -107,11 +107,11 @@
   overflow-wrap: anywhere;
 }
 .answers-tools p > :first-child {
-  color: var(--cyan);
+  color: var(--good);
   font-weight: 600;
 }
 .answers-tools .is-unresolved p > :first-child {
-  color: var(--error);
+  color: var(--bad);
 }
 .answers-tools .is-not_applicable p > :first-child {
   color: var(--s-muted);
@@ -139,51 +139,10 @@
 /* The recorded inspector, framed as one element of the page */
 .product-frame {
   overflow: clip;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 13px;
-  background: var(--panel);
+  background: var(--surface);
   box-shadow: var(--shadow);
-}
-.embedded-inspector {
-  min-height: 0;
-}
-.embedded-inspector .app-header {
-  padding: 15px 21px;
-  min-height: 66px;
-  gap: 15px;
-}
-.embedded-inspector .app-header .brand {
-  font-size: var(--text-md);
-}
-.embedded-inspector .app-header .brand-mark {
-  width: 29px;
-  height: 29px;
-}
-.embedded-inspector .project-label {
-  display: none;
-}
-.embedded-inspector .version-label {
-  font-size: var(--text-caption);
-}
-.embedded-inspector .notice {
-  width: calc(100% - 36px);
-  margin-top: 18px;
-}
-.embedded-inspector .app-layout {
-  padding: 18px;
-  gap: 15px;
-}
-.embedded-inspector .workspace {
-  padding: 22px;
-}
-.embedded-inspector .workspace-intro h3 {
-  font-size: 1.625rem;
-}
-.embedded-inspector .evidence-panel {
-  padding: 21px 17px;
-}
-.embedded-inspector .resolver-card {
-  padding: 13px;
 }
 @media (max-width: 900px) {
   .answers-file {
@@ -205,32 +164,5 @@
   }
   .answers-finding {
     min-height: 0;
-  }
-  .embedded-inspector .app-header {
-    padding: 14px;
-    gap: 12px;
-  }
-  .embedded-inspector .app-header .version-label {
-    display: none;
-  }
-  .embedded-inspector .header-right {
-    width: 100%;
-  }
-  .embedded-inspector .notice {
-    width: calc(100% - 24px);
-    margin-top: 12px;
-  }
-  .embedded-inspector .app-layout {
-    padding: 12px;
-    gap: 13px;
-  }
-  .embedded-inspector .workspace {
-    padding: 21px 15px;
-  }
-  .embedded-inspector .evidence-panel {
-    padding: 21px 16px;
-  }
-  .embedded-inspector .workspace-intro h3 {
-    font-size: 1.5rem;
   }
 }

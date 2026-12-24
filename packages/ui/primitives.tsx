@@ -86,15 +86,3 @@ export function Mark({ small = false }: { small?: boolean }) {
 export function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
-/** Heading whose level shifts down when the inspector is embedded in a page with its own h1. */
-export function Heading({
-  level,
-  ref,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement> & {
-  level: number;
-  ref?: React.Ref<HTMLHeadingElement>;
-}) {
-  const Tag = `h${Math.min(Math.max(level, 1), 6)}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-  return <Tag ref={ref} {...props} />;
-}

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {
   parseAnalysisTask,
@@ -11,7 +11,18 @@ const preview = (file: string) =>
   path.join(process.env.MODULELENS_PREVIEW_DIR || 'test-results/preview', file);
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
+import { answer } from '../../packages/ui/wording';
 import { binary, startServer, workspace } from '../support/server.mjs';
+
+// What the inspector says about the two imports that most journeys use.
+const aliasAnswer = "Node can't find this import. TypeScript and Vite can.";
+const pairAnswer = 'The tools find different files, and that is correct.';
+const row = (page: Page, specifier: string) =>
+  page.getByRole('option').filter({ has: page.getByText(specifier, { exact: true }) });
+const answers = (page: Page) => page.locator('.tools tbody tr');
+const toolRow = (page: Page, tool: string) => answers(page).filter({ hasText: tool });
+/** On a narrow screen the list comes first; choosing the selected import opens its answer. */
+const openAnswer = (page: Page) => page.getByRole('option', { selected: true }).click();
 
 test('recorded results, scope changes, search, evidence, and privacy-aware export', async ({
   page,
@@ -19,18 +30,21 @@ test('recorded results, scope changes, search, evidence, and privacy-aware expor
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    "Node can't find 3 of these 6 imports.",
+  );
+  await page.getByRole('button', { name: 'With a problem' }).click();
+  await expect(page.getByRole('option')).toHaveCount(3);
+  await page.getByRole('group', { name: 'Tools to ask' }).getByText('Node').click();
   await expect(
-    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
+    page.getByRole('heading', { name: 'TypeScript and Vite find the same target.' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Node · ESM', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'The selected resolvers found a target.' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: '@modulelens/example-kit', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Different files. The same package.' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Export report', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('All 6 imports were found.');
+  await page.getByRole('button', { name: /^All/ }).click();
+  await row(page, '@modulelens/example-kit').click();
+  await expect(page.getByRole('heading', { name: pairAnswer })).toBeVisible();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.getByLabel('Include source excerpt')).not.toBeChecked();
   const exportPreview = page.getByRole('region', { name: 'Export preview' });
   await expect(page.getByText(/Source excerpt excluded; compiler trace excluded\./)).toBeVisible();
@@ -69,11 +83,11 @@ test('recorded results, scope changes, search, evidence, and privacy-aware expor
     }),
   ).toBe(true);
   // Wait for dialog focus restoration before sending the next shortcut.
-  await expect(page.getByRole('button', { name: 'Export report', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeFocused();
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('textbox', { name: 'Search imports' })).toBeFocused();
   await page.getByRole('textbox', { name: 'Search imports' }).fill('not-an-import');
-  await expect(page.getByText('No matching literal imports.')).toBeVisible();
+  await expect(page.getByText('Nothing matches')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -107,7 +121,7 @@ for (const delayed of ['imports', 'watch'] as const) {
     try {
       await page.goto(server.url);
       await requested;
-      if (delayed === 'watch') await expect(page.locator('.resolver-card')).toHaveCount(3);
+      if (delayed === 'watch') await expect(answers(page)).toHaveCount(3);
       if (delayed === 'imports')
         await fs.rename(
           path.join(project.root, 'src/main.ts'),
@@ -127,8 +141,9 @@ for (const delayed of ['imports', 'watch'] as const) {
         await expect(page.getByText('src/new.ts', { exact: true })).toBeVisible();
         await expect(page.getByText('src/main.ts', { exact: true })).toHaveCount(0);
       }
-      await expect(page.getByText(/in project generation 2\./)).toBeVisible();
-      await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+      await expect(page.getByText('Up to date', { exact: true })).toBeVisible();
+      await page.getByText('Where this comes from, and its limits').click();
+      await expect(page.getByText(/project state 2\)/)).toBeVisible();
     } finally {
       release();
       server.close();
@@ -141,15 +156,13 @@ for (const theme of ['dark', 'light'] as const) {
   test(`${theme} theme is accessible and captured for review`, async ({ page }) => {
     await page.addInitScript((theme) => localStorage.setItem('modulelens-theme', theme), theme);
     await page.goto('/');
-    await expect(
-      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
     const audit = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
       .analyze();
     expect(audit.violations).toEqual([]);
     await page.screenshot({ path: preview(`app-${theme}.png`), fullPage: true });
-    await page.getByRole('button', { name: 'Export report', exact: true }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Export preview' })).toBeVisible();
     const dialogAudit = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
@@ -170,15 +183,13 @@ for (const theme of ['dark', 'light'] as const) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript((theme) => localStorage.setItem('modulelens-theme', theme), theme);
     await page.goto('/');
-    await page.getByRole('button', { name: '@modulelens/example-kit', exact: true }).click();
-    await page.getByRole('button', { name: 'Export report', exact: true }).click();
+    await row(page, '@modulelens/example-kit').click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
     const exported = (await (await download).path())!;
-    await page.getByRole('button', { name: '@/lib/money', exact: true }).first().click();
-    await expect(
-      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-    ).toBeVisible();
+    await row(page, '@/lib/money').last().click();
+    await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
 
     // Keyboard-only: focus the footer action and choose the exported file.
     const open = page.getByRole('button', { name: 'Open report', exact: true });
@@ -186,26 +197,21 @@ for (const theme of ['dark', 'light'] as const) {
     const chooser = page.waitForEvent('filechooser');
     await page.keyboard.press('Enter');
     await (await chooser).setFiles(exported);
-    const notice = page.getByRole('status').filter({ hasText: 'Saved report · offline evidence.' });
+    const notice = page.getByRole('status').filter({ hasText: 'Saved report.' });
     await expect(notice).toContainText('no project tools ran');
     await expect(page.getByText('Saved report', { exact: true })).toBeVisible();
-    await expect(page.getByText('Saved observations', { exact: true })).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Different files. The same package.' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: pairAnswer })).toBeVisible();
     // Contexts cannot be changed or re-run: the report is shown as recorded.
     await expect(page.getByRole('button', { name: 'Re-run' })).toHaveCount(0);
-    await expect(page.getByText('Recorded in', { exact: true })).toBeVisible();
-    await expect(page.locator('.import-button[aria-current]')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Tools to ask' })).toHaveCount(0);
+    await expect(page.getByRole('option')).toHaveCount(0);
     const audit = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
       .analyze();
     expect(audit.violations).toEqual([]);
     await page.screenshot({ path: preview(`saved-report-${theme}.png`), fullPage: true });
-    await page.getByRole('button', { name: 'Close saved report' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'Close report' }).click();
+    await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
     await expect(page.getByText('Recorded example', { exact: true })).toBeVisible();
 
     // A report saved by the CLI opens in the browser through the same contract.
@@ -233,8 +239,7 @@ for (const theme of ['dark', 'light'] as const) {
       expect(saved.status, saved.stderr).toBe(1);
       await page.locator('input[type=file]').setInputFiles(file);
       await expect(notice).toContainText('cli-report.json');
-      await expect(page.getByText('Recorded in', { exact: true })).toBeVisible();
-      await expect(page.locator('.resolver-card')).toHaveCount(2);
+      await expect(answers(page)).toHaveCount(2);
 
       // Newer formats and non-JSON files are refused before anything renders.
       const newer = path.join(dir, 'newer.json');
@@ -254,8 +259,8 @@ for (const theme of ['dark', 'light'] as const) {
         buffer: Buffer.from('{'),
       });
       await expect(page.getByRole('alert')).toContainText('The selected file is not JSON.');
-      // Choosing an import leaves the saved report for the recorded view.
-      await page.getByRole('button', { name: 'node:path', exact: true }).click();
+      // Closing the saved report leads back to the recorded example.
+      await page.getByRole('button', { name: 'Close report' }).click();
       await expect(notice).toHaveCount(0);
       await expect(page.getByText('Recorded example', { exact: true })).toBeVisible();
     } finally {
@@ -272,12 +277,16 @@ for (const theme of ['dark', 'light'] as const) {
 test('mobile layout stays within the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(
-    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-  ).toBeVisible();
+  // The list and the answer take turns: choose an import, then go back to the same row.
+  await expect(page.getByRole('heading', { name: aliasAnswer })).toBeHidden();
+  await openAnswer(page);
+  await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
+  await expect(page.getByRole('option')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: /Node · ESM.*Unresolved/ }).click();
-  await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
+  await page.getByText('Node1 fact').click();
+  await expect(page.getByText('Resolver response')).toBeVisible();
+  await page.getByRole('button', { name: 'All imports' }).click();
+  await expect(page.getByRole('option', { selected: true })).toBeFocused();
   await page.screenshot({ path: preview('app-mobile.png'), fullPage: true });
 });
 
@@ -286,16 +295,17 @@ test('live local session gates trust and queries actual project tools @live', as
   try {
     await page.goto(server.url);
     await expect(
-      page.getByRole('heading', { name: 'Your project, your permission.' }),
+      page.getByRole('heading', { name: 'Do you trust @modulelens/demo?' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Trust project for this session' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-    ).toBeVisible();
-    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
+    await expect(page.getByText(/^Asked at /)).toBeVisible();
     expect(page.url()).not.toContain('session=');
-    await page.getByRole('button', { name: /Node · ESM.*Unresolved/ }).click();
-    await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
+    await expect(toolRow(page, 'Node')).toContainText('not found');
+    // Marks appear only for imports that were asked about.
+    await expect(page.locator('.wb-row .marks')).toHaveCount(1);
+    await page.locator('.evidence summary').filter({ hasText: 'Node' }).click();
+    await expect(page.getByText('Resolver response')).toBeVisible();
   } finally {
     server.close();
   }
@@ -334,7 +344,7 @@ test('live session rejects responses outside the contract before rendering them'
     await expect(page.getByRole('alert')).toContainText(
       'uses report format 2. This ModuleLens build reads format 1 only.',
     );
-    await expect(page.getByText('Live observations', { exact: true })).toBeHidden();
+    await expect(answers(page)).toHaveCount(0);
     await page.waitForTimeout(1000); // More than two polling intervals.
     expect(polls).toBe(2);
     body = { status: 'completed', id: 'contract-test', report: { ...report, extra: true } };
@@ -342,7 +352,7 @@ test('live session rejects responses outside the contract before rendering them'
     await expect(page.getByRole('alert')).toContainText(
       'The analysis report did not match the expected format at the top level',
     );
-    await expect(page.getByText('Live observations', { exact: true })).toBeHidden();
+    await expect(answers(page)).toHaveCount(0);
   } finally {
     server.close();
   }
@@ -357,9 +367,7 @@ test('project site explains the tool and contains a working recorded inspector',
     /\/releases\/latest$/,
   );
   await page.getByRole('link', { name: 'Try it in the browser' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
   const audit = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
@@ -375,10 +383,8 @@ test('project site uses only bundled recorded data', async ({ page }) => {
   page.on('request', (request) => requests.push(request.url()));
   await page.goto('http://127.0.0.1:5174/modulelens/');
   await page.getByRole('link', { name: 'Try it in the browser' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-  ).toBeVisible();
-  await page.getByRole('tab', { name: 'Trace' }).click();
+  await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
+  await row(page, 'node:path').click();
   // No visitor source upload, hosted execution or local session: one origin and no API calls.
   expect(requests.filter((url) => new URL(url).origin !== 'http://127.0.0.1:5174')).toEqual([]);
   expect(requests.filter((url) => new URL(url).pathname.includes('/api/'))).toEqual([]);
@@ -444,23 +450,24 @@ async function smallestVisibleFontSize(page: import('@playwright/test').Page) {
   });
 }
 
-test('accessibility baseline: text floor and keyboard tabs', async ({ page }) => {
+test('accessibility baseline: text floor and arrow keys in the list', async ({ page }) => {
   await page.goto('/');
-  await expect(
-    page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
-  const first = page.getByRole('tab', { name: 'Configuration' });
-  const last = page.getByRole('tab', { name: 'Trace' });
+  const first = page.getByRole('option').first();
+  const last = page.getByRole('option').last();
   await expect(last).toHaveAttribute('tabindex', '-1');
-  await first.focus();
+  await page.getByRole('option', { selected: true }).focus();
   await page.keyboard.press('End');
   await expect(last).toBeFocused();
   await expect(last).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    page.getByRole('heading', { name: 'Node has this module. The browser does not.' }),
+  ).toBeVisible();
   await page.keyboard.press('Home');
   await expect(first).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
-  await expect(last).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(first).toBeFocused();
 });
 
 test('theme follows the system and survives blocked storage', async ({ page }) => {
@@ -481,7 +488,7 @@ test('theme follows the system and survives blocked storage', async ({ page }) =
 test('site keeps one heading outline and the text floor', async ({ page }) => {
   await page.goto('http://127.0.0.1:5174/modulelens/');
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 3, name: 'Follow the import.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: /imports\.$/ })).toBeVisible();
   expect(await smallestVisibleFontSize(page)).toBeGreaterThanOrEqual(12);
 });
 
@@ -535,9 +542,8 @@ for (const theme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: 960 });
         await page.goto(surface === 'app' ? '/' : 'http://127.0.0.1:5174/modulelens/');
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(
-          page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-        ).toBeVisible();
+        await openAnswer(page);
+        await expect(page.getByRole('heading', { name: aliasAnswer })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
@@ -547,21 +553,15 @@ for (const theme of ['light', 'dark'] as const) {
         expect(await logo.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(
           0,
         );
-        await page.getByRole('button', { name: /Node · ESM.*Unresolved/ }).click();
-        await expect(page.getByRole('button', { name: /Node · ESM.*Unresolved/ })).toHaveAttribute(
-          'aria-pressed',
-          'true',
-        );
-        await expect(page.getByRole('tabpanel').getByText('Resolver response')).toBeVisible();
-        const response = page.getByRole('region', { name: 'Resolver response value' });
+        await page.locator('.evidence summary').filter({ hasText: 'Node' }).click();
+        const response = page.getByRole('region', { name: 'Node: Resolver response' });
         await expect(response).toBeVisible();
         expect(await response.evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(320);
         await response.focus();
         await expect(response).toBeFocused();
         await page.keyboard.press('End');
         await expect.poll(() => response.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-        await page.getByRole('button', { name: 'Inspect the evidence', exact: true }).click();
-        await expect(page.getByRole('heading', { name: 'Evidence', exact: true })).toBeFocused();
+        await page.getByText('Where this comes from, and its limits').click();
         const audit = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
           .analyze();
@@ -618,24 +618,20 @@ test('a saved report is usable without trusting the current live project', async
   try {
     await page.goto(server.url);
     await expect(
-      page.getByRole('heading', { name: 'Your project, your permission.' }),
+      page.getByRole('heading', { name: 'Do you trust @modulelens/demo?' }),
     ).toBeVisible();
     await page.locator('input[type=file]').setInputFiles({
       name: 'offline.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(examples.reports[0])),
     });
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Saved report · offline evidence.' }),
-    ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Your project, your permission.' })).toHaveCount(
+    await expect(page.getByRole('status').filter({ hasText: 'Saved report.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Do you trust @modulelens/demo?' })).toHaveCount(
       0,
     );
-    await expect(page.locator('.resolver-card')).toHaveCount(
-      examples.reports[0].observations.length,
-    );
+    await expect(answers(page)).toHaveCount(examples.reports[0].observations.length);
     await expect(
-      page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+      page.getByRole('heading', { name: answer(examples.reports[0]).title, exact: true }),
     ).toBeVisible();
     expect(starts).toBe(0);
   } finally {
@@ -691,19 +687,15 @@ for (const delayed of ['imports', 'analysis'] as const) {
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(examples.reports[0])),
       });
-      await expect(
-        page.getByRole('status').filter({ hasText: 'Saved report · offline evidence.' }),
-      ).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Saved report.' })).toBeVisible();
       release();
       if (delayed === 'analysis') await expect.poll(() => cancellations).toBe(1);
       await page.waitForTimeout(800); // More than two polling intervals after the held response.
       expect(starts).toBe(delayed === 'imports' ? 0 : 1);
       expect(polls).toBe(0);
-      await expect(page.locator('.resolver-card')).toHaveCount(
-        examples.reports[0].observations.length,
-      );
+      await expect(answers(page)).toHaveCount(examples.reports[0].observations.length);
       await expect(
-        page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+        page.getByRole('heading', { name: answer(examples.reports[0]).title, exact: true }),
       ).toBeVisible();
     } finally {
       release();
@@ -741,15 +733,11 @@ test('late starts are cancelled and refresh keeps a visibly stale matching resul
   try {
     await page.goto(server.url);
     await expect.poll(() => firstId).not.toBe('');
-    await page.getByRole('button', { name: '@modulelens/example-kit', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Different files. The same package.' }),
-    ).toBeVisible();
+    await row(page, '@modulelens/example-kit').click();
+    await expect(page.getByRole('heading', { name: pairAnswer })).toBeVisible();
     release!();
     await expect.poll(() => deleted).toContain(firstId);
-    await expect(
-      page.getByRole('heading', { name: 'The alias stops before the runtime.' }),
-    ).toBeHidden();
+    await expect(page.getByRole('heading', { name: aliasAnswer })).toBeHidden();
     let finish: (() => void) | undefined;
     const refresh = new Promise<void>((resolve) => {
       finish = resolve;
@@ -760,14 +748,13 @@ test('late starts are cancelled and refresh keeps a visibly stale matching resul
       await route.fulfill({ response });
     });
     await page.getByRole('button', { name: 'Re-run', exact: true }).click();
-    await expect(page.getByText('Stale · refreshing observations…', { exact: true })).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Different files. The same package.' }),
-    ).toBeVisible();
-    await expect(page.getByText(/Request revision 1 · Observed/)).toBeVisible();
+    await expect(page.getByText('Asking again…', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: pairAnswer })).toBeVisible();
+    await page.getByText('Where this comes from, and its limits').click();
+    await expect(page.getByText(/request 1\)/)).toBeVisible();
     finish!();
-    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Request revision 2 · Observed/)).toBeVisible();
+    await expect(page.getByText(/^Asked at /)).toBeVisible();
+    await expect(page.getByText(/request 2\)/)).toBeVisible();
   } finally {
     release?.();
     server.close();
@@ -807,17 +794,21 @@ test('saved evidence never inherits a previous live observation time or revision
   );
   try {
     await page.goto(server.url);
-    await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Request revision 1 · Observed/)).toBeVisible();
+    await expect(page.getByText(/^Asked at /)).toBeVisible();
+    await page.getByText('Where this comes from, and its limits').click();
+    await expect(page.getByText(/request 1\)/)).toBeVisible();
     await page.locator('input[type=file]').setInputFiles({
       name: 'offline.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(examples.reports[0])),
     });
-    await expect(page.getByText('Saved observations', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Request revision.*Observed/)).toHaveCount(0);
+    await expect(page.getByText('Saved report.', { exact: true })).toBeVisible();
+    await page.getByText('Where this comes from, and its limits').click();
+    await expect(page.getByText(/^Saved report from the project/)).toBeVisible();
+    await expect(page.getByText(/request \d+/)).toHaveCount(0);
+    await expect(page.getByText(/^Asked at /)).toHaveCount(0);
     await expect(
-      page.getByRole('heading', { name: examples.reports[0].finding.title, exact: true }),
+      page.getByRole('heading', { name: answer(examples.reports[0]).title, exact: true }),
     ).toBeVisible();
   } finally {
     server.close();
@@ -852,7 +843,7 @@ test('a saved report marks only the resolvers whose version was not tested', asy
   });
   await expect(page.getByText('8.4.99 · not tested', { exact: true })).toBeVisible();
   await expect(page.getByText('v24.24.99 · not tested', { exact: true })).toBeVisible();
-  await expect(page.getByText(/ · not tested$/)).toHaveCount(2);
+  await expect(answers(page).filter({ hasText: 'not tested' })).toHaveCount(2);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     const { violations } = await new AxeBuilder({ page }).analyze();
@@ -889,7 +880,7 @@ test('live discovery exposes skipped forms and scan limits without invented impo
   try {
     await page.goto(server.url);
     await expect(
-      page.getByText('Discovery stopped at a scan limit.', { exact: false }),
+      page.getByText('This project is large, so the list is not complete.', { exact: false }),
     ).toBeVisible();
     await page.getByText('2 imports or files skipped', { exact: true }).click();
     await expect(page.getByText('src/computed.ts:2 · computed', { exact: true })).toBeVisible();
@@ -945,14 +936,19 @@ for (const theme of ['dark', 'light'] as const) {
       const status = page.locator('#watch-status');
       await expect(status).toContainText('Watching 5 source, config and lock files.');
       // Discovery order follows the filesystem, so choose the aliased import explicitly.
-      await page.getByRole('button', { name: '@/lib/money', exact: true }).click();
-      await page.getByRole('button', { name: 'TypeScript', exact: true }).click();
-      await page.getByRole('button', { name: 'Vite · client', exact: true }).click();
-      await expect(page.getByRole('button', { name: /Node · ESM.*Unresolved/ })).toBeVisible();
-      await page.getByRole('button', { name: 'TypeScript', exact: true }).click();
-      await expect(page.getByRole('button', { name: /TypeScript.*Resolved/ })).toBeVisible();
-      await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
-      await expect(page.getByText(/in project generation 1\./)).toBeVisible();
+      await row(page, '@/lib/money').click();
+      const ask = page.getByRole('group', { name: 'Tools to ask' });
+      await ask.getByRole('button', { name: 'TypeScript' }).click();
+      await ask.getByRole('button', { name: 'Vite' }).click();
+      await expect(answers(page)).toHaveCount(1);
+      await expect(toolRow(page, 'Node')).toContainText('not found');
+      // The last tool cannot be switched off.
+      await expect(ask.getByRole('button', { name: 'Node' })).toBeDisabled();
+      await ask.getByRole('button', { name: 'TypeScript' }).click();
+      await expect(toolRow(page, 'TypeScript')).toContainText('src/lib/money.ts');
+      await expect(page.getByText('Up to date', { exact: true })).toBeVisible();
+      await page.getByText('Where this comes from, and its limits').click();
+      await expect(page.getByText(/project state 1\)/)).toBeVisible();
 
       // Hold the refreshed analysis so the stale state is observable.
       let finish: (() => void) | undefined;
@@ -966,22 +962,20 @@ for (const theme of ['dark', 'light'] as const) {
       });
       await project.put('tsconfig.json', { compilerOptions: { moduleResolution: 'Bundler' } });
       await expect(status).toContainText('Configuration changed: tsconfig.json.');
-      await expect(
-        page.getByText('Stale · refreshing observations…', { exact: true }),
-      ).toBeVisible();
-      await expect(page.getByRole('button', { name: /TypeScript.*Resolved/ })).toBeVisible();
+      await expect(page.getByText('Asking again…', { exact: true })).toBeVisible();
+      await expect(toolRow(page, 'TypeScript')).toContainText('src/lib/money.ts');
       const audit = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
         .analyze();
       expect(audit.violations).toEqual([]);
       await page.screenshot({ path: preview(`watch-stale-${theme}.png`), fullPage: true });
       finish!();
-      await expect(page.getByRole('button', { name: /TypeScript.*Unresolved/ })).toBeVisible();
-      await expect(page.getByText('Live observations', { exact: true })).toBeVisible();
-      await expect(page.getByText(/in project generation 2\./)).toBeVisible();
+      await expect(toolRow(page, 'TypeScript')).toContainText('not found');
+      await expect(page.getByText('Up to date', { exact: true })).toBeVisible();
+      await expect(page.getByText(/project state 2\)/)).toBeVisible();
 
-      // The selected file disappears: the sidebar says so instead of silently switching.
-      await page.getByRole('button', { name: './lib/money', exact: true }).click();
+      // The selected file disappears: the list says so instead of silently switching.
+      await row(page, './lib/money').click();
       await fs.rename(
         path.join(project.root, 'src/other.ts'),
         path.join(project.root, 'src/renamed.ts'),
@@ -997,9 +991,9 @@ for (const theme of ['dark', 'light'] as const) {
       await page.keyboard.press('Enter');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await expect(status).toHaveText('Off. Results refresh when you select Re-run.');
-      await expect(
-        page.getByText(/Re-run after changes, or turn on Watch project\./),
-      ).toBeVisible();
+      // Without watching the inspector cannot know whether the answer is still true.
+      await expect(page.getByText('Up to date', { exact: true })).toHaveCount(0);
+      await expect(page.getByText(/^Asked at /)).toBeVisible();
     } finally {
       server.close();
       await project.close();
@@ -1019,7 +1013,7 @@ test('reflow at 320 CSS pixels (400% zoom) keeps app and site usable without sid
     );
   }
   await page.goto('/');
-  await page.getByRole('button', { name: 'Export report', exact: true }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
@@ -1033,22 +1027,16 @@ test('keyboard only: choose an import, inspect evidence, export and return focus
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to import inspection' })).toBeFocused();
   await page.keyboard.press('Control+k');
+  await expect(page.getByRole('textbox', { name: 'Search imports' })).toBeFocused();
   await page.keyboard.type('example-kit');
-  // Tab from search to the first matching import and choose it.
-  for (let i = 0; i < 6; i++) {
-    await page.keyboard.press('Tab');
-    if (
-      await page
-        .getByRole('button', { name: '@modulelens/example-kit', exact: true })
-        .evaluate((el) => el === document.activeElement)
-    )
-      break;
-  }
+  // Search, filters, then one stop for the whole list.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(row(page, '@modulelens/example-kit')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(
-    page.getByRole('heading', { name: 'Different files. The same package.' }),
-  ).toBeVisible();
-  const exportButton = page.getByRole('button', { name: 'Export report', exact: true });
+  await expect(page.getByRole('heading', { name: pairAnswer })).toBeVisible();
+  const exportButton = page.getByRole('button', { name: 'Export', exact: true });
   await exportButton.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -1056,7 +1044,7 @@ test('keyboard only: choose an import, inspect evidence, export and return focus
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(exportButton).toBeFocused();
   // Open the help dialog with the keyboard; focus returns to its trigger as well.
-  const help = page.getByRole('button', { name: 'How to run ModuleLens locally' });
+  const help = page.getByRole('button', { name: 'Use your project' });
   await help.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -1064,11 +1052,10 @@ test('keyboard only: choose an import, inspect evidence, export and return focus
   await expect(help).toBeFocused();
 });
 
-test('reduced motion: evidence navigation does not animate scrolling', async ({ page }) => {
+test('reduced motion: nothing keeps moving', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Inspect the evidence' }).click();
-  await expect(page.getByRole('heading', { name: 'Evidence', exact: true })).toBeFocused();
+  await openAnswer(page);
   const transitions = await page.evaluate(
     () =>
       [...document.querySelectorAll<HTMLElement>('body *')].filter((el) => {
@@ -1097,9 +1084,11 @@ test('a project without literal imports explains discovery and offers the CLI ne
   try {
     await page.goto(server.url);
     await expect(page.getByRole('heading', { name: 'No imports to inspect yet.' })).toBeVisible();
-    await expect(page.getByText(/No literal imports found\. Discovery reads/)).toBeVisible();
     await expect(
-      page.getByText('modulelens explain --project . --file src/index.ts'),
+      page.getByText(/^ModuleLens reads .* and found no import with a fixed name\.$/),
+    ).toBeVisible();
+    await expect(
+      page.getByText('modulelens explain --file src/index.ts --import <specifier> --trust'),
     ).toBeVisible();
     const audit = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
