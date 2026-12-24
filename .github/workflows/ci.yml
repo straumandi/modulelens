@@ -1,16 +1,7 @@
 name: Engineering quality
+# Every change is checked once, on its pull request. A merge does not repeat it on main;
+# warm-caches.yml keeps the caches that pull requests restore.
 on:
-  # Every change is checked on its pull request; a merge doesn't re-run CI on
-  # main. main only runs when a cache key changes, so pull requests keep
-  # restoring warm Rust, pnpm and Playwright caches (PR caches are only visible
-  # to their own PR).
-  push:
-    branches: [main]
-    paths:
-      - 'Cargo.lock'
-      - 'pnpm-lock.yaml'
-      - 'rust-toolchain.toml'
-      - '.github/workflows/ci.yml'
   pull_request:
 permissions:
   contents: read
@@ -20,116 +11,88 @@ concurrency:
 jobs:
   check:
     runs-on: sengi-basic-2-ubuntu-2404
-    timeout-minutes: 35
+    timeout-minutes: 15
+    # Read by the quality gate: this product has no external engine to test.
     outputs:
-      engine: ${{ steps.risk.outputs.engine }}
+      engine: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: ./.github/actions/setup
         with:
-          version: 11.25.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '24.22.1'
-          cache: pnpm
-      - name: Resolve Rust toolchain
-        id: rust-toolchain
-        run: |
-          channel=$(sed -n 's/^channel *= *"\([^"]*\)"/\1/p' rust-toolchain.toml | head -n 1)
-          test -n "$channel"
-          echo "channel=$channel" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: ${{ steps.rust-toolchain.outputs.channel }}
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: ci
-      - run: pnpm install --frozen-lockfile
-      - id: risk
-        run: echo 'engine=false' >> "$GITHUB_OUTPUT"
+          rust-cache: debug
       - run: pnpm check
-      - name: Resolve Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright Chromium
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      # The ubuntu-24.04 image already carries Chrome's system libraries. `--with-deps` apt-installed
-      # about 36 packages each run and took 700-800 s on slow mirror days (24-28 s otherwise).
-      - if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install chromium
-      - run: pnpm check:ui
-      # Pixel baselines in the pinned Playwright image (tools/visual.mjs, docs/VISUAL_TESTING.md).
-      - run: pnpm test:visual
-      # Linux x64 release archive: built, then smoke-tested outside the checkout (docs/RELEASING.md).
-      - run: pnpm package
-      - run: pnpm smoke:package
-      # The live browser journeys again, against the packaged binary and its bundled UI.
-      - run: pnpm test:packaged-ui
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: browser-review
-          path: test-results
-          retention-days: 7
-  security:
+  # Builds the Linux x64 release archive and tests it as users get it: the smoke test and all
+  # browser journeys use the packaged binary (docs/RELEASING.md).
+  browser:
     runs-on: sengi-basic-2-ubuntu-2404
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust-cache: release
+      # Without --with-deps: the runner image already has Chrome's system libraries.
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm package
+      - run: pnpm smoke:package
+      - run: pnpm test:packaged-ui
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-failures
+          path: test-results
+          retention-days: 7
+  # Pixel baselines. Everything runs inside the pinned Playwright image (docs/VISUAL_TESTING.md).
+  visual:
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node tools/visual.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: visual-failures
+          path: test-results
+          retention-days: 7
+  security:
+    runs-on: sengi-basic-2-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The secret scan reads the full history.
           fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.25.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '24.22.1'
-          package-manager-cache: false
-      - name: Resolve Rust toolchain
-        id: rust-toolchain
-        run: |
-          channel=$(sed -n 's/^channel *= *"\([^"]*\)"/\1/p' rust-toolchain.toml | head -n 1)
-          test -n "$channel"
-          echo "channel=$channel" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: ${{ steps.rust-toolchain.outputs.channel }}
       - name: Cache security tools
-        id: security-tools-cache
+        id: tools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools/bin
           key: security-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/security-tools.json') }}
-      - if: steps.security-tools-cache.outputs.cache-hit != 'true'
+      - if: steps.tools.outputs.cache-hit != 'true'
         run: node tools/install-security.mjs
       - name: Security checks
         env:
-          PATH_TOOLS: ${{ github.workspace }}/.tools/bin
-        run: |
-          export PATH="$PATH_TOOLS:$PATH"
-          pnpm check:security
+          # cargo-deny only reads Cargo.lock, so the runner's own Rust is enough.
+          RUSTUP_TOOLCHAIN: stable
+        run: PATH="$PWD/.tools/bin:$PATH" pnpm check:security
   quality-gate:
     if: always()
-    needs: [check, security]
+    needs: [check, browser, visual, security]
     runs-on: sengi-basic-2-ubuntu-2404
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '24.22.1'
-          package-manager-cache: false
       - env:
           JOB_RESULTS: ${{ toJSON(needs) }}
         run: node tools/quality-gate.mjs

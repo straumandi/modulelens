@@ -101,7 +101,7 @@ has an `unstable` form of this API and stays unsupported.
 
 ## Corpus and oracles
 
-`pnpm test:adapters` runs the existing fixture and `tests/resolver-matrix.test.mjs`.
+`pnpm test:integration` runs the existing fixture and `tests/resolver-matrix.test.mjs`.
 The corpus uses actual compiler/Vite/Node APIs, not protocol doubles. Conditional
 package exports select declarations for TypeScript, browser for Vite, and native
 import/require branches for Node. Blocked exports and missing dependencies remain

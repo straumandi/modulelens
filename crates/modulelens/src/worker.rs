@@ -82,7 +82,7 @@ async fn run(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let out = supervise(command, serde_json::to_vec(&request)?, cancel)
+    let out = supervise(command, serde_json::to_vec(&request)?, DEADLINE, cancel)
         .await
         .map_err(|e| anyhow::anyhow!(Redactor::for_project(root).redact(&e.to_string())))?;
     let envelope: Envelope = serde_json::from_slice(&out)
@@ -149,9 +149,12 @@ async fn bounded_read(
     }
     Ok(bytes)
 }
+/// How long project tools may take to answer one request.
+const DEADLINE: Duration = Duration::from_secs(25);
 async fn supervise(
     mut command: Command,
     input: Vec<u8>,
+    deadline: Duration,
     cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<Vec<u8>> {
     #[cfg(unix)]
@@ -199,7 +202,7 @@ async fn supervise(
     let result = tokio::select! {
         biased;
         _ = cancel.cancelled() => Err(anyhow::anyhow!("Analysis cancelled.")),
-        result = tokio::time::timeout(Duration::from_secs(25), operation) => result.unwrap_or_else(|_| Err(anyhow::anyhow!("Resolver timed out after 25 seconds."))),
+        result = tokio::time::timeout(deadline, operation) => result.unwrap_or_else(|_| Err(anyhow::anyhow!("Resolver timed out after {} seconds.", deadline.as_secs()))),
     };
     // Stop descendants even on successful EOF; cleanup must finish before the
     // caller publishes a terminal state or releases its concurrency permit.
@@ -231,6 +234,7 @@ mod tests {
         let crash = supervise(
             fixture("process.stderr.write('useful diagnostic'); process.exit(9)"),
             vec![],
+            DEADLINE,
             &token,
         )
         .await
@@ -242,7 +246,7 @@ mod tests {
         ] {
             let error = tokio::time::timeout(
                 Duration::from_secs(5),
-                supervise(fixture(script), vec![], &token),
+                supervise(fixture(script), vec![], DEADLINE, &token),
             )
             .await
             .unwrap()
@@ -250,14 +254,19 @@ mod tests {
             assert!(error.to_string().contains("size limit"));
         }
         assert!(
-            supervise(fixture(""), vec![], &token)
+            supervise(fixture(""), vec![], DEADLINE, &token)
                 .await
                 .unwrap()
                 .is_empty()
         );
-        let error = supervise(Command::new("/missing/modulelens-node"), vec![], &token)
-            .await
-            .unwrap_err();
+        let error = supervise(
+            Command::new("/missing/modulelens-node"),
+            vec![],
+            DEADLINE,
+            &token,
+        )
+        .await
+        .unwrap_err();
         assert!(error.to_string().contains("Cannot spawn"));
     }
     #[tokio::test]
@@ -287,7 +296,7 @@ mod tests {
         );
         let error = tokio::time::timeout(
             Duration::from_secs(20),
-            supervise(fixture(&script), vec![], &token),
+            supervise(fixture(&script), vec![], DEADLINE, &token),
         )
         .await
         .unwrap()
@@ -307,13 +316,18 @@ mod tests {
     async fn real_worker_hang_has_deadline() {
         let token = tokio_util::sync::CancellationToken::new();
         let error = tokio::time::timeout(
-            Duration::from_secs(30),
-            supervise(fixture("setInterval(()=>{},1000)"), vec![], &token),
+            Duration::from_secs(20),
+            supervise(
+                fixture("setInterval(()=>{},1000)"),
+                vec![],
+                Duration::from_secs(1),
+                &token,
+            ),
         )
         .await
         .unwrap()
         .unwrap_err();
-        assert!(error.to_string().contains("timed out"));
+        assert!(error.to_string().contains("timed out after 1 seconds"));
     }
 
     #[test]
