@@ -44,20 +44,11 @@ function mapping(r: Report): { pattern: string; targets: string } | null {
   const [pattern, targets] = (value(tool(r, 'typescript'), 'Path mapping') ?? '').split(' → ');
   return pattern && targets ? { pattern, targets } : null;
 }
-/** The path that Node computed for the import and that has no file. */
-const noFile = (o: Observation | undefined) =>
-  /^Missing: (.+)$/.exec(value(o, 'File existence') ?? '')?.[1];
-/**
- * True only when the evidence shows it: Node's ES module resolver computed a path without a file,
- * and another tool found exactly that path with an extension added.
- */
-function lacksExtension(r: Report): boolean {
-  const node = tool(r, 'node');
-  const path = noFile(node);
-  if (!path || value(node, 'Runtime mode') !== 'ES modules') return false;
-  return split(r).found.some((o) => o.target?.startsWith(`${path}.`));
-}
-const nodeMissing = (r: Report) => tool(r, 'node')?.status === 'unresolved';
+/** The path that Node computed for the import and that has no file. Early reports say "Missing: ". */
+const noFile = (o: Observation) =>
+  /^Missing(?: or non-file target)?: (.+)$/.exec(value(o, 'File existence') ?? '')?.[1];
+/** Another tool found it and Node did not. The finding says why, as far as the evidence shows it. */
+const onlyElsewhere = (r: Report) => r.finding.ruleId === 'runtime-unresolved';
 const browserStandIn = (r: Report) =>
   !!tool(r, 'vite')?.target?.startsWith('__vite-browser-external');
 const targets = (list: readonly Observation[]) => new Set(list.map((o) => o.target));
@@ -68,8 +59,7 @@ export function reason(r: Report): string {
   if (missing.length) {
     const alias = r.finding.ruleId === 'alias-runtime-gap' && mapping(r);
     if (missing.length === 1 && alias) return `Node doesn't know the alias ${alias.pattern}`;
-    if (missing.length === 1 && nodeMissing(r) && lacksExtension(r))
-      return 'Node needs the file extension';
+    if (missing.length === 1 && onlyElsewhere(r)) return r.finding.title.replace(/\.$/, '');
     return `${names(missing)} can't find it`;
   }
   if (silent.length) return `${names(silent)} gave no answer`;
@@ -96,11 +86,7 @@ export function answer(r: Report): { title: string; why: string } {
         why: `The import matches the path mapping ${alias.pattern} → ${alias.targets}${config ? ` in ${config}` : ''}. Node doesn't read TypeScript's path mappings, so the alias means nothing to it.${partial}`,
       };
     }
-    if (nodeMissing(r) && lacksExtension(r))
-      return {
-        title,
-        why: `The import has no file extension. Node wants the full file name in ES modules, and ${names(found)} ${found.length === 1 ? 'adds' : 'add'} what is missing.${partial}`,
-      };
+    if (onlyElsewhere(r)) return { title, why: `${r.finding.description}${partial}` };
     return {
       title,
       why: `${
@@ -157,10 +143,7 @@ export function next(r: Report, canSwitch: boolean): string {
       : ' If it only runs in the browser, Node does not matter here.';
     if (r.finding.ruleId === 'alias-runtime-gap')
       return `If this code runs directly in Node, use a mapping that Node supports, for example "imports" in package.json, or import the built file.${browser}`;
-    if (nodeMissing(r) && lacksExtension(r))
-      return `If this code runs directly in Node, write the full file name in the import. If you build it first, check the built file instead.${browser}`;
-    if (nodeMissing(r) && found.length)
-      return `Read Node's answer before you change your configuration.${browser}`;
+    if (onlyElsewhere(r)) return r.finding.nextStep;
     return 'Check the file name, the configuration in the table, and whether the package is installed.';
   }
   if (silent.length)

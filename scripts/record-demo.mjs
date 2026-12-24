@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -52,7 +53,12 @@ const recorded = {
   imports,
   reports,
 };
-const text = JSON.stringify(recorded, null, 2).replaceAll(root, '<workspace>');
+// ModuleLens itself writes the home folder as `~`, so the workspace can appear in both forms.
+const base = root.replace(/\/$/, '');
+const text = JSON.stringify(recorded, null, 2)
+  .replaceAll(base, '<workspace>')
+  .replaceAll(base.replace(os.homedir(), '~'), '<workspace>');
+if (text.includes('~/')) throw new Error('The recording contains a path in the home folder.');
 if (!validateRecordedExamples(JSON.parse(text))) {
   const [issue] = validateRecordedExamples.errors ?? [];
   throw new Error(

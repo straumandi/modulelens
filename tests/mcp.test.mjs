@@ -108,6 +108,57 @@ test('an agent finds and explains the broken import on both protocol revisions',
   }
 });
 
+test('a missing file extension is named only when the real tools show it', async () => {
+  const p = copy({
+    'src/plain.js': 'export const plain = 1;',
+    'src/entry.ts': "import './plain'; import './lib/amount'; import './nope'; import './lib';",
+    'src/old.cts': "import amount = require('./lib/amount');",
+  });
+  try {
+    const client = connect(binary, ['--project', p.root, '--trust']);
+    await client.initialize();
+    const ask = async (args) => {
+      const { structuredContent } = await client.call('explain_import', {
+        file: 'src/entry.ts',
+        ...args,
+      });
+      return structuredContent;
+    };
+    const named = 'Node needs the file extension.';
+    const source = await ask({ import: './lib/amount' });
+    assert.deepEqual([source.rule, source.title], ['runtime-unresolved', named]);
+    assert.match(source.description, /TypeScript and Vite found src\/lib\/amount\.ts\./);
+    assert.match(source.nextStep, /depends on how the project is built/);
+    const plain = await ask({ import: './plain', contexts: ['vite', 'node'] });
+    assert.deepEqual([plain.rule, plain.title], ['runtime-unresolved', named]);
+    assert.match(plain.nextStep, /Write "\.\/plain\.js" in the import/);
+    // The suggested import is the one that Node finds.
+    const fixed = await ask({ import: './plain.js', contexts: ['vite', 'node'] });
+    assert.equal(fixed.severity, 'success');
+
+    for (const args of [
+      { import: './nope' },
+      { import: './lib' },
+      { import: '@/lib/amount' },
+      { import: '@modulelens/example-kit/missing' },
+      { import: './lib/amount', contexts: ['typescript', 'vite'] },
+      { import: './lib/amount', contexts: ['node'] },
+      { import: './lib/amount', contexts: ['typescript', 'node'], mode: 'cjs' },
+      { file: 'src/old.cts', import: './lib/amount', contexts: ['typescript', 'node'] },
+    ])
+      assert.notEqual((await ask(args)).title, named, JSON.stringify(args));
+
+    // A catch-all path mapping never applies to a relative import.
+    const config = JSON.parse(fs.readFileSync(path.join(p.root, 'tsconfig.json'), 'utf8'));
+    config.compilerOptions.paths['*'] = ['./types/*'];
+    fs.writeFileSync(path.join(p.root, 'tsconfig.json'), JSON.stringify(config));
+    assert.equal((await ask({ import: './lib/amount' })).title, named);
+    await client.close();
+  } finally {
+    p.remove();
+  }
+});
+
 test('the tool list and the answers stay small', async () => {
   const client = connect(binary, ['--project', demo, '--trust']);
   await client.initialize();

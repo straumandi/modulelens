@@ -4,6 +4,9 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- When an import only lacks the file extension, the command line, the MCP server and the inspector say "Node needs the file extension", name the file that was found, and say what to write. The rule is still `runtime-unresolved`, so saved reports keep their format.
+- Fixed: in a local session the inspector never gave that hint, only in the recorded example.
+- An import that only Node can't find has a clearer text. The example in the inspector and on the website was recorded again with Vite 8.3.8 and Node 26.15.1.
 - The MCP tool `explain_import` gives a shorter answer: evidence only for resolvers that found no target or gave no answer, the path mapping of a broken alias, and notes that limit the answer. The new option `detail` shows everything as before. `read_report`, the command line and saved reports are unchanged.
 
 ## 0.1.3 - 2026-12-24

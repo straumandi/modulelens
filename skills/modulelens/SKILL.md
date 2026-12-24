@@ -47,6 +47,7 @@ jq '{finding, observations: [.observations[] | {context, version, status, target
 - `finding` has the conclusion: `ruleId`, `title`, `description` and `nextStep`.
 - Each entry in `observations` is one resolver: `status`, the resolved `target`, and `evidence` such as the configuration file and path mapping it used.
 - `alias-runtime-gap` means TypeScript or Vite know the alias and Node does not. A `paths` entry in `tsconfig.json` never configures Node. Fix it with `imports` in `package.json`, a build step that rewrites the path, or a relative import.
+- `runtime-unresolved` means another tool found the file and Node did not. If the title is "Node needs the file extension.", the next step says what to write. For a TypeScript source, check how the project is built before you choose an extension.
 - Different targets can be normal: TypeScript often resolves to a `.d.ts` file and Node to the `.js` file of the same package.
 
 ## Rules for your answer

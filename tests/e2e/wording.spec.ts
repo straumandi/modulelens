@@ -46,28 +46,26 @@ test('an alias that Node does not know names the mapping and the file it comes f
   ]);
 });
 
-test('a missing extension is only named when the recorded paths show it', () => {
+test('a missing extension is explained with the words of the finding', () => {
   const r = recorded('./lib/amount', ...all);
   expect(reason(r)).toBe('Node needs the file extension');
+  expect(answer(r).title).toBe("Node can't find this import. TypeScript and Vite can.");
+  expect(answer(r).why).toBe(r.finding.description);
   expect(answer(r).why).toContain('Node wants the full file name in ES modules');
+  expect(next(r, true)).toBe(r.finding.nextStep);
   expect(decidedBy(node(r))).toBe('There is no file src/lib/amount');
-  // Another path, another module system or no other tool: the cause stays open.
-  for (const edit of [
-    (x: Report) => {
-      for (const o of x.observations) if (o.target) o.target = 'src/lib/amount/index.ts';
-    },
-    (x: Report) => {
-      node(x).evidence.find((e) => e.label === 'Runtime mode')!.value = 'CommonJS';
-    },
-    (x: Report) => {
-      x.observations = [node(x)];
-    },
-  ]) {
-    const other = change(r, edit);
-    expect(reason(other)).toBe("Node can't find it");
-    expect(answer(other).why).not.toContain('extension');
-    expect(next(other, true)).not.toContain('write the full file name');
-  }
+  // The inspector has no rule of its own: another finding gives other words.
+  const other = change(r, (x) => {
+    x.finding.title = "Node can't find this import.";
+    x.finding.description = 'At least one other tool found it.';
+  });
+  expect(reason(other)).toBe("Node can't find this import");
+  expect(answer(other).why).toBe('At least one other tool found it.');
+  // Reports from before 0.1.4 name the missing file in other words.
+  const early = change(r, (x) => {
+    node(x).evidence.find((e) => e.label === 'File existence')!.value = 'Missing: src/lib/amount';
+  });
+  expect(decidedBy(node(early))).toBe('There is no file src/lib/amount');
 });
 
 test('different targets are not a problem by themselves', () => {
