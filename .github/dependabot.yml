@@ -2,6 +2,10 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # The demo stays on versions the resolver tests cover (docs/RESOLVER_SUPPORT.md).
+    # Moving it needs those tests and a new recording, not only a version bump.
+    exclude-paths:
+      - fixtures/**
     schedule:
       interval: weekly
     cooldown:
