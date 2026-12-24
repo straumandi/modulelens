@@ -10,7 +10,7 @@ An original split-prism M joins a cobalt compiler facet to a violet runtime face
 
 The first line says in one sentence how many imports have a problem and for which tool. In a local session it counts only the imports you asked about. Next to it, three buttons choose which tools to ask. Below, the list groups the imports by file and marks every tool's answer with a sign and a hidden text; the reason stands under the import. The selected import shows, from top to bottom: the finding, why, what every tool answered and what decided it, the next step, the source line, and everything the tools recorded. No tabs.
 
-On narrow screens the list comes first; choosing an import shows its answer with a way back, and the table of tools folds into lines. Long paths and native diagnostics wrap, while source excerpts scroll inside a focusable bounded region. A saved report has one answer, so it shows no list.
+On narrow screens the list comes first; choosing an import shows its answer with a way back. The table of tools keeps its columns and wraps inside them. Long paths and native diagnostics wrap, while source excerpts scroll inside a focusable bounded region. A saved report has one answer, so it shows no list.
 
 The layout comes from `packages/ui/workbench.tsx` and `workbench.css`, which are identical in the three Lens repositories; change them in all three. The sentences come from `packages/ui/wording.ts`. Change a sentence there, not in a component, and extend `tests/e2e/wording.spec.ts`.
 

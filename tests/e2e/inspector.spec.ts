@@ -1088,7 +1088,7 @@ test('a project without literal imports explains discovery and offers the CLI ne
       page.getByText(/^ModuleLens reads .* and found no import with a fixed name\.$/),
     ).toBeVisible();
     await expect(
-      page.getByText('modulelens explain --project . --file src/index.ts'),
+      page.getByText('modulelens explain --file src/index.ts --import <specifier> --trust'),
     ).toBeVisible();
     const audit = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
