@@ -40,7 +40,17 @@ Exit codes: 0 no problem found, 1 a rule found a problem, 2 invalid input, an un
 jq '{finding, observations: [.observations[] | {context, version, status, target}]}' report.json
 ```
 
-`modulelens scan /path/to/project --trust --json` lists the imports of a project when you do not know which one fails. `modulelens schema` prints the JSON Schema of the report.
+`modulelens schema` prints the JSON Schema of the report.
+
+### Check many imports at once
+
+Use this after moving or renaming files, or when you do not know which import fails. Versions up to 0.1.3 do not have it; `modulelens scan` only lists the imports there.
+
+```sh
+modulelens check src --project /path/to/project --contexts typescript,vite --trust --json
+```
+
+The path is a file or folder in the project. The MCP tool is `check_imports`. The answer lists problems only; explain one of them for the reason. Leave `node` out of `--contexts` for code that only runs in the browser, otherwise working imports are listed. `notChecked` and `incomplete` mean unknown, never fine: report them. Exit code 0 means that every import that was found was checked and has a target, 1 that there are problems, 2 that something was not checked.
 
 ## 3. Read the result
 

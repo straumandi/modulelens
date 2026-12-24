@@ -43,6 +43,7 @@ test('an agent finds and explains the broken import on both protocol revisions',
     assert.doesNotMatch(JSON.stringify(tools), /"type":\[|"default":null/);
     const named = Object.fromEntries(tools.map((t) => [t.name, t]));
     assert.deepEqual(Object.keys(named).sort(), [
+      'check_imports',
       'check_project',
       'explain_import',
       'list_imports',
@@ -104,6 +105,21 @@ test('an agent finds and explains the broken import on both protocol revisions',
     assert.equal(browser.severity, 'success');
     const absent = await ask('explain_import', { ...alias, import: './nope', contexts: ['node'] });
     assert.equal(absent.line, null, 'a text that is not in the file has no line');
+
+    const many = await ask('check_imports', { path: 'src/server.ts' });
+    assert.deepEqual([many.checked, many.notChecked, many.incomplete], [4, 0, false]);
+    assert.deepEqual(many.problems[0], {
+      ...alias,
+      line: 1,
+      rule: 'alias-runtime-gap',
+      unresolved: ['node'],
+    });
+    assert.ok(
+      !many.problems.some((p) => ['node:path', '@modulelens/example-kit'].includes(p.import)),
+      'working imports are not listed',
+    );
+    const clean = await ask('check_imports', { contexts: ['typescript', 'vite'] });
+    assert.deepEqual([clean.checked, clean.notChecked, clean.problems], [6, 0, []]);
     assert.deepEqual(await client.close(), { code: 0, stray: [] });
   }
 });
@@ -159,6 +175,67 @@ test('a missing file extension is named only when the real tools show it', async
   }
 });
 
+test('one check gives the same verdicts as asking for every import', async () => {
+  const p = copy({
+    'src/a.js': "import './b.js'; import './gone.js'; export * from './b'; import('./lib');",
+    'src/b.js': 'export const b = 1;',
+    'src/old.cjs': "require('./b'); require('./gone');",
+    'src/bundled.ts': "import x = require('./lib/amount'); import './lib/amount';",
+  });
+  try {
+    const client = connect(binary, ['--project', p.root, '--trust']);
+    await client.initialize();
+    const ask = async (name, args) => {
+      const answer = await client.call(name, args);
+      assert.ok(!answer.isError, JSON.stringify(answer));
+      return answer.structuredContent;
+    };
+    for (const contexts of [['typescript', 'node'], ['node'], ['typescript', 'vite', 'node']]) {
+      const { problems, checked, notChecked } = await ask('check_imports', { contexts });
+      const { imports } = await ask('list_imports', {});
+      assert.equal(checked + notChecked, imports.length);
+      const listed = (i) =>
+        problems.find((x) => x.line === i.line && x.file === i.file && x.import === i.import);
+      let seen = 0;
+      for (const item of imports) {
+        const found = listed(item);
+        const mode = item.file === 'src/old.cjs' || found?.mode === 'cjs' ? 'cjs' : undefined;
+        const single = await ask('explain_import', {
+          file: item.file,
+          import: item.import,
+          contexts,
+          mode,
+        });
+        const unresolved = single.resolvers.filter((r) => r.status === 'unresolved');
+        const label = JSON.stringify([contexts, item]);
+        assert.deepEqual(
+          found?.unresolved ?? [],
+          unresolved.map((r) => r.context),
+          label,
+        );
+        if (found) assert.equal(found.rule, single.rule, label);
+        if (found) seen += 1;
+      }
+      assert.equal(seen, problems.length, 'every problem belongs to one listed import');
+      assert.ok(seen > 0);
+    }
+    // `cjs` finds extensionless files in Node, and never applies to files that are always ESM.
+    const cjs = await ask('check_imports', {
+      path: 'src/bundled.ts',
+      contexts: ['node'],
+      mode: 'cjs',
+    });
+    assert.deepEqual(
+      cjs.problems.map((x) => x.mode),
+      ['cjs', 'cjs'],
+      'Node adds .js, not .ts',
+    );
+    await client.close();
+  } finally {
+    p.remove();
+  }
+});
+
 test('the tool list and the answers stay small', async () => {
   const client = connect(binary, ['--project', demo, '--trust']);
   await client.initialize();
@@ -166,10 +243,11 @@ test('the tool list and the answers stay small', async () => {
   const answer = async (...call) => (await client.call(...call)).structuredContent;
   // Room for the tool versions and Node's own message, which differ between machines.
   for (const [what, size, limit] of [
-    ['tools/list', bytes((await client.request('tools/list')).result.tools), 10_400],
+    ['tools/list', bytes((await client.request('tools/list')).result.tools), 13_600],
     ['check_project', bytes(await answer('check_project')), 500],
     ['list_imports', bytes(await answer('list_imports')), 450],
     ['explain_import', bytes(await answer('explain_import', alias)), 1_700],
+    ['check_imports', bytes(await answer('check_imports')), 600],
   ]) {
     assert.ok(
       size <= limit,
@@ -192,6 +270,7 @@ test('without --trust no tool can run project code', async () => {
     // Calling a tool that is not listed, or asking for trust in a call, must not help.
     assert.ok((await client.call('explain_import', alias)).error);
     assert.ok((await client.call('list_imports')).error);
+    assert.ok((await client.call('check_imports')).error);
     assert.equal((await client.call('check_project', { trust: true })).isError, true);
     assert.equal((await client.close()).code, 0);
     assert.ok(!fs.existsSync(path.join(p.root, 'ran')), 'the Vite configuration did not run');
@@ -238,6 +317,16 @@ test('refused calls stay inside the project, name the reason and reveal no secre
       ['explain_import', { ...alias, contexts: ['vite'], mode: 'cjs' }, /^mode applies to/],
       ['explain_import', { ...alias, trust: true }, /unknown field/],
       ['list_imports', { folder: 'src' }, /unknown field/],
+      ['check_imports', { path: '../outside.ts' }, /outside the project/],
+      ['check_imports', { path: '..' }, /outside the project/],
+      ['check_imports', { path: outside }, /outside the project|relative/],
+      ['check_imports', { path: 'link.ts' }, /outside the project/],
+      ['check_imports', { path: 'pipe.ts' }, /not a regular file/],
+      ['check_imports', { path: 'missing' }, /could not be opened/],
+      ['check_imports', { path: 'broken.json' }, /JavaScript or TypeScript file/],
+      ['check_imports', { contexts: [] }, /one to three/],
+      ['check_imports', { contexts: ['vite'], mode: 'cjs' }, /^mode applies to/],
+      ['check_imports', { trust: true }, /unknown field/],
     ]) {
       const result = await client.call(name, args);
       const label = JSON.stringify([name, args]);
@@ -252,6 +341,10 @@ test('refused calls stay inside the project, name the reason and reveal no secre
     assert.equal(vite.status, 'failed');
     const text = JSON.stringify(failed);
     assert.ok(text.includes('config saw [redacted]') && !text.includes(token), text);
+    const { structuredContent: none } = await client.call('check_imports', { path: 'src' });
+    assert.deepEqual([none.checked, none.notChecked], [0, 6], 'a failed tool checked nothing');
+    assert.deepEqual([none.gaps[0].context, none.gaps[0].imports], ['vite', 6]);
+    assert.match(none.gaps[0].reason, /config saw \[redacted\]/);
     client.raw('this is not JSON\n');
     assert.ok(!(await client.call('check_project')).isError, 'still serving after a bad line');
     assert.equal((await client.close()).code, 0);
@@ -311,11 +404,15 @@ test('cancelling a call or closing the client stops the project process', async 
     }
   };
   try {
-    for (const stop of ['cancel', 'close']) {
+    for (const [stop, tool, args] of [
+      ['cancel', 'explain_import', { ...alias, contexts: ['vite'] }],
+      ['close', 'explain_import', { ...alias, contexts: ['vite'] }],
+      ['cancel', 'check_imports', { contexts: ['vite'] }],
+    ]) {
       fs.rmSync(pidFile, { force: true });
       const client = connect(binary, ['--project', p.root, '--trust']);
       await client.initialize();
-      const call = client.call('explain_import', { ...alias, contexts: ['vite'] });
+      const call = client.call(tool, args);
       call.catch(() => {});
       await until(
         'the configuration starts',

@@ -96,7 +96,7 @@ codex mcp add modulelens -- modulelens mcp --trust       # Codex
 npx skills add straumandi/modulelens
 ```
 
-The skill does not install the program itself. `explain`, `scan` and `open` load your project's TypeScript and Vite configuration, which can execute code. They need `--trust`; let the agent use it only in projects you trust. `doctor` and `report` run no project code.
+The skill does not install the program itself. `explain`, `check`, `scan` and `open` load your project's TypeScript and Vite configuration, which can execute code. They need `--trust`; let the agent use it only in projects you trust. `doctor` and `report` run no project code.
 
 ## Interface preview
 
@@ -128,6 +128,9 @@ modulelens explain --project share/modulelens/demo \
 modulelens explain --project share/modulelens/demo \
   --file src/server.ts --import '@modulelens/example-kit' --trust --json
 
+# All imports of a folder at once, for example after moving files
+modulelens check src --project share/modulelens/demo --contexts typescript,vite --trust
+
 # Literal import discovery, or CommonJS resolution
 modulelens scan share/modulelens/demo --trust
 modulelens explain --project share/modulelens/demo --file src/server.ts \
@@ -137,15 +140,16 @@ modulelens explain --project share/modulelens/demo --file src/server.ts \
 modulelens doctor share/modulelens/demo
 ```
 
-| Command                           | What it does                                                                | Runs project tooling |
-| --------------------------------- | --------------------------------------------------------------------------- | -------------------- |
-| `demo`                            | Opens the bundled example with its installed TypeScript and Vite            | Bundled demo only    |
-| `open [project]`                  | Starts the local inspector (`--watch` refreshes on project changes)         | After you trust it   |
-| `explain --file … --import …`     | Explains one import (`--contexts`, `--mode esm\|cjs`, `--json`, `--output`) | With `--trust`       |
-| `scan [project]`                  | Lists literal imports (bounded)                                             | With `--trust`       |
-| `doctor [project]`                | Reports which resolver contexts can run                                     | No                   |
-| `report <file>`                   | Reopens a saved report offline                                              | No                   |
-| `schema [--contract report\|api]` | Prints the JSON Schema of the report or API                                 | No                   |
+| Command                                  | What it does                                                                                       | Runs project tooling |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------- |
+| `demo`                                   | Opens the bundled example with its installed TypeScript and Vite                                   | Bundled demo only    |
+| `open [project]`                         | Starts the local inspector (`--watch` refreshes on project changes)                                | After you trust it   |
+| `explain --file … --import …`            | Explains one import (`--contexts`, `--mode esm\|cjs`, `--json`, `--output`)                        | With `--trust`       |
+| `check [path]`                           | Lists the imports in a file or folder that a tool can't find (`--project`, `--contexts`, `--json`) | With `--trust`       |
+| `scan [project]`                         | Lists literal imports (bounded)                                                                    | With `--trust`       |
+| `doctor [project]`                       | Reports which resolver contexts can run                                                            | No                   |
+| `report <file>`                          | Reopens a saved report offline                                                                     | No                   |
+| `schema [--contract report\|check\|api]` | Prints the JSON Schema of the report, the `check` output or API                                    | No                   |
 
 | Exit code | Meaning                                                             |
 | --------- | ------------------------------------------------------------------- |

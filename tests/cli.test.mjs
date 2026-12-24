@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { binary, workspace } from './support/server.mjs';
 import {
   validateCapabilities,
@@ -331,4 +332,46 @@ test('an import text that is not in the file is named instead of pointing at lin
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /src\/server\.ts \(this import is not in the file\)/);
   assert.doesNotMatch(result.stdout, /:0/);
+});
+
+test('check lists broken imports and never exits 0 when something was not checked', () => {
+  const schema = JSON.parse(cli(['schema', '--contract', 'check']).stdout);
+  const validate = new Ajv2020({ strict: true, allowUnionTypes: true }).compile(schema);
+  const dir = scratch();
+  try {
+    fs.cpSync(demo, dir, { recursive: true, filter: (from) => !from.includes('node_modules') });
+    fs.symlinkSync(path.join(demo, 'node_modules'), path.join(dir, 'node_modules'));
+    fs.writeFileSync(path.join(dir, 'src/computed.ts'), 'const name = "x"; import(name);');
+    fs.writeFileSync(path.join(dir, 'src/required.ts'), "import x = require('./server');");
+    const check = (...args) => cli(['check', ...args, '--project', dir, '--trust']);
+    const json = (...args) => {
+      const result = check(...args, '--json');
+      return { status: result.status, body: valid(validate, JSON.parse(result.stdout)) };
+    };
+    const problem = check('src/server.ts');
+    assert.equal(problem.status, 1, problem.stderr);
+    assert.match(problem.stdout, /src\/server\.ts:1 {2}@\/lib\/money\n +not found by node/);
+    assert.match(problem.stdout, /4 checked, 2 with a problem, 0 not checked/);
+    assert.equal(json('src/server.ts').status, 1);
+
+    const fine = json('src/client.ts', '--contexts', 'typescript,vite');
+    assert.equal(fine.status, 0);
+    assert.equal(fine.body.checked, 2);
+
+    // Vite is not asked about require(), so the import stays unknown.
+    const unknown = json('src/required.ts', '--contexts', 'typescript,vite');
+    assert.deepEqual([unknown.status, unknown.body.checked, unknown.body.notChecked], [2, 0, 1]);
+    assert.equal(unknown.body.gaps[0].context, 'vite');
+    assert.match(check('src/required.ts').stdout, /Not checked \(1\): vite: /);
+
+    const computed = json('src/computed.ts');
+    assert.deepEqual([computed.body.checked, computed.body.notAnalyzed], [0, 1]);
+    assert.match(check('src/computed.ts').stdout, /1 computed imports or unreadable files/);
+
+    const untrusted = cli(['check', '--project', dir]);
+    assert.deepEqual([untrusted.status, untrusted.stdout], [2, '']);
+    assert.match(untrusted.stderr, /--trust/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

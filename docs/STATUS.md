@@ -12,7 +12,7 @@ The application, release packaging and generated contracts are on `main`. This d
 - Light cobalt and dark violet themes, responsive layouts, shared components, and a matching static project site with a visibly recorded explorer.
 - Six example imports and 42 recorded scope combinations generated through the real adapters and Rust engine.
 - Source setup documentation, contribution guidance, CI checks, and a manual-only Pages workflow.
-- CLI `doctor`, `explain --output` and offline `report` reopening; the inspector reopens saved reports as visibly offline evidence.
+- CLI `doctor`, `check` for all imports of a file or folder, `explain --output` and offline `report` reopening; the inspector reopens saved reports as visibly offline evidence.
 - Watch mode (`open --watch` or **Watch project**): bounded polling of source, config, package and lockfiles, debounced project generations, stale-to-current labelling and visible watcher failures.
 - Release archives for macOS arm64 and Linux x64 (binary, UI, adapter, demo with installed tools, CycloneDX inventory, checksums), a packaged smoke test in CI, and an owner-triggered draft-release workflow. See [releasing](RELEASING.md).
 

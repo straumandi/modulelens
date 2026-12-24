@@ -28,7 +28,13 @@ The project is the folder in which the client starts the server. In a monorepo, 
 | `check_project`  | no              | none                                                                               | Whether TypeScript, Vite and Node are installed and supported, and whether the server may run them                                             |
 | `read_report`    | no              | `path` of a report inside the project                                              | The recorded answer of `modulelens explain --output`                                                                                           |
 | `list_imports`   | yes             | `path`, `contains`, `limit` (default 50, at most 200)                              | Literal imports with file and line, the number left out, and what was not analyzed                                                             |
+| `check_imports`  | yes             | `path` of a file or folder, `contexts` (optional), `mode` (optional)               | The imports that a resolver can't find, with file and line, and the number that could not be checked, with the reason                          |
 | `explain_import` | yes             | `file`, `import`, `contexts` (optional), `mode` (`esm`/`cjs`), `detail` (optional) | Where TypeScript, Vite and Node resolve the import, the evidence that matters, the rule that explains a disagreement and a suggested next step |
+
+Use `check_imports` after moving or renaming files. It asks about all literal imports in one call and starts each tool once. It lists problems only: at most 50, the rest are counted. Two things to know:
+
+- For code that only runs in the browser, leave `node` out of `contexts`. Node can't resolve most extensionless imports or aliases, and does not have to.
+- `notChecked` means unknown, not fine. Vite, for example, is not asked about `require()`. One check covers at most 500 files and 1,000 imports and stops asking after 15 seconds; `incomplete` and `gaps` say so. Choose a smaller folder then.
 
 Answers are structured and come with a JSON Schema. Long texts and lists are shortened, and the answer says how much was left out. Compiler traces are never included; use `modulelens explain --include-trace` for those.
 
