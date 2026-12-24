@@ -666,7 +666,8 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
                   <DiscoveryNotes list={importsQuery.data} />
                   <p>You can ask about one import in the terminal:</p>
                   <code className="command-line">
-                    modulelens explain --file src/index.ts --import &lt;specifier&gt; --trust
+                    modulelens explain --file src/index.ts --import &lt;specifier&gt;{' '}
+                    <span>--trust</span>
                   </code>
                 </div>
               </>

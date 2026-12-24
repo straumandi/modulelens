@@ -643,7 +643,7 @@ button svg {
   display: grid;
   justify-items: start;
   gap: 16px;
-  max-width: 74ch;
+  max-width: 92ch;
   padding: 24px 28px 40px;
   font-size: var(--text-base);
   line-height: 1.6;
@@ -660,6 +660,9 @@ button svg {
 }
 .hint .command-line {
   width: 100%;
+}
+.command-line span {
+  white-space: nowrap;
 }
 .side-notes {
   padding-inline: 18px;
