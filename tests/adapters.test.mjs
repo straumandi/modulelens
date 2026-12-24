@@ -136,3 +136,64 @@ test('resolving a package never executes its application entrypoint', async () =
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a bulk check counts everything it leaves out or could not ask', async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-check-')));
+  try {
+    fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+    const lines = Array.from({ length: 30 }, (_, i) => `import './gone-${i}.js';`);
+    fs.writeFileSync(path.join(dir, 'many.js'), lines.join('\n'));
+    const check = (extra) =>
+      handle({
+        root: dir,
+        operation: 'check',
+        contexts: ['node'],
+        mode: 'esm',
+        problems: 5,
+        budgetMs: 15_000,
+        ...extra,
+      });
+    const all = await check();
+    assert.deepEqual([all.checked, all.problems.length, all.problemsOmitted], [30, 5, 25]);
+    assert.deepEqual(all.problems[0].observations[0].status, 'unresolved');
+
+    const late = await check({ budgetMs: 0 });
+    assert.deepEqual([late.checked, late.notChecked, late.problems], [0, 30, []]);
+    assert.match(late.gaps[0].reason, /time/);
+
+    // A resolver that fails differently for every import still has a short, complete account.
+    fs.writeFileSync(
+      path.join(dir, 'vite.config.mjs'),
+      "export default { plugins: [{ name: 'fails', enforce: 'pre', resolveId(id) { if (id.includes('gone')) throw new Error('no ' + id); } }] };",
+    );
+    const failing = await check({ contexts: ['vite'] });
+    assert.deepEqual([failing.checked, failing.notChecked, failing.problems], [0, 30, []]);
+    assert.ok(failing.gaps.length <= 9, String(failing.gaps.length));
+    assert.equal(
+      failing.gaps.reduce((sum, g) => sum + g.imports, 0),
+      30,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('a Node process that gives no answer leaves imports unchecked, not unresolved', async () => {
+  const original = process.execPath;
+  process.execPath = '/usr/bin/false';
+  try {
+    const r = await handle({
+      root,
+      operation: 'check',
+      path: 'src/server.ts',
+      contexts: ['node'],
+      mode: 'esm',
+      problems: 5,
+      budgetMs: 15_000,
+    });
+    assert.deepEqual([r.checked, r.notChecked, r.problems], [0, 4, []]);
+    assert.match(r.gaps[0].reason, /Node gave no answer/);
+  } finally {
+    process.execPath = original;
+  }
+});

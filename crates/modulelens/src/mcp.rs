@@ -4,6 +4,7 @@
 //! Without `--trust` only the tools that run no project code exist; no tool call can grant it.
 use crate::{
     api::{Capabilities, ImportList, ToolStatus},
+    check::{self, Checked, ImportCheck},
     model::{
         self, Context, Evidence, EvidenceKind, Mode, Report, ResolverStatus, RuleId, Severity,
     },
@@ -36,7 +37,7 @@ const IMPORTS_MAX: usize = 200;
 
 /// Removes Rust number formats such as `uint` from a schema. They are not part of JSON Schema,
 /// and MCP clients that validate answers warn about each one.
-fn standard_formats(schema: &mut schemars::Schema) {
+pub fn standard_formats(schema: &mut schemars::Schema) {
     let properties = schema.get_mut("properties").and_then(Value::as_object_mut);
     for property in properties.into_iter().flat_map(|p| p.values_mut()) {
         if let Some(property) = property.as_object_mut() {
@@ -76,7 +77,7 @@ fn split_nullable(schema: &mut serde_json::Map<String, Value>) {
 }
 
 /// Display-safe text with a length limit; a shortened value ends in a visible marker.
-fn clip(text: &str) -> String {
+pub fn clip(text: &str) -> String {
     let mut text = terminal_safe(text);
     model::truncate(&mut text, TEXT_MAX);
     text
@@ -131,6 +132,25 @@ struct ExplainImport {
     #[serde(default)]
     #[schemars(with = "bool")]
     detail: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(transform = standard_formats)]
+struct CheckImports {
+    /// Relative to the project, for example `src`. Default: the whole project.
+    #[serde(default)]
+    #[schemars(with = "String")]
+    path: Option<String>,
+    /// Default: all three.
+    #[schemars(length(min = 1, max = 3))]
+    #[serde(default)]
+    #[schemars(with = "Vec<Context>")]
+    contexts: Option<Vec<Context>>,
+    /// `cjs` if the code is compiled to CommonJS. `require()` is always `cjs`.
+    #[serde(default)]
+    #[schemars(with = "Mode")]
+    mode: Option<Mode>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -468,6 +488,30 @@ impl Server {
     }
 
     #[tool(
+        name = "check_imports",
+        title = "Check many imports at once",
+        description = "Check every literal import in a file or folder and list those that TypeScript, Vite or Node can't find. Use it after moving or renaming files. For code that only runs in the browser, leave node out of `contexts`; otherwise working imports are listed. Imports in `notChecked` are unknown, not fine. explain_import gives the reason for one problem. Runs the project's TypeScript and Vite configuration.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn check_imports(
+        &self,
+        Parameters(p): Parameters<CheckImports>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<Json<ImportCheck>, String> {
+        let check = async {
+            let request = check::request(&self.root, p.path.as_deref(), p.contexts, p.mode)?;
+            let found: Checked = self.work(request, &context.ct).await?;
+            Ok(Json(found.into()))
+        };
+        check.await.map_err(|e| self.refuse(e))
+    }
+
+    #[tool(
         name = "explain_import",
         title = "Explain where an import resolves",
         description = "Ask the project's own TypeScript, Vite and Node where one import resolves and explain a disagreement, for example an alias that works in the editor but fails in Node with ERR_MODULE_NOT_FOUND. Shows evidence only for resolvers that found no target; pass `detail` for all of it. Runs the project's TypeScript and Vite configuration. Does not load or run the imported module.",
@@ -509,7 +553,7 @@ impl Server {
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         let start = if self.trusted {
-            "Call explain_import with the importing file and the exact import text; use list_imports if you do not know them."
+            "Call explain_import with the importing file and the exact import text; use list_imports if you do not know them, and check_imports after moving or renaming files."
         } else {
             "This server was registered without --trust, so it can only check the installed tools and read saved reports. To resolve imports, ask the user whether they trust this project; only they can register the server with --trust."
         };

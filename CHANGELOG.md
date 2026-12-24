@@ -4,6 +4,7 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- New: `modulelens check` and the MCP tool `check_imports` check all imports in a file or folder in one call and list those that TypeScript, Vite or Node can't find. Imports that could not be checked are counted with the reason, and the command then exits with 2. `modulelens schema --contract check` prints the format.
 - When an import only lacks the file extension, the command line, the MCP server and the inspector say "Node needs the file extension", name the file that was found, and say what to write. The rule is still `runtime-unresolved`, so saved reports keep their format.
 - Fixed: in a local session the inspector never gave that hint, only in the recorded example.
 - An import that only Node can't find has a clearer text. The example in the inspector and on the website was recorded again with Vite 8.3.8 and Node 26.15.1.

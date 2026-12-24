@@ -1,5 +1,6 @@
 mod api;
 mod assets;
+mod check;
 mod mcp;
 mod model;
 mod privacy;
@@ -123,6 +124,30 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Check all imports in a file or folder and list those that a resolver can't find
+    #[command(
+        after_help = "Example:\n  modulelens check src --contexts typescript,vite --trust\n\nLeave node out of --contexts for code that only runs in the browser.\n\nEXIT CODES\n  0  every import was checked and found\n  1  a resolver found no target for at least one import\n  2  some imports could not be checked, invalid input, or operational failure"
+    )]
+    Check {
+        /// File or folder, relative to the project
+        #[arg(default_value = ".")]
+        path: String,
+        /// Project folder that contains package.json
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+        /// Resolvers to ask, separated by commas. Leave out those that never run this code
+        #[arg(long, default_value = "typescript,vite,node")]
+        contexts: String,
+        /// How the code runs in Node: `cjs` if it is compiled to CommonJS. `require()` is always cjs
+        #[arg(long, value_parser = ["esm", "cjs"])]
+        mode: Option<String>,
+        /// Allow running the project's TypeScript and Vite configuration, which can execute code
+        #[arg(long)]
+        trust: bool,
+        /// Print the result as JSON on stdout
+        #[arg(long)]
+        json: bool,
+    },
     /// Serve tools to a coding agent over MCP (stdin and stdout)
     #[command(
         after_help = "Example:\n  claude mcp add modulelens -- modulelens mcp --trust\n  codex mcp add modulelens -- modulelens mcp --trust\n\nWithout --trust the agent can only check the installed tools and read saved reports."
@@ -138,8 +163,9 @@ enum Commands {
     },
     /// Emit a JSON Schema for frontend and tooling contracts
     Schema {
-        /// `report` is the portable report format; `api` covers local API and example payloads
-        #[arg(long, default_value = "report", value_parser = ["report", "api"])]
+        /// `report` is the portable report format, `check` the output of `check --json`; `api`
+        /// covers local API and example payloads
+        #[arg(long, default_value = "report", value_parser = ["report", "check", "api"])]
         contract: String,
     },
 }
@@ -265,6 +291,52 @@ fn render(report: &model::Report, origin: Origin) {
         );
     }
     println!();
+}
+/// Every text in the result is already display-safe.
+fn render_check(result: &check::ImportCheck) {
+    let (accent, reset) = styles();
+    println!("\n  {accent}◈ ModuleLens{reset}  ·  import check\n");
+    for p in &result.problems {
+        let tools: Vec<_> = p.unresolved.iter().map(|c| c.as_str()).collect();
+        println!(
+            "  {}:{}  {}\n    not found by {}\n",
+            p.file,
+            p.line,
+            p.import,
+            tools.join(", ")
+        );
+    }
+    if result.problems_omitted > 0 {
+        println!(
+            "  {} more problems. Check a smaller folder to see them.\n",
+            result.problems_omitted
+        );
+    }
+    println!(
+        "  {} checked, {} with a problem, {} not checked.",
+        result.checked,
+        result.problems.len() as u32 + result.problems_omitted,
+        result.not_checked
+    );
+    for gap in &result.gaps {
+        let tool = gap
+            .context
+            .map_or(String::new(), |c| format!("{}: ", c.as_str()));
+        println!("  Not checked ({}): {tool}{}", gap.imports, gap.reason);
+    }
+    if result.incomplete {
+        println!("  The search stopped at its limit. Check smaller folders to cover the rest.");
+    }
+    if result.not_analyzed > 0 {
+        println!(
+            "  {} computed imports or unreadable files were not analyzed.",
+            result.not_analyzed
+        );
+    }
+    for note in &result.notes {
+        println!("  note: {note}");
+    }
+    println!("\n  `modulelens explain` shows why. Resolution only; nothing was loaded.\n");
 }
 fn render_capabilities(root: &Path, caps: &api::Capabilities) {
     let (accent, reset) = styles();
@@ -466,15 +538,40 @@ async fn run(cli: Cli) -> Result<u8> {
             }
             Ok(0)
         }
+        Commands::Check {
+            path,
+            project,
+            contexts: selected,
+            mode: requested_mode,
+            trust,
+            json: as_json,
+        } => {
+            let root = project_dir(&project)?;
+            let request = check::request(
+                &root,
+                Some(&path),
+                Some(contexts(&selected)?),
+                mode(requested_mode.as_deref()),
+            )?;
+            require_trust(trust)?;
+            let found: check::Checked = worker::request(&root, request).await?;
+            let result = check::ImportCheck::from(found);
+            if as_json {
+                println!("{}", serde_json::to_string_pretty(&result)?);
+            } else {
+                render_check(&result);
+            }
+            Ok(result.exit_code())
+        }
         Commands::Mcp { project, trust } => {
             mcp::serve(project_dir(&project)?, trust).await?;
             Ok(0)
         }
         Commands::Schema { contract } => {
-            let schema = if contract == "api" {
-                schemars::schema_for!(api::ApiContract)
-            } else {
-                schemars::schema_for!(model::Report)
+            let schema = match contract.as_str() {
+                "api" => schemars::schema_for!(api::ApiContract),
+                "check" => schemars::schema_for!(check::ImportCheck),
+                _ => schemars::schema_for!(model::Report),
             };
             println!("{}", serde_json::to_string_pretty(&schema)?);
             Ok(0)
