@@ -43,6 +43,8 @@ With empty caches, the slowest job took 183 s.
 
 All jobs together: 335 s of machine time, before 465 s.
 
+The first runs after the merge showed a mistake: `warm-caches.yml` built the release program without the compiler flags of `pnpm package`, so a new pull request restored that cache and still compiled everything (93 s). The cache job now runs `pnpm package`, and the cache has a new name because a saved one is never overwritten.
+
 ## Risks
 
 - Two workers could make a journey flaky. All journeys were repeated four times without a failure, and `failOnFlakyTests` stays on.
