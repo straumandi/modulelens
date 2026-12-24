@@ -84,10 +84,11 @@ jobs:
           # cargo-deny only reads Cargo.lock, so the runner's own Rust is enough.
           RUSTUP_TOOLCHAIN: stable
         run: PATH="$PWD/.tools/bin:$PATH" pnpm check:security
+  # Jobs of a few seconds use GitHub-hosted runners: they start in 2 seconds, Sengi in 9 or more.
   quality-gate:
     if: always()
     needs: [check, browser, visual, security]
-    runs-on: sengi-basic-2-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
