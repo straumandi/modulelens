@@ -84,12 +84,48 @@ test('an agent finds and explains the broken import on both protocol revisions',
         ['node', 'unresolved'],
       ],
     );
+    // The short answer still names the alias, the target and the resolver that failed.
+    const [typescript, vite, node] = broken.resolvers;
+    assert.deepEqual(typescript.evidence, [{ label: 'Path mapping', value: '@/* → src/*' }]);
+    assert.equal(vite.target, 'src/lib/money.ts');
+    assert.match(node.evidence[0].value, /ERR_MODULE_NOT_FOUND/);
+    assert.ok(!node.evidence[0].value.includes('at Object.'), node.evidence[0].value);
+    const detailed = await ask('explain_import', { ...alias, detail: true });
+    const parts = (r) => [r.context, r.status, r.target, r.package, r.version];
+    assert.deepEqual(broken.resolvers.map(parts), detailed.resolvers.map(parts));
+    for (const [i, r] of detailed.resolvers.entries())
+      assert.equal(
+        r.evidence.length + r.evidenceOmitted,
+        broken.resolvers[i].evidence.length + broken.resolvers[i].evidenceOmitted,
+        'everything left out is counted',
+      );
+    assert.ok(JSON.stringify(broken).length * 1.6 < JSON.stringify(detailed).length);
     const browser = await ask('explain_import', { ...alias, contexts: ['typescript', 'vite'] });
     assert.equal(browser.severity, 'success');
     const absent = await ask('explain_import', { ...alias, import: './nope', contexts: ['node'] });
     assert.equal(absent.line, null, 'a text that is not in the file has no line');
     assert.deepEqual(await client.close(), { code: 0, stray: [] });
   }
+});
+
+test('the tool list and the answers stay small', async () => {
+  const client = connect(binary, ['--project', demo, '--trust']);
+  await client.initialize();
+  const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
+  const answer = async (...call) => (await client.call(...call)).structuredContent;
+  // Room for the tool versions and Node's own message, which differ between machines.
+  for (const [what, size, limit] of [
+    ['tools/list', bytes((await client.request('tools/list')).result.tools), 10_400],
+    ['check_project', bytes(await answer('check_project')), 500],
+    ['list_imports', bytes(await answer('list_imports')), 450],
+    ['explain_import', bytes(await answer('explain_import', alias)), 1_700],
+  ]) {
+    assert.ok(
+      size <= limit,
+      `${what} is ${size} bytes, the limit is ${limit}. Shorten it, or raise the limit and give the reason in the pull request.`,
+    );
+  }
+  await client.close();
 });
 
 test('without --trust no tool can run project code', async () => {
@@ -190,7 +226,8 @@ test('a saved report reads the same as the live answer, without its private part
     assert.equal(saved.status, 1, saved.stderr);
     const client = connect(binary, ['--project', p.root, '--trust']);
     await client.initialize();
-    const live = (await client.call('explain_import', alias)).structuredContent;
+    const live = (await client.call('explain_import', { ...alias, detail: true }))
+      .structuredContent;
     const read = (await client.call('read_report', { path: 'report.json' })).structuredContent;
     assert.deepEqual(read, live);
     assert.ok(live.resolvers[0].evidenceOmitted > 0, 'the compiler trace is counted as left out');

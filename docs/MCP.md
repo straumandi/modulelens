@@ -23,14 +23,16 @@ The project is the folder in which the client starts the server. In a monorepo, 
 
 ## Tools
 
-| Tool             | Needs `--trust` | Input                                                         | Answer                                                                                                                                     |
-| ---------------- | --------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `check_project`  | no              | none                                                          | Whether TypeScript, Vite and Node are installed and supported, and whether the server may run them                                         |
-| `read_report`    | no              | `path` of a report inside the project                         | The recorded answer of `modulelens explain --output`                                                                                       |
-| `list_imports`   | yes             | `path`, `contains`, `limit` (default 50, at most 200)         | Literal imports with file and line, the number left out, and what was not analyzed                                                         |
-| `explain_import` | yes             | `file`, `import`, `contexts` (optional), `mode` (`esm`/`cjs`) | Where TypeScript, Vite and Node resolve the import, the evidence for each, the rule that explains a disagreement and a suggested next step |
+| Tool             | Needs `--trust` | Input                                                                              | Answer                                                                                                                                         |
+| ---------------- | --------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_project`  | no              | none                                                                               | Whether TypeScript, Vite and Node are installed and supported, and whether the server may run them                                             |
+| `read_report`    | no              | `path` of a report inside the project                                              | The recorded answer of `modulelens explain --output`                                                                                           |
+| `list_imports`   | yes             | `path`, `contains`, `limit` (default 50, at most 200)                              | Literal imports with file and line, the number left out, and what was not analyzed                                                             |
+| `explain_import` | yes             | `file`, `import`, `contexts` (optional), `mode` (`esm`/`cjs`), `detail` (optional) | Where TypeScript, Vite and Node resolve the import, the evidence that matters, the rule that explains a disagreement and a suggested next step |
 
 Answers are structured and come with a JSON Schema. Long texts and lists are shortened, and the answer says how much was left out. Compiler traces are never included; use `modulelens explain --include-trace` for those.
+
+`explain_import` shows evidence only where it explains something: for a resolver that found no target or gave no answer, the path mapping of a broken alias, and every note that limits the answer, such as an unverified tool version. Stack frames inside Node are left out. `evidenceOmitted` counts the other entries; `detail: true` shows them, except compiler traces.
 
 ## What it cannot do
 
