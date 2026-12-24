@@ -4,6 +4,10 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+## 0.1.3 - 2026-12-24
+
+Summary: [release notes](docs/release-notes/v0.1.3.md).
+
 - New inspector layout. The first line says how many imports have a problem, the list shows every tool's answer and the reason next to each import, and the selected import shows what each tool answered, what decided it and the next step without tabs. On phones the list and the answer take turns. Reports and command-line output are unchanged.
 - Fixed: for a project without imports the inspector suggested an `explain` command without `--trust`, which was refused.
 

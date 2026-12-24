@@ -35,9 +35,9 @@ The binary finds its assets in `../share/modulelens` relative to its own resolve
 ### Install, verify and uninstall
 
 ```sh
-shasum -a 256 -c modulelens-0.1.2-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
-tar -xzf modulelens-0.1.2-aarch64-apple-darwin.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/modulelens-0.1.2-aarch64-apple-darwin/bin/modulelens ~/.local/bin/modulelens
+shasum -a 256 -c modulelens-0.1.3-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
+tar -xzf modulelens-0.1.3-aarch64-apple-darwin.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/modulelens-0.1.3-aarch64-apple-darwin/bin/modulelens ~/.local/bin/modulelens
 modulelens demo
 ```
 
