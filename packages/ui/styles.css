@@ -690,6 +690,9 @@ button svg {
     position: relative;
     padding-inline: 18px;
   }
+  .app-header .brand {
+    min-height: 40px;
+  }
   .app-header .version-label,
   .header-actions .button svg {
     display: none;
