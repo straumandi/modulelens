@@ -10,6 +10,7 @@
   "repository": "https://github.com/straumandi/modulelens",
   "license": "MIT",
   "keywords": ["typescript", "vite", "nodejs", "module-resolution", "imports"],
+  "skills": "./",
   "mcpServers": {
     "modulelens": {
       "command": "modulelens",
