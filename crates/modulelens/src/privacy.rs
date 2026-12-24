@@ -149,6 +149,7 @@ mod tests {
         assert_eq!(r.redact("'/home/al'"), "'~'");
         assert_eq!(r.redact("/mnt/home/al/x"), "/mnt/home/al/x");
         assert_eq!(r.redact("file:///home/al/x"), "file://~/x");
+        assert_eq!(r.redact("/home/al/work/app/home/al"), "./home/al");
     }
     #[test]
     fn nested_values_are_redacted() {
@@ -186,8 +187,8 @@ mod tests {
         #[test]
         fn redaction_never_leaves_the_root(prefix in "[a-z]{0,20} ", rest in "(/[a-z]{1,8}){0,4}") {
             let r = Redactor::new("/srv/project", Some("/srv"), []);
-            let out = r.redact(&format!("{prefix}/srv/project{rest}"));
-            prop_assert!(!out.contains("/srv"), "{out}");
+            // Compared whole: a folder inside the project may itself be called `srv`.
+            prop_assert_eq!(r.redact(&format!("{prefix}/srv/project{rest}")), format!("{prefix}.{rest}"));
         }
     }
 }
