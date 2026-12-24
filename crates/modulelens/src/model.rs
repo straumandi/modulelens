@@ -345,6 +345,85 @@ pub const UNVERIFIED_LABEL: &str = "Unverified version";
 /// Label of the worker's note about a project reference that TypeScript's answer leaves out.
 pub const UNREAD_REFERENCE_LABEL: &str = "Unchecked project reference";
 
+/// What the worker writes when Node computed a path that is not a file.
+const NO_FILE_LABEL: &str = "File existence";
+const NO_FILE_PREFIX: &str = "Missing or non-file target: ";
+
+fn evidence_value<'a>(o: &'a Observation, label: &str) -> Option<&'a str> {
+    let entry = o.evidence.iter().find(|e| e.label == label)?;
+    Some(&entry.value)
+}
+/// The extension, when the target is exactly `path` with one added.
+fn added_extension<'a>(o: &'a Observation, path: &str) -> Option<&'a str> {
+    let extension = o.target.as_deref()?.strip_prefix(path)?;
+    let one_name = extension.starts_with('.') && !extension.contains('/');
+    (one_name && extension.len() > 1).then_some(extension)
+}
+/// Names the missing file extension, but only when the evidence shows it: the import is relative,
+/// Node's ES module resolver computed its path and found no file there, and another tool found
+/// exactly that path with an extension added.
+fn missing_extension(r: &Resolution) -> Option<Finding> {
+    let node = r.observations.iter().find(|o| o.context == Context::Node)?;
+    if node.status != ResolverStatus::Unresolved
+        || evidence_value(node, "Runtime mode")? != "ES modules"
+        || !["./", "../"].iter().any(|p| r.specifier.starts_with(p))
+    {
+        return None;
+    }
+    let path = evidence_value(node, NO_FILE_LABEL)?.strip_prefix(NO_FILE_PREFIX)?;
+    // A query or an encoded character makes the text differ from the path, so adding the
+    // extension to the text could give a wrong import.
+    if path.rsplit('/').next() != r.specifier.rsplit('/').next() {
+        return None;
+    }
+    let is_source = |extension: &str| {
+        [".ts", ".tsx", ".mts", ".cts", ".jsx"]
+            .iter()
+            .any(|source| extension.ends_with(source))
+    };
+    let found: Vec<_> = r
+        .observations
+        .iter()
+        .filter(|o| o.status == ResolverStatus::Resolved)
+        .filter_map(|o| Some((o.context, added_extension(o, path)?)))
+        .collect();
+    // Declarations can sit beside the JavaScript file that Node needs.
+    let (_, extension) = *found
+        .iter()
+        .find(|(_, extension)| !is_source(extension))
+        .or(found.first())?;
+    let tools: Vec<_> = found
+        .iter()
+        .filter(|(_, e)| *e == extension)
+        .map(|(context, _)| match context {
+            Context::Typescript => "TypeScript",
+            Context::Vite => "Vite",
+            Context::Node => "Node",
+        })
+        .collect();
+    let name = if is_source(extension) {
+        "Write the full file name in the import. Which extension is right depends on how the project is built: a compiled file often has another one, such as .js, so do not simply copy the name of the source file.".into()
+    } else {
+        format!(
+            "Write \"{}{extension}\" in the import, the full file name.",
+            r.specifier
+        )
+    };
+    Some(Finding {
+        rule_id: RuleId::RuntimeUnresolved,
+        severity: Severity::Warning,
+        title: "Node needs the file extension.".into(),
+        description: format!(
+            "The import leaves out the file extension. Node wants the full file name in ES modules, and there is no file {path}. {} found {path}{extension}.",
+            tools.join(" and ")
+        ),
+        next_step: format!(
+            "{name} If this code only runs in the browser, leave Node out of this comparison."
+        ),
+        confidence: Confidence::Observed,
+    })
+}
+
 pub fn explain(resolution: Resolution) -> Report {
     let obs = &resolution.observations;
     let node = obs.iter().find(|o| o.context == Context::Node);
@@ -364,12 +443,14 @@ pub fn explain(resolution: Resolution) -> Report {
             .filter(|o| o.status == ResolverStatus::Resolved)
             .all(|o| package_id(o) == Some(identity))
     });
-    let finding = if node.is_some_and(|o| o.status == ResolverStatus::Unresolved) && mapped {
+    let finding = if let Some(finding) = missing_extension(&resolution) {
+        finding
+    } else if node.is_some_and(|o| o.status == ResolverStatus::Unresolved) && mapped {
         Finding { rule_id: RuleId::AliasRuntimeGap, severity: Severity::Warning,title:"The alias stops before the runtime.".into(),description:"TypeScript found a path mapping. Direct Node resolution could not find this import in the selected runtime mode. A compiler path mapping alone does not configure Node.".into(),next_step:"If this code runs directly in Node, use a runtime-supported mapping or a valid emitted import path. If it is browser-only, exclude Node from this comparison.".into(),confidence: Confidence::Observed }
     } else if node.is_some_and(|o| o.status == ResolverStatus::Unresolved)
         && obs.iter().any(|o| o.status == ResolverStatus::Resolved)
     {
-        Finding { rule_id: RuleId::RuntimeUnresolved,severity: Severity::Warning,title:"This import has no Node target.".into(),description:"At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.".into(),next_step:"Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.".into(),confidence: Confidence::Observed }
+        Finding { rule_id: RuleId::RuntimeUnresolved,severity: Severity::Warning,title:"Node can't find this import.".into(),description:"At least one other tool found it. Every tool has its own rules for finding a file, so read Node's answer before you change your configuration.".into(),next_step:"Check the file name, whether this file uses ES modules or CommonJS, and, if the code is built first, the built file. If this code only runs in the browser, leave Node out of this comparison.".into(),confidence: Confidence::Observed }
     } else if obs.iter().any(|o| o.status.unavailable()) {
         Finding {rule_id: RuleId::PartialAnalysis,severity: Severity::Info,title:"Part of the picture is unavailable.".into(),description:"A selected tool is missing, unsupported, or could not complete. The remaining observations are preserved; an adapter failure is not a broken import.".into(),next_step:"Open the unavailable context for its diagnostic, or exclude it from the comparison.".into(),confidence: Confidence::Observed}
     } else if obs.iter().any(|o| o.status == ResolverStatus::Unresolved) {
@@ -602,6 +683,87 @@ mod tests {
             obs(Context::Vite, ResolverStatus::Resolved, "src/lib.ts", "app"),
         ]));
         assert_eq!(r.finding.severity, Severity::Success);
+    }
+    /// `./lib/money` from `src/main.ts`, asked in ES module mode: Node found no `src/lib/money`.
+    fn extensionless(found: &[(Context, &str)]) -> Resolution {
+        let mut node = obs(Context::Node, ResolverStatus::Unresolved, "", "");
+        node.target = None;
+        node.evidence = [
+            ("Runtime mode", "ES modules".to_owned()),
+            (NO_FILE_LABEL, format!("{NO_FILE_PREFIX}src/lib/money")),
+        ]
+        .map(|(label, value)| Evidence {
+            label: label.into(),
+            value,
+            kind: EvidenceKind::Observation,
+        })
+        .into();
+        let mut all: Vec<_> = found
+            .iter()
+            .map(|(context, target)| obs(*context, ResolverStatus::Resolved, target, "app"))
+            .collect();
+        all.push(node);
+        let mut r = res(all);
+        r.specifier = "./lib/money".into();
+        r
+    }
+    #[test]
+    fn a_missing_extension_is_named_with_the_file_that_was_found() {
+        use Context::*;
+        let finding = |found: &[_]| explain(extensionless(found)).finding;
+        let js = finding(&[(Vite, "src/lib/money.js")]);
+        assert_eq!(js.rule_id, RuleId::RuntimeUnresolved);
+        assert_eq!(js.title, "Node needs the file extension.");
+        assert!(js.description.contains("Vite found src/lib/money.js."));
+        assert!(
+            js.next_step.contains("\"./lib/money.js\""),
+            "{}",
+            js.next_step
+        );
+
+        let ts = finding(&[(Typescript, "src/lib/money.ts"), (Vite, "src/lib/money.ts")]);
+        assert!(
+            ts.description
+                .contains("TypeScript and Vite found src/lib/money.ts.")
+        );
+        assert!(!ts.next_step.contains("money.ts"), "{}", ts.next_step);
+        assert!(ts.next_step.contains("depends on how the project is built"));
+
+        // The JavaScript file beside its declarations is the one that Node needs.
+        let pair = finding(&[
+            (Typescript, "src/lib/money.d.ts"),
+            (Vite, "src/lib/money.js"),
+        ]);
+        assert!(pair.description.contains("Vite found src/lib/money.js."));
+        assert!(pair.next_step.contains("\"./lib/money.js\""));
+    }
+    #[test]
+    fn a_missing_extension_is_not_guessed() {
+        use Context::*;
+        let ts = [(Typescript, "src/lib/money.ts")];
+        let silent = |r: Resolution| {
+            let title = explain(r).finding.title;
+            assert_ne!(title, "Node needs the file extension.");
+        };
+        // No other tool, a folder with an index file, another file, and a longer folder name.
+        silent(extensionless(&[]));
+        silent(extensionless(&[(Typescript, "src/lib/money/index.ts")]));
+        silent(extensionless(&[(Typescript, "src/lib/moneys.ts")]));
+        silent(extensionless(&[(Typescript, "src/lib/money.old/index.ts")]));
+        let edited = |edit: fn(&mut Resolution)| {
+            let mut r = extensionless(&ts);
+            edit(&mut r);
+            silent(r);
+        };
+        edited(|r| r.observations[1].evidence[0].value = "CommonJS".into());
+        edited(|r| r.observations[1].evidence.truncate(1));
+        edited(|r| r.observations[0].status = ResolverStatus::Failed);
+        // An alias, a package and `imports` in package.json need another fix.
+        edited(|r| r.specifier = "@/lib/money".into());
+        edited(|r| r.specifier = "app/lib/money".into());
+        edited(|r| r.specifier = "#lib/money".into());
+        // The text is not the path, so an extension at its end could be wrong.
+        edited(|r| r.specifier = "./lib/money?raw".into());
     }
     fn report_json() -> serde_json::Value {
         serde_json::to_value(explain(res(vec![obs(

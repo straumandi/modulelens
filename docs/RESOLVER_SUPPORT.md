@@ -52,13 +52,12 @@ Vite 8.3.5 was admitted on 3 November 2026 after the unchanged corpus (16 adapte
 matrix tests, including virtual/external IDs and plugin/config failures) passed with the
 demo fixture on Vite 8.3.5: macOS arm64 on Node 22.21.0 and 26.3.0, and Linux x64 in CI on
 Node 24.22.1. The adapter calls the same `client.pluginContainer.resolveId` API on both
-majors. The recorded demo report (`packages/contracts/demo.json`) is still the earlier
-Vite 7.3.7 recording and says so in its evidence; 7.3.7 stays admitted.
+majors. The recorded demo report (`packages/contracts/demo.json`) was recorded again on
+24 December 2026 with TypeScript 5.9.3, Vite 8.3.8 and Node 26.15.1; 7.3.7 stays admitted.
 
 Vite 8.3.6 is admitted by the 15 November dependency review after running the
 same real adapter corpus on macOS arm64 / Node 22.21.0. Linux x64 evidence for
 this patch must come from this PR's fresh CI; the older 8.3.5 results do not prove it.
-The recorded demo remains unchanged.
 
 Vite 8.3.8 is admitted by the 21 December security update after the same corpus passed
 with the demo fixture on 8.3.8: macOS arm64 on Node 22.21.0 and 26.3.0. Linux x64

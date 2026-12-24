@@ -306,6 +306,10 @@ test('live local session gates trust and queries actual project tools @live', as
     await expect(page.locator('.wb-row .marks')).toHaveCount(1);
     await page.locator('.evidence summary').filter({ hasText: 'Node' }).click();
     await expect(page.getByText('Resolver response')).toBeVisible();
+    // The live tools give the same hint as the recorded example.
+    await row(page, './lib/amount').click();
+    await expect(row(page, './lib/amount')).toContainText('Node needs the file extension');
+    await expect(toolRow(page, 'Node')).toContainText('There is no file src/lib/amount');
   } finally {
     server.close();
   }

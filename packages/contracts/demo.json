@@ -1,6 +1,6 @@
 {
   "provenance": "Recorded from the bundled fixture using actual installed resolver APIs and the Rust explanation engine. No application modules were loaded.",
-  "recordedAt": "2026-10-17T00:55:56.199Z",
+  "recordedAt": "2026-12-24T03:04:54.106Z",
   "imports": [
     {
       "id": "src/client.ts:1:@/lib/money",
@@ -87,6 +87,11 @@
               "label": "Path mapping",
               "value": "@/* → src/*",
               "kind": "mapping"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         }
@@ -128,7 +133,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/money.ts",
           "packageName": "@modulelens/demo",
@@ -151,6 +156,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/money.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -212,12 +232,17 @@
               "label": "Path mapping",
               "value": "@/* → src/*",
               "kind": "mapping"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/money.ts",
           "packageName": "@modulelens/demo",
@@ -240,6 +265,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/money.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -282,14 +322,14 @@
       "observations": [
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
           "evidence": [
             {
               "label": "Resolver response",
-              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "value": "node:internal/modules/package_json_reader:378\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:378:9)\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)\n    at Object.resolve (node:internal/modules/esm/loader:980:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:574:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n",
               "kind": "observation"
             }
           ]
@@ -351,19 +391,24 @@
               "label": "Path mapping",
               "value": "@/* → src/*",
               "kind": "mapping"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
           "evidence": [
             {
               "label": "Resolver response",
-              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "value": "node:internal/modules/package_json_reader:378\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:378:9)\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)\n    at Object.resolve (node:internal/modules/esm/loader:980:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:574:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n",
               "kind": "observation"
             }
           ]
@@ -406,7 +451,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/money.ts",
           "packageName": "@modulelens/demo",
@@ -430,19 +475,34 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/money.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
           "evidence": [
             {
               "label": "Resolver response",
-              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "value": "node:internal/modules/package_json_reader:378\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:378:9)\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)\n    at Object.resolve (node:internal/modules/esm/loader:980:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:574:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n",
               "kind": "observation"
             }
           ]
@@ -451,9 +511,9 @@
       "finding": {
         "ruleId": "runtime-unresolved",
         "severity": "warning",
-        "title": "This import has no Node target.",
-        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
-        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "title": "Node can't find this import.",
+        "description": "At least one other tool found it. Every tool has its own rules for finding a file, so read Node's answer before you change your configuration.",
+        "nextStep": "Check the file name, whether this file uses ES modules or CommonJS, and, if the code is built first, the built file. If this code only runs in the browser, leave Node out of this comparison.",
         "confidence": "observed"
       }
     },
@@ -504,12 +564,17 @@
               "label": "Path mapping",
               "value": "@/* → src/*",
               "kind": "mapping"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/money.ts",
           "packageName": "@modulelens/demo",
@@ -533,19 +598,34 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/money.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
           "evidence": [
             {
               "label": "Resolver response",
-              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "value": "node:internal/modules/package_json_reader:378\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/client.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:378:9)\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)\n    at Object.resolve (node:internal/modules/esm/loader:980:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:574:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n",
               "kind": "observation"
             }
           ]
@@ -646,7 +726,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/styles.css",
           "packageName": "@modulelens/demo",
@@ -669,6 +749,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/styles.css\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -729,7 +824,7 @@
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/styles.css",
           "packageName": "@modulelens/demo",
@@ -752,6 +847,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/styles.css\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -798,7 +908,7 @@
       "observations": [
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "src/styles.css",
           "packageName": "@modulelens/demo",
@@ -821,6 +931,11 @@
             {
               "label": "Execution",
               "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -881,7 +996,7 @@
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "src/styles.css",
           "packageName": "@modulelens/demo",
@@ -904,6 +1019,11 @@
             {
               "label": "Execution",
               "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -950,7 +1070,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/styles.css",
           "packageName": "@modulelens/demo",
@@ -974,12 +1094,27 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/styles.css\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "src/styles.css",
           "packageName": "@modulelens/demo",
@@ -1002,6 +1137,11 @@
             {
               "label": "Execution",
               "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -1062,7 +1202,7 @@
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/styles.css",
           "packageName": "@modulelens/demo",
@@ -1086,12 +1226,27 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/styles.css\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "src/styles.css",
           "packageName": "@modulelens/demo",
@@ -1114,6 +1269,11 @@
             {
               "label": "Execution",
               "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -1175,6 +1335,11 @@
               "label": "Path mapping",
               "value": "@/* → src/*",
               "kind": "mapping"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         }
@@ -1216,7 +1381,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/money.ts",
           "packageName": "@modulelens/demo",
@@ -1239,6 +1404,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/money.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -1300,12 +1480,17 @@
               "label": "Path mapping",
               "value": "@/* → src/*",
               "kind": "mapping"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/money.ts",
           "packageName": "@modulelens/demo",
@@ -1328,6 +1513,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/money.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -1370,14 +1570,14 @@
       "observations": [
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
           "evidence": [
             {
               "label": "Resolver response",
-              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "value": "node:internal/modules/package_json_reader:378\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:378:9)\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)\n    at Object.resolve (node:internal/modules/esm/loader:980:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:574:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n",
               "kind": "observation"
             }
           ]
@@ -1439,19 +1639,24 @@
               "label": "Path mapping",
               "value": "@/* → src/*",
               "kind": "mapping"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
           "evidence": [
             {
               "label": "Resolver response",
-              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "value": "node:internal/modules/package_json_reader:378\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:378:9)\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)\n    at Object.resolve (node:internal/modules/esm/loader:980:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:574:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n",
               "kind": "observation"
             }
           ]
@@ -1494,7 +1699,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/money.ts",
           "packageName": "@modulelens/demo",
@@ -1518,19 +1723,34 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/money.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
           "evidence": [
             {
               "label": "Resolver response",
-              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "value": "node:internal/modules/package_json_reader:378\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:378:9)\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)\n    at Object.resolve (node:internal/modules/esm/loader:980:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:574:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n",
               "kind": "observation"
             }
           ]
@@ -1539,9 +1759,9 @@
       "finding": {
         "ruleId": "runtime-unresolved",
         "severity": "warning",
-        "title": "This import has no Node target.",
-        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
-        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "title": "Node can't find this import.",
+        "description": "At least one other tool found it. Every tool has its own rules for finding a file, so read Node's answer before you change your configuration.",
+        "nextStep": "Check the file name, whether this file uses ES modules or CommonJS, and, if the code is built first, the built file. If this code only runs in the browser, leave Node out of this comparison.",
         "confidence": "observed"
       }
     },
@@ -1592,12 +1812,17 @@
               "label": "Path mapping",
               "value": "@/* → src/*",
               "kind": "mapping"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/money.ts",
           "packageName": "@modulelens/demo",
@@ -1621,19 +1846,34 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/money.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
           "evidence": [
             {
               "label": "Resolver response",
-              "value": "node:internal/modules/package_json_reader:301\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)\n    at packageResolve (node:internal/modules/esm/resolve:768:81)\n    at moduleResolve (node:internal/modules/esm/resolve:859:18)\n    at defaultResolve (node:internal/modules/esm/resolve:992:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:701:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:721:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:759:56)\n    at Object.resolve (node:internal/modules/esm/initialize_import_meta:37:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:439:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v24.19.0\n",
+              "value": "node:internal/modules/package_json_reader:378\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find package '@/lib' imported from ./src/server.ts\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:378:9)\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:758:20)\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:778:38)\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:816:56)\n    at Object.resolve (node:internal/modules/esm/loader:980:25)\n    at file://./[eval1]:1:34\n    at ModuleJob.run (node:internal/modules/esm/module_job:574:25) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n",
               "kind": "observation"
             }
           ]
@@ -1694,6 +1934,11 @@
               "label": "Resolution mode",
               "value": "import",
               "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         }
@@ -1739,7 +1984,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/amount.ts",
           "packageName": "@modulelens/demo",
@@ -1762,6 +2007,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/amount.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -1822,12 +2082,17 @@
               "label": "Resolution mode",
               "value": "import",
               "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/amount.ts",
           "packageName": "@modulelens/demo",
@@ -1850,6 +2115,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/amount.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -1896,7 +2176,7 @@
       "observations": [
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
@@ -1923,7 +2203,7 @@
             },
             {
               "label": "File existence",
-              "value": "Missing: src/lib/amount",
+              "value": "Missing or non-file target: src/lib/amount",
               "kind": "observation"
             }
           ]
@@ -1984,12 +2264,17 @@
               "label": "Resolution mode",
               "value": "import",
               "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
@@ -2016,7 +2301,7 @@
             },
             {
               "label": "File existence",
-              "value": "Missing: src/lib/amount",
+              "value": "Missing or non-file target: src/lib/amount",
               "kind": "observation"
             }
           ]
@@ -2025,9 +2310,9 @@
       "finding": {
         "ruleId": "runtime-unresolved",
         "severity": "warning",
-        "title": "This import has no Node target.",
-        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
-        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "title": "Node needs the file extension.",
+        "description": "The import leaves out the file extension. Node wants the full file name in ES modules, and there is no file src/lib/amount. TypeScript found src/lib/amount.ts.",
+        "nextStep": "Write the full file name in the import. Which extension is right depends on how the project is built: a compiled file often has another one, such as .js, so do not simply copy the name of the source file. If this code only runs in the browser, leave Node out of this comparison.",
         "confidence": "observed"
       }
     },
@@ -2063,7 +2348,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/amount.ts",
           "packageName": "@modulelens/demo",
@@ -2087,12 +2372,27 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/amount.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
@@ -2119,7 +2419,7 @@
             },
             {
               "label": "File existence",
-              "value": "Missing: src/lib/amount",
+              "value": "Missing or non-file target: src/lib/amount",
               "kind": "observation"
             }
           ]
@@ -2128,9 +2428,9 @@
       "finding": {
         "ruleId": "runtime-unresolved",
         "severity": "warning",
-        "title": "This import has no Node target.",
-        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
-        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "title": "Node needs the file extension.",
+        "description": "The import leaves out the file extension. Node wants the full file name in ES modules, and there is no file src/lib/amount. Vite found src/lib/amount.ts.",
+        "nextStep": "Write the full file name in the import. Which extension is right depends on how the project is built: a compiled file often has another one, such as .js, so do not simply copy the name of the source file. If this code only runs in the browser, leave Node out of this comparison.",
         "confidence": "observed"
       }
     },
@@ -2180,12 +2480,17 @@
               "label": "Resolution mode",
               "value": "import",
               "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "src/lib/amount.ts",
           "packageName": "@modulelens/demo",
@@ -2209,12 +2514,27 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"./src/lib/amount.ts\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "unresolved",
           "target": null,
           "packageName": null,
@@ -2241,7 +2561,7 @@
             },
             {
               "label": "File existence",
-              "value": "Missing: src/lib/amount",
+              "value": "Missing or non-file target: src/lib/amount",
               "kind": "observation"
             }
           ]
@@ -2250,9 +2570,9 @@
       "finding": {
         "ruleId": "runtime-unresolved",
         "severity": "warning",
-        "title": "This import has no Node target.",
-        "description": "At least one selected tool resolved the import, but direct Node resolution did not. Inspect the native response before changing your configuration.",
-        "nextStep": "Check the selected ESM/CommonJS mode, the emitted file path, and file extensions. Keep Node selected only if it is a relevant runtime.",
+        "title": "Node needs the file extension.",
+        "description": "The import leaves out the file extension. Node wants the full file name in ES modules, and there is no file src/lib/amount. TypeScript and Vite found src/lib/amount.ts.",
+        "nextStep": "Write the full file name in the import. Which extension is right depends on how the project is built: a compiled file often has another one, such as .js, so do not simply copy the name of the source file. If this code only runs in the browser, leave Node out of this comparison.",
         "confidence": "observed"
       }
     },
@@ -2306,6 +2626,11 @@
               "label": "Resolution mode",
               "value": "import",
               "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         }
@@ -2355,7 +2680,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "../example-kit/index.mjs",
           "packageName": "@modulelens/example-kit",
@@ -2378,6 +2703,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"<workspace>/fixtures/example-kit/index.mjs\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -2442,12 +2782,17 @@
               "label": "Resolution mode",
               "value": "import",
               "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "../example-kit/index.mjs",
           "packageName": "@modulelens/example-kit",
@@ -2470,6 +2815,21 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"<workspace>/fixtures/example-kit/index.mjs\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -2520,7 +2880,7 @@
       "observations": [
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "../example-kit/index.mjs",
           "packageName": "@modulelens/example-kit",
@@ -2543,6 +2903,11 @@
             {
               "label": "Execution",
               "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -2607,12 +2972,17 @@
               "label": "Resolution mode",
               "value": "import",
               "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "../example-kit/index.mjs",
           "packageName": "@modulelens/example-kit",
@@ -2635,6 +3005,11 @@
             {
               "label": "Execution",
               "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -2685,7 +3060,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "../example-kit/index.mjs",
           "packageName": "@modulelens/example-kit",
@@ -2709,12 +3084,27 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"<workspace>/fixtures/example-kit/index.mjs\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "../example-kit/index.mjs",
           "packageName": "@modulelens/example-kit",
@@ -2737,6 +3127,11 @@
             {
               "label": "Execution",
               "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -2801,12 +3196,17 @@
               "label": "Resolution mode",
               "value": "import",
               "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "../example-kit/index.mjs",
           "packageName": "@modulelens/example-kit",
@@ -2830,12 +3230,27 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"<workspace>/fixtures/example-kit/index.mjs\"",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "../example-kit/index.mjs",
           "packageName": "@modulelens/example-kit",
@@ -2858,6 +3273,11 @@
             {
               "label": "Execution",
               "value": "Resolution only. The application module was not loaded.",
+              "kind": "observation"
+            },
+            {
+              "label": "Package identity",
+              "value": "../example-kit/package.json @ 0.1.0",
               "kind": "observation"
             }
           ]
@@ -2966,7 +3386,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "__vite-browser-external:node:path",
           "packageName": null,
@@ -2989,6 +3409,16 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"__vite-browser-external:node:path\"",
               "kind": "observation"
             }
           ]
@@ -3053,7 +3483,7 @@
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "__vite-browser-external:node:path",
           "packageName": null,
@@ -3076,6 +3506,16 @@
             {
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
+              "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"__vite-browser-external:node:path\"",
               "kind": "observation"
             }
           ]
@@ -3126,7 +3566,7 @@
       "observations": [
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "node:path",
           "packageName": null,
@@ -3213,7 +3653,7 @@
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "node:path",
           "packageName": null,
@@ -3286,7 +3726,7 @@
       "observations": [
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "__vite-browser-external:node:path",
           "packageName": null,
@@ -3310,12 +3750,22 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"__vite-browser-external:node:path\"",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "node:path",
           "packageName": null,
@@ -3402,7 +3852,7 @@
         },
         {
           "context": "vite",
-          "version": "7.3.7",
+          "version": "8.3.8",
           "status": "resolved",
           "target": "__vite-browser-external:node:path",
           "packageName": null,
@@ -3426,12 +3876,22 @@
               "label": "Scope",
               "value": "Resolution only; build, SSR, and browser execution are not checked.",
               "kind": "observation"
+            },
+            {
+              "label": "Resolution kind",
+              "value": "Client resolver target",
+              "kind": "observation"
+            },
+            {
+              "label": "Native resolved ID",
+              "value": "\"__vite-browser-external:node:path\"",
+              "kind": "observation"
             }
           ]
         },
         {
           "context": "node",
-          "version": "v24.19.0",
+          "version": "v26.15.1",
           "status": "resolved",
           "target": "node:path",
           "packageName": null,
