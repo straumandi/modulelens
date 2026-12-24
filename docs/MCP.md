@@ -21,6 +21,25 @@ Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take
 
 The project is the folder in which the client starts the server. In a monorepo, add `--project /path/to/package` to select the package with the failing import.
 
+### Claude Code plugin
+
+The plugin registers this server and adds the [ModuleLens skill](https://github.com/straumandi/modulelens/blob/main/skills/modulelens/SKILL.md) in one step. It does not contain the program: `modulelens` must be installed and on the `PATH` with which Claude Code starts.
+
+```sh
+claude plugin marketplace add straumandi/modulelens
+claude plugin install modulelens@modulelens
+```
+
+The server gets the folder of the open Claude Code project as `--project`. If you registered the server before with `claude mcp add`, remove that entry with `claude mcp remove modulelens`, unless it uses `--trust`; otherwise Claude Code may offer the same tools twice.
+
+The plugin never passes `--trust`. To let the agent resolve imports in one project, register the server yourself in that project's folder:
+
+```sh
+claude mcp add modulelens -- modulelens mcp --trust
+```
+
+Claude Code stores this for you and this folder only. Both servers then run in that project, and only yours offers the tools that need `--trust`.
+
 ## Tools
 
 | Tool             | Needs `--trust` | Input                                                                              | Answer                                                                                                                                         |

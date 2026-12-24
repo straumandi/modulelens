@@ -79,6 +79,13 @@ Your project's installed TypeScript and Vite are used where applicable. ModuleLe
 
 ## Use with AI agents
 
+**As a Claude Code plugin.** This sets up the MCP server and the skill below for all your projects. Install the `modulelens` program first and make sure that it is on your `PATH`; the plugin does not contain the program. It starts the server without `--trust`, so the agent can check the project and read saved reports, but not run its configuration. [Turn that on per project](docs/MCP.md#claude-code-plugin). In Claude Code:
+
+```text
+/plugin marketplace add straumandi/modulelens
+/plugin install modulelens@modulelens
+```
+
 **As MCP tools** (since 0.1.1). `modulelens mcp` lets an agent ask where an import resolves and why TypeScript, Vite and Node disagree. Register it from the project folder:
 
 ```sh
