@@ -4,11 +4,11 @@
 
 ## Set up
 
-Install the `modulelens` program and Node.js first. Then register the server, from the project folder:
+Register the server, from the project folder. It needs Node 22 or newer; `npx` downloads the program at the first start:
 
 ```sh
-claude mcp add modulelens -- modulelens mcp --trust      # Claude Code
-codex mcp add modulelens -- modulelens mcp --trust       # Codex
+claude mcp add modulelens -- npx -y @straumandi/modulelens mcp --trust    # Claude Code
+codex mcp add modulelens -- npx -y @straumandi/modulelens mcp --trust     # Codex
 ```
 
 **`--trust` is your decision, not the agent's.** It lets the agent run this project's TypeScript and Vite configuration, which are programs and can do anything you can do. Use it only for a project whose code you already run. Without `--trust` the agent can only check the installed tools and read saved reports, and no tool call can change that.
@@ -16,14 +16,23 @@ codex mcp add modulelens -- modulelens mcp --trust       # Codex
 Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take the same command. Leave `--trust` out of files that you commit, so that everyone decides for themselves:
 
 ```json
-{ "mcpServers": { "modulelens": { "command": "modulelens", "args": ["mcp"] } } }
+{
+  "mcpServers": {
+    "modulelens": {
+      "command": "npx",
+      "args": ["-y", "@straumandi/modulelens", "mcp"]
+    }
+  }
+}
 ```
+
+If `modulelens` is a dev dependency of the project, `npx` starts that version. If you installed the program in another way, write `modulelens` in place of `npx -y @straumandi/modulelens`. If the project allows only another package manager (`devEngines`), npm refuses to run there; use `pnpm dlx @straumandi/modulelens` or `yarn dlx -q @straumandi/modulelens` instead.
 
 The project is the folder in which the client starts the server. In a monorepo, add `--project /path/to/package` to select the package with the failing import.
 
 ### Claude Code plugin
 
-The plugin registers this server and adds the [ModuleLens skill](https://github.com/straumandi/modulelens/blob/main/skills/modulelens/SKILL.md) in one step. It does not contain the program: `modulelens` must be installed and on the `PATH` with which Claude Code starts.
+The plugin registers this server and adds the [ModuleLens skill](https://github.com/straumandi/modulelens/blob/main/skills/modulelens/SKILL.md) in one step. It gets the program from npm, in exactly the version of the plugin, so you only need Node 22 or newer with npm. The first start needs the internet. Files in the project, such as `.npmrc` or `node_modules`, cannot change which program starts.
 
 ```sh
 claude plugin marketplace add straumandi/modulelens
@@ -35,7 +44,7 @@ The server gets the folder of the open Claude Code project as `--project`. If yo
 The plugin never passes `--trust`. To let the agent resolve imports in one project, register the server yourself in that project's folder:
 
 ```sh
-claude mcp add modulelens -- modulelens mcp --trust
+claude mcp add modulelens -- npx -y @straumandi/modulelens mcp --trust
 ```
 
 Claude Code stores this for you and this folder only. Both servers then run in that project, and only yours offers the tools that need `--trust`.

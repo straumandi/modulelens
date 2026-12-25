@@ -192,8 +192,8 @@ export function Landing({ children }: { children: ReactNode }) {
               <InstallCode product="modulelens" version={version} />
               <InstallNotes product="modulelens">
                 <p>
-                  You also need Node on your <code>PATH</code>, because it is one of the tools that
-                  gets asked.{' '}
+                  You need Node 22 or newer, also for the downloads, because Node is one of the
+                  tools that gets asked.{' '}
                   <a className="s-link" href={`${repository}/blob/main/docs/RESOLVER_SUPPORT.md`}>
                     Tested versions
                   </a>
