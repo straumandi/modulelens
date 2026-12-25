@@ -2,7 +2,7 @@
 name: modulelens
 description: Explain why an import works in the editor or in Vite but fails in Node, or the other way round. Use for errors such as ERR_MODULE_NOT_FOUND, "Cannot find module", "Failed to resolve import", or a tsconfig path alias that breaks at runtime. Asks the project's real TypeScript, Vite and Node resolvers where one import goes and returns the answers as JSON.
 license: MIT
-compatibility: Needs the modulelens binary (macOS arm64 or Linux x64) and a Node.js version that the installed release supports.
+compatibility: Needs the modulelens program (macOS arm64 or Linux x64, also on npm as @straumandi/modulelens) and a Node.js version that the installed release supports.
 ---
 
 # Find out where an import really resolves
@@ -16,7 +16,7 @@ modulelens --version
 modulelens doctor /path/to/project --json
 ```
 
-If the binary is missing, tell the user and point to the install steps: https://github.com/straumandi/modulelens#getting-started. Verify the published checksum before you run a download. There is no npm package or crate; do not install one with a similar name.
+If the binary is missing, tell the user and point to the install steps: https://github.com/straumandi/modulelens#getting-started. With Node 22 or newer you can also write `npx -y @straumandi/modulelens` in place of `modulelens` in every command below; the first time, this downloads the program from npm, so ask before you do it. Only `@straumandi/modulelens` is the official package; do not install one with a similar name.
 
 `doctor` does not run project code. It reports whether each tool is found. Version 0.1.0 can still refuse its exact version later; newer versions report `unverified` for a version that runs but was not tested. Tell the user when an answer contains an `Unverified version` entry. The versions that work are listed in [resolver support](https://github.com/straumandi/modulelens/blob/main/docs/RESOLVER_SUPPORT.md); read the page for the installed release.
 

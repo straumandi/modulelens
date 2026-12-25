@@ -30,7 +30,7 @@ The binary finds its assets in `../share/modulelens` relative to its own resolve
 ### Prerequisites for users
 
 - **Node.js 22 (from 22.16), 24 or 26 on `PATH`** ([which releases are tested](RESOLVER_SUPPORT.md#which-versions-run))**.** ModuleLens runs a project's own installed TypeScript and Vite through Node; this is inherent to observing real resolver behavior, not a build tool requirement. No Rust, pnpm, npm or repository checkout is needed.
-- Linux archives are built on Ubuntu 24.04 and need its glibc (2.39) or newer.
+- Linux archives are built on Ubuntu 24.04 and need glibc 2.34 or newer. `pnpm smoke:npm` fails on Linux if the program starts to require a newer one. Functions from newer versions are optional; before glibc 2.39 Linux prints a harmless "weak version" warning about them.
 
 ### Install, verify and uninstall
 
@@ -104,12 +104,12 @@ done
 
 ## Release procedure (owner)
 
-1. Choose the version. Update `version` in `package.json`, `crates/modulelens/Cargo.toml` and `skills/.claude-plugin/plugin.json` (they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
+1. Choose the version. Update `version` in `package.json`, `crates/modulelens/Cargo.toml` and `skills/.claude-plugin/plugin.json` (twice: also in `args`; they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
 2. Merge that change through the normal PR gate.
 3. Tag the merge commit `v<version>` and push the tag.
 4. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
 5. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
-6. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release.
+6. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release. Do it soon: the Claude Code plugin on `main` already asks for this version.
 
 ### Rollback
 
