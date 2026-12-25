@@ -73,15 +73,34 @@ gh attestation verify modulelens-<version>-<target>.tar.gz --repo straumandi/mod
 
 The draft-release job creates the attestations after it verifies the checksums, and stops before creating a draft if signing fails. The package job has no signing permission, because it installs dependencies and runs build scripts. The attestations are public and permanent, also for a draft that is later deleted.
 
-## npm launcher (documented approach, not yet published)
+## npm packages
 
-The esbuild/Biome pattern fits once npm distribution is wanted:
+`pnpm package:npm` turns finished release archives into npm packages. They contain the same program, byte for byte:
 
-- `modulelens`: a tiny launcher package whose `bin` script picks `@modulelens/cli-darwin-arm64` or `@modulelens/cli-linux-x64` with `require.resolve` and spawns its `bin/modulelens` with inherited stdio.
-- `@modulelens/cli-<platform>`: one package per release archive, with `os`/`cpu` fields, declared as `optionalDependencies` of the launcher so npm installs only the matching one.
-- No `postinstall` download: the binary ships inside the platform package, and its integrity is covered by npm's lockfile hashes.
+| Package                               | Content                                                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| `@straumandi/modulelens`              | A small launcher, which starts the program from the package for this computer |
+| `@straumandi/modulelens-darwin-arm64` | The program for macOS on Apple Silicon                                        |
+| `@straumandi/modulelens-linux-x64`    | The program for Linux x64 with glibc                                          |
 
-Name availability (checked 23 October 2026): `modulelens` on npm and crates.io and the `@modulelens` scope packages were unregistered. Availability is not ownership. The owner must create the npm scope/package (and, if wanted, the crate) before any release names them.
+- The platform packages are optional dependencies with `os`, `cpu` and `libc`, so npm, pnpm, Yarn and Bun install only the matching one. There are no install scripts, because pnpm and Bun block them.
+- The scope is the owner's npm account, so nobody else can publish under it. A separate scope for each product would need three npm organizations.
+- `pnpm smoke:npm` serves the packages from a registry on this computer, runs and installs them, talks to the MCP server and stops the program through the launcher. Add `--with npm,pnpm,yarn,bun` to test all four package managers. Pull requests test npm.
+
+**Publish npm packages (manual)** (`.github/workflows/npm.yml`) downloads the published GitHub release, verifies its attestations, builds and tests the packages, and publishes them if `publish` is checked. npm accepts this workflow through [trusted publishing](https://docs.npmjs.com/trusted-publishers), so the repository has no npm token, and npm shows the provenance of each version.
+
+npm can trust a workflow only for a package that exists. So the owner publishes the first version by hand, with the packages that the workflow built without `publish`. After `npm trust`, the workflow has to publish a version within two days, or npm drops the setting:
+
+```sh
+npm login
+gh run download <run-id> --name npm-packages --dir npm-packages
+for file in $(jq --raw-output '.[].file' npm-packages/packages.json); do
+  npm publish "./npm-packages/$file" --access public
+done
+for name in $(jq --raw-output '.[].name' npm-packages/packages.json); do
+  npm trust github "$name" --file npm.yml --repo straumandi/modulelens --allow-publish
+done
+```
 
 ## Release procedure (owner)
 
@@ -90,12 +109,13 @@ Name availability (checked 23 October 2026): `modulelens` on npm and crates.io a
 3. Tag the merge commit `v<version>` and push the tag.
 4. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
 5. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
+6. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release.
 
 ### Rollback
 
 - A draft can be deleted freely.
 - A published GitHub release with a defect: edit it back to a draft or delete it, and publish a fixed patch version. Never replace assets under an existing version or move a published tag; anyone who verified the old checksums would silently get different bytes.
-- npm, if used later: `npm deprecate modulelens@<version> "<reason>"`; `npm unpublish` only within npm's 72-hour window and only for an immediate safety problem.
+- npm: `npm deprecate @straumandi/modulelens@<version> "<reason>"` and publish a fixed patch version. `npm unpublish` works only for a short time and only for an immediate safety problem.
 - crates.io, if used later: `cargo yank --version <version>` (prevents new lockfiles from selecting it; does not delete it).
 
 ## Package integrity and source identity
