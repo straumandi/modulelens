@@ -16,7 +16,7 @@
     "test:contracts": "node --test tests/contracts.test.mjs",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "lint": "oxlint --deny-warnings apps packages tests scripts tools playwright.config.ts",
+    "lint": "oxlint --deny-warnings apps packages tests scripts tools npm playwright.config.ts",
     "check:docs": "node tools/check-docs.mjs",
     "check:policy": "node tools/check-policy.mjs && node --test tools/*.test.mjs",
     "contracts:generate": "node tools/check-contracts.mjs --write",
@@ -26,6 +26,8 @@
     "check:security": "node tools/check-security.mjs",
     "package": "node tools/package.mjs",
     "smoke:package": "node tools/smoke-package.mjs",
+    "package:npm": "node tools/npm-package.mjs",
+    "smoke:npm": "node tools/smoke-npm.mjs",
     "test:visual": "node tools/visual.mjs",
     "test:packaged-ui": "node tools/packaged-ui.mjs"
   },

@@ -1,0 +1,27 @@
+{
+  "name": "@straumandi/modulelens",
+  "description": "Explains why an import works in TypeScript or Vite but fails in Node, or the other way round. Command line, local inspector and MCP server for coding agents.",
+  "keywords": [
+    "imports",
+    "mcp",
+    "module-resolution",
+    "nodejs",
+    "typescript",
+    "vite"
+  ],
+  "homepage": "https://straumandi.github.io/modulelens/",
+  "bugs": "https://github.com/straumandi/modulelens/issues",
+  "license": "MIT",
+  "author": "Andreas Armanious (https://github.com/straumandi)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/straumandi/modulelens.git"
+  },
+  "bin": {
+    "modulelens": "launcher.mjs"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  }
+}
