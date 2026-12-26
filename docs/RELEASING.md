@@ -35,9 +35,9 @@ The binary finds its assets in `../share/modulelens` relative to its own resolve
 ### Install, verify and uninstall
 
 ```sh
-shasum -a 256 -c modulelens-0.2.0-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
-tar -xzf modulelens-0.2.0-aarch64-apple-darwin.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/modulelens-0.2.0-aarch64-apple-darwin/bin/modulelens ~/.local/bin/modulelens
+shasum -a 256 -c modulelens-0.2.1-aarch64-apple-darwin.SHA256SUMS   # Linux: sha256sum -c
+tar -xzf modulelens-0.2.1-aarch64-apple-darwin.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/modulelens-0.2.1-aarch64-apple-darwin/bin/modulelens ~/.local/bin/modulelens
 modulelens demo
 ```
 
@@ -109,7 +109,7 @@ done
 3. Tag the merge commit `v<version>` and push the tag.
 4. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.
 5. Review the draft (assets, checksums, notes) and run `gh attestation verify` on both archives, then publish it.
-6. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release. Do it soon: the Claude Code plugin on `main` already asks for this version.
+6. Run **Publish npm packages (manual)** on `main` with `publish` checked. A version on npm can't be replaced, so publish it only after the GitHub release. Do it soon: the Claude Code plugin on `main` already asks for this version. npm can take a few minutes to show a new version, and longer for a new package, even after the workflow has passed.
 
 ### Rollback
 
