@@ -4,6 +4,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- Fixed: a command whose output was not read to the end, for example `modulelens report … --json | head`, printed an error and ended with exit code 101. It now keeps its real exit code. If the output can't be written, for example because the disk is full, it says so and ends with exit code 2.
+
 ## 0.2.2 - 2026-12-26
 
 Summary: [release notes](docs/release-notes/v0.2.2.md).
