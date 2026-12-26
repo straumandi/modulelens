@@ -31,7 +31,8 @@ Then record the versions printed by `rustc --version`, `node --version`, `pnpm -
 
 ## 0.2.1 release candidate (26 December 2026)
 
-Checked at `1df0761`; only this record was added afterwards. The tagged commit's own evidence is its
+Checked at `1df0761`; only this record and a fix in the npm smoke test were added
+afterwards. The tagged commit's own evidence is its
 _Release archives (manual)_ run.
 
 | Item                    | Result                                                                                                                                                       |
