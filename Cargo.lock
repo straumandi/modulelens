@@ -691,6 +691,7 @@ dependencies = [
  "axum",
  "clap",
  "libc",
+ "percent-encoding",
  "proptest",
  "rmcp",
  "schemars",

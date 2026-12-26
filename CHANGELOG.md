@@ -5,6 +5,8 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 ## Unreleased
 
 - Fixed: a command whose output was not read to the end, for example `modulelens report … --json | head`, printed an error and ended with exit code 101. It now keeps its real exit code. If the output can't be written, for example because the disk is full, it says so and ends with exit code 2.
+- Fixed: installed for all projects in VS Code, the MCP server started in the home folder and did not find the project. Without `--project` it now uses the folder that is open in the client, if the client says so. With `--trust` it stays in the folder that you trusted. See [the MCP guide](docs/MCP.md#set-up).
+- New: one-click installation for Cursor and VS Code, and an extension for Gemini CLI. The plugin for Claude Code also works as a Cursor plugin.
 
 ## 0.2.2 - 2026-12-26
 

@@ -28,7 +28,17 @@ Clients that use a JSON file, such as a shared `.mcp.json` for Claude Code, take
 
 If `modulelens` is a dev dependency of the project, `npx` starts that version. If you installed the program in another way, write `modulelens` in place of `npx -y @straumandi/modulelens`. If the project allows only another package manager (`devEngines`), npm refuses to run there; use `pnpm dlx @straumandi/modulelens` or `yarn dlx -q @straumandi/modulelens` instead.
 
-The project is the folder in which the client starts the server. In a monorepo, add `--project /path/to/package` to select the package with the failing import.
+The project is, in this order: the folder in `--project`, the project that Claude Code names in `CLAUDE_PROJECT_DIR`, the folder that is open in the client if the client answers that question, or the folder in which the client starts the server. In a monorepo, add `--project /path/to/package` to select the package with the failing import.
+
+With `--trust` the server never asks which folder is open: you trusted one project, not each one you open later. VS Code starts a server that you installed for all projects in your home folder, so register a trusted server in `.vscode/mcp.json` of the project instead.
+
+### Cursor, VS Code and Gemini CLI
+
+- Cursor: [install the server](https://cursor.com/install-mcp?name=modulelens&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBzdHJhdW1hbmRpL21vZHVsZWxlbnMiLCJtY3AiXX0%3D) for all projects.
+- VS Code: [install the server](https://vscode.dev/redirect/mcp/install?name=modulelens&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40straumandi%2Fmodulelens%22%2C%22mcp%22%5D%7D) for all projects.
+- Gemini CLI: `gemini extensions install https://github.com/straumandi/modulelens`. The extension also contains the skill.
+
+They need version 0.2.3 or newer of the program, because these editors can start a server outside the project. VS Code and Gemini CLI were tested; the Cursor button was not tested in the Cursor editor itself, only the same server in Cursor's command-line agent.
 
 ### Claude Code plugin
 
@@ -39,7 +49,7 @@ claude plugin marketplace add straumandi/modulelens
 claude plugin install modulelens@modulelens
 ```
 
-The server gets the folder of the open Claude Code project as `--project`. If you registered the server before with `claude mcp add`, remove that entry with `claude mcp remove modulelens`, unless it uses `--trust`; otherwise Claude Code may offer the same tools twice.
+The server gets the folder of the open Claude Code project in `CLAUDE_PROJECT_DIR`. If you registered the server before with `claude mcp add`, remove that entry with `claude mcp remove modulelens`, unless it uses `--trust`; otherwise Claude Code may offer the same tools twice.
 
 The plugin never passes `--trust`. To let the agent resolve imports in one project, register the server yourself in that project's folder:
 
