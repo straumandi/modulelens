@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#getting-started">Get started</a> · <a href="#what-works-today">Current capabilities</a> · <a href="docs/COMPATIBILITY.md">Compatibility</a> · <a href="SUPPORT.md">Support</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
-> **Version 0.2.0.** [Download](https://github.com/straumandi/modulelens/releases/tag/v0.2.0) a self-contained archive for macOS on Apple Silicon or Linux x64. There is no npm package or crate.
+> **Version 0.2.0.** [Download](https://github.com/straumandi/modulelens/releases/tag/v0.2.0) a self-contained archive for macOS on Apple Silicon or Linux x64. It is also [on npm](https://www.npmjs.com/package/@straumandi/modulelens).
 
 ## One import. Three contexts.
 
@@ -24,9 +24,19 @@ Different targets are not automatically defects: declarations and runtime JavaSc
 
 ## Getting started
 
+### With npm, pnpm, Yarn or Bun
+
+```sh
+npx @straumandi/modulelens demo                  # opens the bundled example in your browser
+npm install --save-dev @straumandi/modulelens    # or: pnpm add -D, yarn add -D, bun add -d
+npx modulelens open .                            # or: pnpm exec, yarn, bunx
+```
+
+This needs Node 22 or newer (from 22.16) on **macOS on Apple Silicon** or **Linux x64** (glibc 2.34 or newer, not Alpine). It is the same program as in the release archive, without install scripts. To have `modulelens` on your `PATH` for every project, use `npm install --global @straumandi/modulelens`.
+
 ### From a release archive
 
-Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.39+) contain the binary, the browser UI, the resolver adapter and a demo project. You need only Node 22 (from 22.16), 24 or 26 on `PATH` ([tested releases](docs/RESOLVER_SUPPORT.md)), which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
+Archives for **macOS on Apple Silicon** and **Linux x64** (glibc 2.34 or newer) contain the binary, the browser UI, the resolver adapter and a demo project. You need only Node 22 (from 22.16), 24 or 26 on `PATH` ([tested releases](docs/RESOLVER_SUPPORT.md)), which runs your project's own TypeScript and Vite. No Rust, pnpm or checkout is required.
 
 Download, verify and extract:
 
@@ -79,7 +89,7 @@ Your project's installed TypeScript and Vite are used where applicable. ModuleLe
 
 ## Use with AI agents
 
-**As a Claude Code plugin.** This sets up the MCP server and the skill below for all your projects. Install the `modulelens` program first and make sure that it is on your `PATH`; the plugin does not contain the program. It starts the server without `--trust`, so the agent can check the project and read saved reports, but not run its configuration. [Turn that on per project](docs/MCP.md#claude-code-plugin). In Claude Code:
+**As a Claude Code plugin.** This sets up the MCP server and the skill below for all your projects. It gets the program from npm, so you only need Node 22 or newer with npm. It starts the server without `--trust`, so the agent can check the project and read saved reports, but not run its configuration. [Turn that on per project](docs/MCP.md#claude-code-plugin). In Claude Code:
 
 ```text
 /plugin marketplace add straumandi/modulelens
@@ -89,8 +99,8 @@ Your project's installed TypeScript and Vite are used where applicable. ModuleLe
 **As MCP tools** (since 0.1.1). `modulelens mcp` lets an agent ask where an import resolves and why TypeScript, Vite and Node disagree. Register it from the project folder:
 
 ```sh
-claude mcp add modulelens -- modulelens mcp --trust      # Claude Code
-codex mcp add modulelens -- modulelens mcp --trust       # Codex
+claude mcp add modulelens -- npx -y @straumandi/modulelens mcp --trust    # Claude Code
+codex mcp add modulelens -- npx -y @straumandi/modulelens mcp --trust     # Codex
 ```
 
 `--trust` lets the agent run your project's TypeScript and Vite configuration, which can execute code. Without it, the agent can only check the installed tools and read saved reports. Other clients and the exact limits are in [the MCP guide](docs/MCP.md).
@@ -117,7 +127,7 @@ Actual browser captures from the working application:
 
 ## The terminal experience
 
-`modulelens` below is the extracted `bin/modulelens`, and `share/modulelens/demo` is the demo project in the archive. In a checkout, use `cargo run --` and `fixtures/demo`.
+`modulelens` below is `npx modulelens` if you installed it in the project, or the extracted `bin/modulelens`, and `share/modulelens/demo` is the demo project in the archive. In a checkout, use `cargo run --` and `fixtures/demo`.
 
 ```sh
 modulelens explain \

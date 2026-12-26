@@ -1,6 +1,6 @@
 # Implementation status
 
-The application, release packaging and generated contracts are on `main`. This describes version 0.2.0. There is no npm package or crate, and Pages publication is a manual owner step. The exact verified environment is in the [release check record](RELEASE_CHECK.md).
+The application, release packaging and generated contracts are on `main`. This describes version 0.2.0. The program is on npm as `@straumandi/modulelens`, for npm, pnpm, Yarn and Bun. There is no crate, and Pages publication is a manual owner step. The exact verified environment is in the [release check record](RELEASE_CHECK.md).
 
 ## Implemented
 

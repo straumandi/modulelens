@@ -857,14 +857,14 @@ export function Inspector({ embedded = false }: { embedded?: boolean }) {
         description="ModuleLens runs locally. Open a project from the terminal; the inspector will ask before running its installed tools."
       >
         <div role="region" aria-label="Command example" className="command-example" tabIndex={0}>
-          bin/modulelens open /path/to/project
+          npx @straumandi/modulelens open /path/to/project
           <br />
-          bin/modulelens open /path/to/project --trust --watch
+          npx @straumandi/modulelens open /path/to/project --trust --watch
         </div>
         <p className="dialog-note">
           Tested with TypeScript 5.9, 6.0 and 7.1, Vite 7.3, 8.3 and 8.4, and Node 22, 24 and 26.
-          Add --watch to refresh results when source, config, package or lock files change. There is
-          no npm package; the setup guide covers archives and source builds.
+          Add --watch to refresh results when source, config, package or lock files change. The
+          setup guide also covers pnpm, Yarn, Bun, archives and source builds.
         </p>
         <Button asChild variant="primary">
           <a
