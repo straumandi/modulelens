@@ -29,6 +29,32 @@ Then record the versions printed by `rustc --version`, `node --version`, `pnpm -
 | CI run URLs                     |                           |
 | Known limitations               |                           |
 
+## 0.2.3 release candidate (27 December 2026)
+
+Checked at `da3616d`; only this record and the date in the changelog were changed afterwards. The tagged commit's own evidence is its
+_Release archives (manual)_ run.
+
+| Item                          | Result                                                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment                   | macOS arm64, Rust 1.99.1, Node 26.15.1, pnpm 11.25.0                                                                                     |
+| `pnpm check`                  | passed                                                                                                                                   |
+| `pnpm check:ui`               | passed, 41 journeys                                                                                                                      |
+| `pnpm test:visual`            | 18 views unchanged                                                                                                                       |
+| Clean package and smoke       | passed, 9 checks, `sourceDirty: false`, 159 inventory components                                                                         |
+| `pnpm smoke:npm`              | passed with the macOS package from this archive                                                                                          |
+| VS Code 1.151.1               | tested with RebuildLens, which uses the same code to find the folder; here covered by `tests/mcp-folder.test.mjs`                        |
+| Gemini CLI 0.74.1             | extension installed, connected and skill found, with the published 0.2.2                                                                 |
+| Cursor editor                 | **not tested**; it is not installed on this computer                                                                                     |
+| Claude plugin directory check | `claude plugin validate ./skills --profile directory --strict` reports nothing                                                           |
+| MCP Registry                  | `npm/server.json` accepted by `mcp-publisher validate`; not published yet                                                                |
+| `pnpm test:packaged-ui`       | passed, 41 journeys                                                                                                                      |
+| Compatibility                 | the report of the demo import differs from the one of the published 0.2.2 archive only in its random `id`, and 0.2.3 opens the older one |
+| `pnpm audit`                  | passed at level high                                                                                                                     |
+| `pnpm check:security`         | not run locally; see the PR's `security` job                                                                                             |
+| Linux x64 archive             | not run locally; see the PR's CI                                                                                                         |
+
+Known limitations: archives are not signed or notarized.
+
 ## 0.2.2 release candidate (26 December 2026)
 
 Checked at `73040e2`; only this record was added afterwards. The tagged commit's own evidence is its

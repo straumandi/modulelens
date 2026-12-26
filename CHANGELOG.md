@@ -4,7 +4,7 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
-## 0.2.3 - 2026-12-26
+## 0.2.3 - 2026-12-27
 
 Summary: [release notes](docs/release-notes/v0.2.3.md).
 
