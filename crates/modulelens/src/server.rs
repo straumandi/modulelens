@@ -19,7 +19,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
-    io::Write,
     path::PathBuf,
     sync::{
         Arc,
@@ -115,9 +114,7 @@ pub async fn serve(root: PathBuf, options: Options) -> Result<()> {
         .layer(middleware::from_fn(security_headers))
         .with_state(state.clone());
     let url = format!("http://{host}/#session={token}");
-    // Unlike println!, this does not end the session if nobody reads the message.
-    let _ = writeln!(
-        std::io::stdout(),
+    println!(
         "\n  ModuleLens · local session\n\n  Open  {url}\n\n  Project tooling: {}\n  Watch mode:      {}\n  Press Ctrl+C to close the session.\n",
         if trusted {
             "trusted for this session"

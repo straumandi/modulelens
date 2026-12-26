@@ -407,3 +407,28 @@ test('a session keeps running when nobody reads its start message', async () => 
   const [code] = await exited;
   assert.equal(code, 0, errors);
 });
+
+// `sh` closes the output before the program writes, or allows files of 0 bytes, like a full disk.
+const closed = '{ sleep 0.2; "$@"; echo "exit $?" >&2; } | true';
+const full = 'trap "" XFSZ; ulimit -f 0; "$@" > "$OUT"; echo "exit $?" >&2';
+test('output that nobody reads keeps the exit code; output that cannot be written is a failure', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'modulelens-output-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const shell = (script, args) =>
+    spawnSync('sh', ['-c', script, 'sh', binary, ...args], {
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: { ...process.env, OUT: path.join(dir, 'out') },
+    }).stderr;
+  const report = path.join(dir, 'report.json');
+  assert.equal(cli(explain('--output', report)).status, 1);
+  const args = ['report', report];
+  for (const extra of [[], ['--json']]) {
+    const quiet = shell(closed, [...args, ...extra]);
+    assert.match(quiet, /exit 1\n$/);
+    assert.doesNotMatch(quiet, /panicked|incomplete/);
+    const failed = shell(full, [...args, ...extra]);
+    assert.match(failed, /The output is incomplete: [^]*\nexit 2\n$/);
+    assert.doesNotMatch(failed, /panicked/);
+  }
+});
