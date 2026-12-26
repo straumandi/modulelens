@@ -4,6 +4,13 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+## 0.2.2 - 2026-12-26
+
+Summary: [release notes](docs/release-notes/v0.2.2.md).
+
+- Fixed: the local session ended with an error if its output was closed while it started, for example by a script that only reads the address.
+- The MCP server is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.straumandi/modulelens`.
+
 ## 0.2.1 - 2026-12-26
 
 Summary: [release notes](docs/release-notes/v0.2.1.md).
