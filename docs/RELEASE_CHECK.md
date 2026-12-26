@@ -29,6 +29,29 @@ Then record the versions printed by `rustc --version`, `node --version`, `pnpm -
 | CI run URLs                     |                           |
 | Known limitations               |                           |
 
+## 0.2.1 release candidate (26 December 2026)
+
+Checked at `1df0761`; only this record and a fix in the npm smoke test were added
+afterwards. The tagged commit's own evidence is its
+_Release archives (manual)_ run.
+
+| Item                    | Result                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Environment             | macOS arm64, Rust 1.99.1, Node 26.15.1, pnpm 11.25.0                                                                                                         |
+| `pnpm check`            | passed                                                                                                                                                       |
+| `pnpm check:ui`         | passed, 41 journeys                                                                                                                                          |
+| `pnpm test:visual`      | 18 views unchanged                                                                                                                                           |
+| Clean package and smoke | passed, 9 checks, `sourceDirty: false`, 159 inventory components                                                                                             |
+| `pnpm smoke:npm`        | passed with the macOS package from this archive                                                                                                              |
+| npm, version 0.2.0      | the nine published Lens packages are identical to the tested files; `npx @straumandi/modulelens` runs on macOS arm64 and in `node:24-bookworm` for Linux x64 |
+| `pnpm test:packaged-ui` | passed, 41 journeys                                                                                                                                          |
+| Compatibility           | the report of the demo import in 0.2.1 differs from the one of the published 0.2.0 archive only in its random `id`, and 0.2.1 opens the older one            |
+| `pnpm audit`            | passed at level high                                                                                                                                         |
+| `pnpm check:security`   | not run locally; see the PR's `security` job                                                                                                                 |
+| Linux x64 archive       | not run locally; see the PR's CI                                                                                                                             |
+
+Known limitations: archives are not signed or notarized.
+
 ## 0.2.0 release candidate (24 December 2026)
 
 Checked at `4ef3f13`; only this record and the two site images were added afterwards. The tagged
