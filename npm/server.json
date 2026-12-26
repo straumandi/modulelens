@@ -20,13 +20,6 @@
         {
           "type": "positional",
           "value": "mcp"
-        },
-        {
-          "type": "named",
-          "name": "--project",
-          "description": "The project folder that contains package.json. To let the agent check imports, also add the argument --trust: it allows running the TypeScript and Vite configuration of the project, which can execute code.",
-          "format": "filepath",
-          "isRequired": true
         }
       ]
     }
