@@ -23,5 +23,6 @@
   "type": "module",
   "engines": {
     "node": ">=22.16"
-  }
+  },
+  "mcpName": "io.github.straumandi/modulelens"
 }

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.straumandi/modulelens",
+  "title": "ModuleLens",
+  "description": "Explains why an import works in TypeScript or Vite but fails in Node, or the other way round.",
+  "websiteUrl": "https://straumandi.github.io/modulelens/",
+  "repository": {
+    "url": "https://github.com/straumandi/modulelens",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@straumandi/modulelens",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "named",
+          "name": "--project",
+          "description": "The project folder that contains package.json. To let the agent check imports, also add the argument --trust: it allows running the TypeScript and Vite configuration of the project, which can execute code.",
+          "format": "filepath",
+          "isRequired": true
+        }
+      ]
+    }
+  ]
+}
