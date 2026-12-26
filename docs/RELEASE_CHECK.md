@@ -34,21 +34,21 @@ Then record the versions printed by `rustc --version`, `node --version`, `pnpm -
 Checked at `73040e2`; only this record was added afterwards. The tagged commit's own evidence is its
 _Release archives (manual)_ run.
 
-| Item | Result |
-| --- | --- |
-| Environment | macOS arm64, Rust 1.99.1, Node 26.15.1, pnpm 11.25.0 |
-| `pnpm check` | passed |
-| `pnpm check:ui` | passed, 41 journeys |
-| `pnpm test:visual` | 18 views unchanged |
-| Clean package and smoke | passed, 9 checks, `sourceDirty: false`, 159 inventory components |
-| `pnpm smoke:npm` | passed with the macOS package from this archive |
-| Closed output | the published 0.2.1 can end the local session; the new test fails on the old code and passes on the new |
-| MCP Registry | `npm/server.json` accepted by `mcp-publisher validate`; not published yet |
-| `pnpm test:packaged-ui` | passed, 41 journeys |
-| Compatibility | the report of the demo import in 0.2.2 differs from the one of the published 0.2.1 archive only in its random `id`, and 0.2.2 opens the older one |
-| `pnpm audit` | passed at level high |
-| `pnpm check:security` | not run locally; see the PR's `security` job |
-| Linux x64 archive | not run locally; see the PR's CI |
+| Item                    | Result                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment             | macOS arm64, Rust 1.99.1, Node 26.15.1, pnpm 11.25.0                                                                                              |
+| `pnpm check`            | passed                                                                                                                                            |
+| `pnpm check:ui`         | passed, 41 journeys                                                                                                                               |
+| `pnpm test:visual`      | 18 views unchanged                                                                                                                                |
+| Clean package and smoke | passed, 9 checks, `sourceDirty: false`, 159 inventory components                                                                                  |
+| `pnpm smoke:npm`        | passed with the macOS package from this archive                                                                                                   |
+| Closed output           | the published 0.2.1 can end the local session; the new test fails on the old code and passes on the new                                           |
+| MCP Registry            | `npm/server.json` accepted by `mcp-publisher validate`; not published yet                                                                         |
+| `pnpm test:packaged-ui` | passed, 41 journeys                                                                                                                               |
+| Compatibility           | the report of the demo import in 0.2.2 differs from the one of the published 0.2.1 archive only in its random `id`, and 0.2.2 opens the older one |
+| `pnpm audit`            | passed at level high                                                                                                                              |
+| `pnpm check:security`   | not run locally; see the PR's `security` job                                                                                                      |
+| Linux x64 archive       | not run locally; see the PR's CI                                                                                                                  |
 
 Known limitations: archives are not signed or notarized.
 
