@@ -1,0 +1,21 @@
+{
+  "name": "modulelens",
+  "version": "0.2.2",
+  "description": "Explains why an import works in TypeScript or Vite but fails in Node, or the other way round. Adds tools that check the project, and a skill for reading the result. Needs Node.js 22 or newer with npm.",
+  "author": {
+    "name": "Andreas Armanious"
+  },
+  "homepage": "https://straumandi.github.io/modulelens/",
+  "repository": "https://github.com/straumandi/modulelens",
+  "license": "MIT",
+  "keywords": ["typescript", "vite", "nodejs", "module-resolution", "imports"],
+  "displayName": "ModuleLens",
+  "logo": "assets/icon.png",
+  "skills": "./",
+  "mcpServers": {
+    "modulelens": {
+      "command": "npx",
+      "args": ["--prefix", "${CURSOR_PLUGIN_ROOT}", "-y", "@straumandi/modulelens@0.2.2", "mcp"]
+    }
+  }
+}

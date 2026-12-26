@@ -1,10 +1,11 @@
 //! Model Context Protocol server for coding agents, over stdin and stdout.
 //!
-//! The project folder and the trust decision are fixed by the person who registers the server.
+//! The trust decision is made by the person who registers the server, and it holds for one folder.
 //! Without `--trust` only the tools that run no project code exist; no tool call can grant it.
 use crate::{
     api::{Capabilities, ImportList, ToolStatus},
     check::{self, Checked, ImportCheck},
+    folder::Folder,
     model::{
         self, Context, Evidence, EvidenceKind, Mode, Report, ResolverStatus, RuleId, Severity,
     },
@@ -13,7 +14,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result, ensure};
 use rmcp::{
-    Json, RoleServer, ServerHandler, ServiceExt,
+    Json, Peer, RoleServer, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     model::{Implementation, ServerCapabilities, ServerConfig},
     schemars::{self, JsonSchema},
@@ -338,7 +339,9 @@ fn select(list: ImportList, request: &ListImports) -> Imports {
 
 #[derive(Clone)]
 struct Server {
-    /// Canonical project folder, chosen by the person who registered the server.
+    folder: Folder,
+    /// Canonical project folder. Nothing outside it is read. With `--trust` it never follows the
+    /// client: the person trusted one folder, not each one they open.
     root: Arc<PathBuf>,
     trusted: bool,
     /// Same limit as the local inspector: each worker is a Node process.
@@ -362,17 +365,26 @@ fn confine(root: &Path, path: &str) -> Result<PathBuf> {
     Ok(resolved)
 }
 impl Server {
-    fn new(root: PathBuf, trusted: bool) -> Self {
+    fn new(folder: Folder, trusted: bool) -> Self {
         let mut tools = Self::reading_tools();
         if trusted {
             tools += Self::resolving_tools();
         }
         Self {
-            root: Arc::new(root),
+            root: Arc::new(folder.path.clone()),
+            folder,
             trusted,
             workers: Arc::new(Semaphore::new(2)),
             tools,
         }
+    }
+    /// This server in the folder that is open in the client.
+    async fn at(&self, client: &Peer<RoleServer>) -> Result<Self, String> {
+        let mut server = self.clone();
+        if !self.trusted {
+            server.root = Arc::new(self.folder.open(client).await?);
+        }
+        Ok(server)
     }
     /// The error text a model sees: no absolute project path, secret or control character.
     fn refuse(&self, error: anyhow::Error) -> String {
@@ -411,10 +423,11 @@ impl Server {
         Parameters(NoInput {}): Parameters<NoInput>,
         context: RequestContext<RoleServer>,
     ) -> Result<Json<ProjectCheck>, String> {
-        let found: Capabilities = self
+        let server = self.at(&context.peer).await?;
+        let found: Capabilities = server
             .work(json!({"operation":"capabilities"}), &context.ct)
             .await
-            .map_err(|e| self.refuse(e))?;
+            .map_err(|e| server.refuse(e))?;
         let next_step = if self.trusted {
             "Call explain_import with the importing file and the exact import text."
         } else {
@@ -450,14 +463,16 @@ impl Server {
     )]
     async fn read_report(
         &self,
+        client: Peer<RoleServer>,
         Parameters(p): Parameters<ReadReport>,
     ) -> Result<Json<Explanation>, String> {
-        let root = self.root.clone();
+        let server = self.at(&client).await?;
+        let root = server.root.clone();
         tokio::task::spawn_blocking(move || report_file::read(&confine(&root, &p.path)?))
             .await
             .unwrap_or_else(|_| Err(anyhow::anyhow!("The report could not be read.")))
             .map(|report| Json(Explanation::new(report, true)))
-            .map_err(|e| self.refuse(e))
+            .map_err(|e| server.refuse(e))
     }
 }
 
@@ -566,14 +581,15 @@ impl ServerHandler for Server {
 }
 
 /// Serves until the client closes stdin.
-pub async fn serve(root: PathBuf, trusted: bool) -> Result<()> {
+pub async fn serve(project: Option<&Path>, trusted: bool) -> Result<()> {
     use std::io::IsTerminal;
+    let folder = Folder::new(project)?;
     if std::io::stdin().is_terminal() {
         eprintln!(
             "\n  ModuleLens is waiting for an MCP client on stdin. An agent normally starts this\n  command itself, for example after:\n\n    claude mcp add modulelens -- modulelens mcp --trust\n\n  Press Ctrl+C to stop.\n"
         );
     }
-    let service = Server::new(root, trusted)
+    let service = Server::new(folder, trusted)
         .serve(rmcp::transport::stdio())
         .await
         .context("The MCP session could not start")?;

@@ -4,6 +4,7 @@ mod output;
 mod api;
 mod assets;
 mod check;
+mod folder;
 mod mcp;
 mod model;
 mod privacy;
@@ -156,9 +157,10 @@ enum Commands {
         after_help = "Example:\n  claude mcp add modulelens -- modulelens mcp --trust\n  codex mcp add modulelens -- modulelens mcp --trust\n\nWithout --trust the agent can only check the installed tools and read saved reports."
     )]
     Mcp {
-        /// Project folder that contains package.json
-        #[arg(long, default_value = ".")]
-        project: PathBuf,
+        /// Project folder that contains package.json. Without it: the folder that is open in the
+        /// client if it says so and --trust is not set, otherwise the current folder
+        #[arg(long, env = "CLAUDE_PROJECT_DIR")]
+        project: Option<PathBuf>,
         /// Allow the agent to run this project's TypeScript and Vite configuration, which can
         /// execute code
         #[arg(long)]
@@ -567,7 +569,7 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(result.exit_code())
         }
         Commands::Mcp { project, trust } => {
-            mcp::serve(project_dir(&project)?, trust).await?;
+            mcp::serve(project.as_deref(), trust).await?;
             Ok(0)
         }
         Commands::Schema { contract } => {

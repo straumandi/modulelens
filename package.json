@@ -10,7 +10,7 @@
     "build:web": "vite build --config apps/web/vite.config.ts",
     "build:site": "vite build --config apps/site/vite.config.ts",
     "typecheck": "tsc --noEmit",
-    "test:integration": "node --test --test-concurrency=4 tests/adapters.test.mjs tests/resolver-matrix.test.mjs tests/resolver-matrix-vite7.test.mjs tests/resolver-matrix-current.test.mjs tests/api.test.mjs tests/trust.test.mjs tests/watch.test.mjs tests/cli.test.mjs tests/mcp.test.mjs",
+    "test:integration": "node --test --test-concurrency=4 tests/adapters.test.mjs tests/resolver-matrix.test.mjs tests/resolver-matrix-vite7.test.mjs tests/resolver-matrix-current.test.mjs tests/api.test.mjs tests/trust.test.mjs tests/watch.test.mjs tests/cli.test.mjs tests/mcp.test.mjs tests/mcp-folder.test.mjs",
     "test:e2e": "playwright test",
     "demo:record": "node scripts/record-demo.mjs",
     "test:contracts": "node --test tests/contracts.test.mjs",

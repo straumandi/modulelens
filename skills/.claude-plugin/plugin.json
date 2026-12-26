@@ -14,15 +14,7 @@
   "mcpServers": {
     "modulelens": {
       "command": "npx",
-      "args": [
-        "--prefix",
-        "${CLAUDE_PLUGIN_ROOT}",
-        "-y",
-        "@straumandi/modulelens@0.2.2",
-        "mcp",
-        "--project",
-        "${CLAUDE_PROJECT_DIR}"
-      ]
+      "args": ["--prefix", "${CLAUDE_PLUGIN_ROOT}", "-y", "@straumandi/modulelens@0.2.2", "mcp"]
     }
   }
 }
