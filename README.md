@@ -98,6 +98,8 @@ Your project's installed TypeScript and Vite are used where applicable. ModuleLe
 
 **In other editors and agents.** Install the server for [Cursor](https://cursor.com/install-mcp?name=modulelens&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBzdHJhdW1hbmRpL21vZHVsZWxlbnMiLCJtY3AiXX0%3D) or [VS Code](https://vscode.dev/redirect/mcp/install?name=modulelens&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40straumandi%2Fmodulelens%22%2C%22mcp%22%5D%7D) with one click, or as a Gemini CLI extension with `gemini extensions install https://github.com/straumandi/modulelens`. It is also in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.straumandi/modulelens`. The server works on the folder that is open in the editor. It is the server without `--trust`: it checks the project and reads saved reports.
 
+[![modulelens on Glama](https://glama.ai/mcp/servers/straumandi/modulelens/badges/score.svg)](https://glama.ai/mcp/servers/straumandi/modulelens) The server is also listed on [Glama](https://glama.ai/mcp/servers/straumandi/modulelens).
+
 **As MCP tools** (since 0.1.1). `modulelens mcp` lets an agent ask where an import resolves and why TypeScript, Vite and Node disagree. Register it from the project folder:
 
 ```sh
