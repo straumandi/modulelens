@@ -20,8 +20,6 @@ If the binary is missing, tell the user and point to the install steps: https://
 
 `doctor` does not run project code. It reports whether each tool is found. Version 0.1.0 can still refuse its exact version later; newer versions report `unverified` for a version that runs but was not tested. Tell the user when an answer contains an `Unverified version` entry. The versions that work are listed in [resolver support](https://github.com/straumandi/modulelens/blob/main/docs/RESOLVER_SUPPORT.md); read the page for the installed release.
 
-If your client offers the `check_project` tool of the ModuleLens MCP server, call that instead. If `explain_import` is offered as well, the user has already trusted this project: use it for step 2 and continue with step 3. Its answer names the rule `rule` and the resolvers `resolvers`. It shows evidence only for resolvers that found no target; ask again with `detail` set to `true` if you need the rest. If it is not offered, only the user can turn it on.
-
 ## 2. Explain one import
 
 ```sh
@@ -50,7 +48,7 @@ Use this after moving or renaming files, or when you do not know which import fa
 modulelens check src --project /path/to/project --contexts typescript,vite --trust --json
 ```
 
-The path is a file or folder in the project. The MCP tool is `check_imports`. The answer lists problems only; explain one of them for the reason. Leave `node` out of `--contexts` for code that only runs in the browser, otherwise working imports are listed. `notChecked` and `incomplete` mean unknown, never fine: report them. Exit code 0 means that every import that was found was checked and has a target, 1 that there are problems, 2 that something was not checked.
+The path is a file or folder in the project. The answer lists problems only; explain one of them for the reason. Leave `node` out of `--contexts` for code that only runs in the browser, otherwise working imports are listed. `notChecked` and `incomplete` mean unknown, never fine: report them. Exit code 0 means that every import that was found was checked and has a target, 1 that there are problems, 2 that something was not checked.
 
 ## 3. Read the result
 

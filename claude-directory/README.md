@@ -29,6 +29,4 @@ Checking which tools a project has does not run project code. Explaining an impo
 
 ## More
 
-If you want Claude to have these answers as tools, the program also contains a local MCP server: see the [guide to the tools](https://github.com/straumandi/modulelens/blob/main/docs/MCP.md).
-
 [Privacy policy](https://github.com/straumandi/modulelens/blob/main/PRIVACY.md) · [Source code, MIT license](https://github.com/straumandi/modulelens) · [Report a problem](https://github.com/straumandi/modulelens/issues) · [Report a vulnerability](https://github.com/straumandi/modulelens/blob/main/SECURITY.md)
