@@ -1,0 +1,14 @@
+{
+  "name": "modulelens",
+  "version": "0.2.3",
+  "description": "Explains why an import works in the editor or in Vite but fails in Node. A skill that teaches Claude to ask the project's own TypeScript, Vite and Node, and read the answers. Uses the free ModuleLens program, which you install yourself.",
+  "author": {
+    "name": "Andreas Armanious",
+    "url": "https://github.com/straumandi"
+  },
+  "homepage": "https://straumandi.github.io/modulelens/",
+  "repository": "https://github.com/straumandi/modulelens",
+  "license": "MIT",
+  "keywords": ["typescript", "vite", "nodejs", "module-resolution", "imports"],
+  "icon": "./.claude-plugin/icon.png"
+}
