@@ -110,7 +110,7 @@ The [MCP Registry](https://registry.modelcontextprotocol.io) is the public list 
 
 ## Release procedure (owner)
 
-1. Choose the version. Update `version` in `package.json`, `crates/modulelens/Cargo.toml`, `claude-directory/.claude-plugin/plugin.json`, `skills/.claude-plugin/plugin.json`, `skills/.cursor-plugin/plugin.json` and `gemini-extension.json` (in the last three twice: also in `args`; they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
+1. Choose the version. Update `version` in `package.json`, `crates/modulelens/Cargo.toml`, `claude-directory/.claude-plugin/plugin.json`, `.antigravity-plugin/plugin.json`, `skills/.claude-plugin/plugin.json`, `skills/.cursor-plugin/plugin.json` and `gemini-extension.json` (in the last three twice: also in `args`; also in `args` of `mcp_config.json`; they must match; packaging or `pnpm check` fails otherwise), run `cargo build` to refresh `Cargo.lock`, and move the `Unreleased` notes in `CHANGELOG.md` under the version.
 2. Merge that change through the normal PR gate.
 3. Tag the merge commit `v<version>` and push the tag.
 4. Run **Release archives (manual)** on the tag with `publish` checked. It builds and smoke-tests both archives, verifies the checksums again and then creates a **draft** release with all assets. Any failure means no draft. Leave `publish` unchecked to try the build without a draft.

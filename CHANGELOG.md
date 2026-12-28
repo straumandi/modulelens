@@ -4,6 +4,9 @@ All notable changes to ModuleLens are recorded here. Versions follow [Semantic V
 
 ## Unreleased
 
+- Fixed: clients that speak MCP 2026-07-28, for example Google Antigravity, start the MCP server in another folder, and it did not find the project. Without `--project` it now asks these clients too which folder is open. With `--trust` it stays in the folder that you trusted.
+- New: a plugin for Google Antigravity with the MCP server and the skill. See [the MCP guide](docs/MCP.md#set-up).
+
 ## 0.2.3 - 2026-12-27
 
 Summary: [release notes](docs/release-notes/v0.2.3.md).

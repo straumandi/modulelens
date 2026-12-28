@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tools": {
+      "command": "npx",
+      "args": ["--prefix", "${PLUGIN_ROOT}", "-y", "@straumandi/modulelens@0.2.3", "mcp"]
+    }
+  }
+}
