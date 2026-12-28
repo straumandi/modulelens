@@ -162,6 +162,8 @@ test('watching with a stale result (light)', async ({ page }) => {
     },
   });
   await expect(page.locator('#watch-status')).toContainText('Configuration changed');
+  // The watch line can appear while the analysis is still running.
+  await expect(page.getByRole('heading', { name: answer(alias).title })).toBeVisible();
   await shot(page, 'watching-light');
 });
 
