@@ -14,9 +14,11 @@ use crate::{
 };
 use anyhow::{Context as _, Result, ensure};
 use rmcp::{
-    Json, Peer, RoleServer, ServerHandler, ServiceExt,
-    handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{Implementation, ServerCapabilities, ServerConfig},
+    ErrorData, Json, RoleServer, ServerHandler, ServiceExt,
+    handler::server::{router::tool::ToolRouter, tool::ToolCallContext, wrapper::Parameters},
+    model::{
+        CallToolRequestParams, CallToolResponse, Implementation, ServerCapabilities, ServerConfig,
+    },
     schemars::{self, JsonSchema},
     service::RequestContext,
     tool, tool_handler, tool_router,
@@ -379,10 +381,10 @@ impl Server {
         }
     }
     /// This server in the folder that is open in the client.
-    async fn at(&self, client: &Peer<RoleServer>) -> Result<Self, String> {
+    async fn at(&self, call: &RequestContext<RoleServer>) -> Result<Self, String> {
         let mut server = self.clone();
         if !self.trusted {
-            server.root = Arc::new(self.folder.open(client).await?);
+            server.root = Arc::new(self.folder.open(call).await?);
         }
         Ok(server)
     }
@@ -423,7 +425,7 @@ impl Server {
         Parameters(NoInput {}): Parameters<NoInput>,
         context: RequestContext<RoleServer>,
     ) -> Result<Json<ProjectCheck>, String> {
-        let server = self.at(&context.peer).await?;
+        let server = self.at(&context).await?;
         let found: Capabilities = server
             .work(json!({"operation":"capabilities"}), &context.ct)
             .await
@@ -463,10 +465,10 @@ impl Server {
     )]
     async fn read_report(
         &self,
-        client: Peer<RoleServer>,
+        call: RequestContext<RoleServer>,
         Parameters(p): Parameters<ReadReport>,
     ) -> Result<Json<Explanation>, String> {
-        let server = self.at(&client).await?;
+        let server = self.at(&call).await?;
         let root = server.root.clone();
         tokio::task::spawn_blocking(move || report_file::read(&confine(&root, &p.path)?))
             .await
@@ -566,6 +568,21 @@ impl Server {
 
 #[tool_handler(router = self.tools)]
 impl ServerHandler for Server {
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        mut call: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let question = match self.trusted {
+            true => None,
+            false => self.folder.ask(&request, &mut call),
+        };
+        if let Some(question) = question {
+            return Ok(question);
+        }
+        let call = ToolCallContext::new(self, request, call);
+        self.tools.call(call).await
+    }
     fn get_info(&self) -> ServerConfig {
         let start = if self.trusted {
             "Call explain_import with the importing file and the exact import text; use list_imports if you do not know them, and check_imports after moving or renaming files."
