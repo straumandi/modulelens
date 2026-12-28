@@ -100,6 +100,8 @@ Your project's installed TypeScript and Vite are used where applicable. ModuleLe
 
 [![modulelens on Glama](https://glama.ai/mcp/servers/straumandi/modulelens/badges/score.svg)](https://glama.ai/mcp/servers/straumandi/modulelens) The server is also listed on [Glama](https://glama.ai/mcp/servers/straumandi/modulelens).
 
+[![ModuleLens MCP server](https://mcprush.com/badge/modulelens-mcp/card.svg)](https://mcprush.com/to/modulelens-mcp?ref=badge)
+
 **As MCP tools** (since 0.1.1). `modulelens mcp` lets an agent ask where an import resolves and why TypeScript, Vite and Node disagree. Register it from the project folder:
 
 ```sh
